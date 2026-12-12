@@ -23,7 +23,8 @@ import re
 import time
 from typing import Any
 
-from . import core, delegation, guards, hermes_bridge, inbox, purpose, scheduler, schemas, scrub, worklog
+from . import (core, delegation, guards, hermes_bridge, inbox, notifier, pause, purpose, scheduler, schemas, scrub,
+               telegram_bot, worklog)
 from .core import store
 
 logger = logging.getLogger(__name__)
@@ -128,19 +129,24 @@ def pre_llm_call(session_id: str = "", user_message: Any = "", conversation_hist
             origin, event = _classify(conversation_history or [], text)
             if event is not None:
                 s.inbox_mark_running(event["id"], turn_id)
+            spoken = event is not None and event["kind"] == "boss_message"   # the boss wrote from their phone
+            if spoken:
+                origin = "boss"
             arrived = delegation.results_arrived(s, text) if origin == "worker_result" else []
             s.turn_start(turn_id, session_id=session_id, origin=origin, inbox_id=event["id"] if event else None,
-                         preview=event["title"] if event else text)
+                         preview=event["body"] if spoken else event["title"] if event else text)
             for company_id in arrived:     # a sub-agent worked on these: she must leave each a next step this turn
                 s.turn_touch_company(turn_id, company_id)
             if len(_turns) > 50:
                 _turns.clear()
             _turns[turn_id] = {"orders": [], "answer_later": False, "steers": []}
-        return {"context": worklog.state_summary(
+        context = worklog.state_summary(
             s, core.now(), _spend(), max_workers=int(core.number("max_workers")),
             low_water=int(core.number("low_water")), problems=s.meta_get("scheduler_problems") or None,
             desk=core.desk(), send_window=str(core.setting("send_window")),
-            language=str(core.setting("language")))}
+            language=str(core.setting("language")))
+        paused = pause.note(s)
+        return {"context": f"{context}\n{paused}" if paused else context}
     except Exception:
         logger.exception("dealora: pre_llm_call failed")
         return None
@@ -180,6 +186,7 @@ def post_llm_call(assistant_response: Any = "", conversation_history: list | Non
     state = _turns.get(turn_id)
     if state is None:
         return
+    state["answer"] = _text(assistant_response)          # sent back to the boss's phone if they wrote from it
     try:
         steers = find_steers(conversation_history or [], _text(assistant_response))
         if steers:
@@ -205,6 +212,8 @@ def on_session_end(session_id: str = "", completed: bool = False, failed: bool =
         if event is not None:
             if outcome == "completed":
                 inbox.settle(s, event["id"])
+                if event["kind"] == "boss_message":
+                    notifier.answer(s, event, state.get("answer") or "")
             else:
                 inbox.fail_attempt(s, event["id"], "上次被老板叫停了" if outcome == "interrupted" else "上次这一轮出错中断了")
 
@@ -254,6 +263,10 @@ def pre_tool_call(tool_name: str = "", args: dict | None = None, session_id: str
             guards.log_blocked(core.data_dir(), tool_name, args, reason, child=child, session_id=session_id)
             return {"action": "block", "message": reason}
         if tool_name == "delegate_task":
+            paused = pause.note(store())
+            if paused and (args.get("action") or "spawn").strip().lower() not in ("list", "steer", "stop"):
+                guards.log_blocked(core.data_dir(), tool_name, args, "派工：老板让她暂停了", child=child, session_id=session_id)
+                return {"action": "block", "message": paused}
             verdict = delegation.before_dispatch(
                 store(), args, tool_call_id=tool_call_id, turn_id=turn_id or None,
                 max_workers=int(core.number("max_workers")), capped=bool(_spend().get("capped")),
@@ -349,7 +362,21 @@ def subagent_stop(**kwargs: Any) -> None:
         logger.exception("dealora: subagent_stop failed")
 
 
+def pre_gateway_dispatch(event: Any = None, **kwargs: Any) -> dict[str, Any] | None:
+    """A message from a messaging platform, before the runtime does anything with it: the boss's
+    Telegram is the plugin's (telegram_bot.py). Fails closed for Telegram: a message the plugin
+    could not take in must not reach a conversation of the runtime's own."""
+    try:
+        return telegram_bot.on_message(event)
+    except Exception:
+        logger.exception("dealora: a message from the boss's phone could not be taken in")
+        if telegram_bot._platform(getattr(event, "source", None)) == "telegram":
+            return {"action": "skip", "reason": "dealora: could not take it in (see the gateway log)"}
+        return None
+
+
 HOOKS = {
+    "pre_gateway_dispatch": pre_gateway_dispatch,
     "pre_llm_call": pre_llm_call,
     "post_llm_call": post_llm_call,
     "on_session_end": on_session_end,

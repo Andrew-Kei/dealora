@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 # kind → (priority, label shown in the event header). Lower number is fed first.
 KINDS: dict[str, tuple[int, str]] = {
     "steer_resume":      (0, "接着做"),
+    "boss_message":      (1, "老板的话"),
     "boss_followup":     (1, "回答老板"),
     "onboarding":        (5, "接手盘点"),
     "reply":             (10, "客户回信"),
@@ -35,16 +36,17 @@ KINDS: dict[str, tuple[int, str]] = {
     "idle":              (90, "空闲"),
 }
 # Fed as soon as nothing of ours is in flight, even while she is busy (they queue behind her turn).
-URGENT = ("steer_resume", "boss_followup", "onboarding", "reply")
+URGENT = ("steer_resume", "boss_message", "boss_followup", "onboarding", "reply")
 # Everything else waits until the main session is idle, so the boss and sub-agent results go first.
 ROUTINE = tuple(kind for kind in KINDS if kind not in URGENT)
 # The only kinds still fed once the daily spend cap is reached.
-AT_CAP = ("steer_resume", "boss_followup", "reply")
+AT_CAP = ("steer_resume", "boss_message", "boss_followup", "reply")
 # Also fed at the cap, once she is idle: the day's review, one a day, so a day that hit the cap
 # still ends with a daily report (it reads the records and plans; it hands out no work).
 AT_CAP_WHEN_IDLE = ("daily_review",)
 
 HEADER_NOTE = "系统送达，不是老板的话"
+CHANNEL_NAMES = {"telegram": "Telegram", "whatsapp": "WhatsApp"}     # where the boss can write to her from
 STEER_MARK = "[OUT-OF-BAND USER MESSAGE"       # how Hermes writes a boss interjection into the turn
 
 
@@ -59,12 +61,18 @@ def delivery_id(store: Store, event: dict[str, Any], attempt: int) -> str:
 
 
 def render(event: dict[str, Any]) -> str:
-    """The text the employee reads for this event."""
-    lines = [f"【事件 #{event['id']}｜{KINDS[event['kind']][1]}】（{HEADER_NOTE}）"]
+    """The text the employee reads for this event. The boss's own words read as the boss's."""
+    where = CHANNEL_NAMES.get(str((event.get("payload") or {}).get("channel") or ""), "")
+    if event["kind"] == "boss_message":
+        lines = [f"【老板在 {where} 上说】" if where else "【老板说】"]
+    else:
+        lines = [f"【事件 #{event['id']}｜{KINDS[event['kind']][1]}】（{HEADER_NOTE}）"]
     if event.get("attempts"):
         lines.append(f"（这条事件上次没处理完：{event.get('note') or '中途中断'}。先查清已经做到哪一步，再接着做，"
                      "做过的动作不要重复。）")
     lines.append(event["body"])
+    if event["kind"] == "boss_message" and where:
+        lines.append(f"（你这一轮最后的回复会原样发到老板的 {where}。）")
     return "\n".join(lines)
 
 
@@ -78,6 +86,15 @@ def _when(value: str | None) -> str:
 
 
 # ---------- creating events ----------
+
+def boss_message(store: Store, text: str, *, channel: str, chat: str, message_id: Any = None) -> dict[str, Any]:
+    """The boss wrote to her from Telegram or WhatsApp: into her one conversation, in turn. Her answer
+    goes back to the same chat when the turn ends (hooks.on_session_end)."""
+    text = text.strip()
+    return add(store, "boss_message", " ".join(text.split())[:60] or "…", text,
+               dedupe_key=f"{channel}:{chat}:{message_id}" if message_id not in (None, "") else None,
+               payload={"channel": channel, "chat": str(chat), "message_id": message_id})
+
 
 def reply_arrived(store: Store, email_id: int, auto: bool = False) -> dict[str, Any] | None:
     """A prospect's reply came in: stop chasing them and queue the reply for the employee. An

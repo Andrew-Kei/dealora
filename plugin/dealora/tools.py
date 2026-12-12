@@ -12,7 +12,7 @@ import re
 from datetime import datetime, timedelta
 from typing import Any
 
-from . import clock, core, mailer, notifier, schemas
+from . import clock, core, mailer, notifier, pause, schemas
 from .core import json_out, store
 from .store import DuplicateEmail
 
@@ -190,7 +190,7 @@ def email_send(args: dict, **kwargs: Any) -> str:
     kind = args.get("kind") or "first"
     if kind not in ("first", "follow_up", "reply"):
         raise ValueError("kind 只能是 first、follow_up 或 reply")
-    problem = _send_window_problem()
+    problem = pause.note(store()) or _send_window_problem()
     if problem:
         raise ValueError(problem)
     if company.get("do_not_contact"):
@@ -516,6 +516,8 @@ def decision_ask(args: dict, **kwargs: Any) -> str:
     out: dict[str, Any] = {"decision_id": row["id"], "next": NEXT_DECISION_ASKED}
     if row.get("already_exists"):
         out["note"] = "这件事已经请示过了，老板还没回答，没有重复记录"
+    else:
+        notifier.decision_asked(store(), row)
     return json_out(**out)
 
 

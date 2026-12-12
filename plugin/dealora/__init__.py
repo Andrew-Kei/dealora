@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 
-from . import clock, core, hermes_bridge, hooks, mailer, purpose, rpc, scheduler, schemas, tools, worklog
+from . import clock, core, hermes_bridge, hooks, mailer, purpose, rpc, scheduler, schemas, telegram, telegram_bot, tools, worklog
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +36,13 @@ def register(ctx):
     if register_middleware and core.setting("purpose_field"):
         register_middleware("llm_request", purpose.add_fields)
         register_middleware("tool_request", purpose.strip_fields)
+
+    # The boss's Telegram: the runtime's adapter receives (switched on by TELEGRAM_BOT_TOKEN in the
+    # profile's .env); the decision buttons come to the plugin's own handler.
+    telegram.use_proxy(telegram.proxy_of(core.hermes_home()))
+    register_telegram_handler = getattr(ctx, "register_telegram_handler", None)
+    if register_telegram_handler:
+        register_telegram_handler(telegram_bot.handlers)
 
     register_rpc = getattr(ctx, "register_rpc", None)
     if register_rpc:

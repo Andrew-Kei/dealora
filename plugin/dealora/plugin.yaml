@@ -24,6 +24,7 @@ provides_tools:
   - work_order_get
   - worklog_get
 provides_hooks:
+  - pre_gateway_dispatch
   - pre_llm_call
   - post_llm_call
   - on_session_end

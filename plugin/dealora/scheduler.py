@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
 
-from . import inbox, messages, spend
+from . import inbox, messages, notifier, pause, spend
 from .clock import TZ
 from .llm import pricing
 from .store import Store, parse_iso
@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 
 TICK_SECONDS = 10
 SWEEP_SECONDS = 300
+RETRY_SECONDS = 300                 # what did not reach the boss's phone is tried again this often
 LOST_DELIVERY_SECONDS = 120        # delivered but never seen in Hermes's queue
 STUCK_MINUTES = 90                 # in flight this long with no turn running: give the attempt up
 PROSPECT_SKILLS = ("find-companies", "research-company", "find-contact", "market-research")
@@ -121,10 +122,11 @@ class Engine:
 
     def _recover_cut_turn(self, turn: dict[str, Any] | None) -> None:
         """The turn the dead process was in the middle of. An inbox event comes back by itself
-        (reconcile requeues it); the boss's message and a sub-agent's results would otherwise be lost."""
+        (reconcile requeues it), the boss's words from their phone included; the boss's message in the
+        workbench and a sub-agent's results would otherwise be lost."""
         if turn is None:
             return
-        if turn["origin"] == "boss" and (turn.get("preview") or "").strip():
+        if turn["origin"] == "boss" and not turn.get("inbox_id") and (turn.get("preview") or "").strip():
             question = self.store.boss_question_add(
                 turn["preview"], source="detected", turn_id=turn["turn_id"],
                 context="网关重启打断了这一轮，这句话你可能没答完（这里只记了开头，完整的话在对话记录里）")
@@ -191,6 +193,11 @@ class Engine:
             self.sweep()
         self.check_idle()
         self.feed(capped=bool(spend.get("capped")))
+        if self._every("phone", RETRY_SECONDS):
+            try:
+                notifier.retry(self.store)
+            except Exception:
+                logger.warning("dealora: retrying the boss's phone failed", exc_info=True)
         if self.write_worklog and self._every("worklog", 600):
             try:
                 self.write_worklog()
@@ -352,9 +359,12 @@ class Engine:
         """Hand over at most one event. Returns it when one was delivered."""
         if self.store.inbox_in_flight():
             return None
-        event = self.store.inbox_next(kinds=inbox.AT_CAP if capped else inbox.URGENT)
-        if event is None and not self.main_busy():
-            event = self.store.inbox_next(kinds=inbox.AT_CAP_WHEN_IDLE if capped else inbox.ROUTINE)
+        if pause.since(self.store):        # the boss paused her: only their own words get through
+            event = self.store.inbox_next(kinds=pause.FED)
+        else:
+            event = self.store.inbox_next(kinds=inbox.AT_CAP if capped else inbox.URGENT)
+            if event is None and not self.main_busy():
+                event = self.store.inbox_next(kinds=inbox.AT_CAP_WHEN_IDLE if capped else inbox.ROUTINE)
         if event is None:
             return None
         if self._overtaken(event):

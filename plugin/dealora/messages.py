@@ -121,6 +121,110 @@ TEXT: dict[str, dict[str, Any]] = {
               "meanwhile are not lost and are read once it connects. If this lasts, check this computer's network "
               "or run dealora doctor.",
     },
+    # Telegram: what she pushes to the boss's phone, and what the commands answer.
+    "telegram.decision_title": {"zh-hant": "等你決定：{title}", "zh": "等你决定：{title}", "en": "Your call: {title}"},
+    "telegram.recommendation": {"zh-hant": "Dora 的建議：{text}", "zh": "Dora 的建议：{text}", "en": "Dora suggests: {text}"},
+    "telegram.deadline": {
+        "zh-hant": "期限 {when}；到時沒人回答，她會：{then}",
+        "zh": "期限 {when}；到时没人回答，她会：{then}",
+        "en": "By {when}; if nobody answers, she will: {then}",
+    },
+    "telegram.decision_footer": {
+        "zh-hant": "點一個選項就是你的回答；想說別的，直接打字給她。",
+        "zh": "点一个选项就是你的回答；想说别的，直接打字给她。",
+        "en": "Tap an option to answer, or write to her.",
+    },
+    "telegram.chosen": {
+        "zh-hant": "關於「{title}」，我的決定是：{option}",
+        "zh": "关于「{title}」，我的决定是：{option}",
+        "en": 'About "{title}", my decision is: {option}',
+    },
+    "telegram.picked": {"zh-hant": "✓ 你選了：{option}", "zh": "✓ 你选了：{option}", "en": "✓ You chose: {option}"},
+    "telegram.button_ok": {"zh-hant": "已交給 Dora", "zh": "已交给 Dora", "en": "Passed to Dora"},
+    "telegram.button_settled": {
+        "zh-hant": "這件事已經定了：{answer}", "zh": "这件事已经定了：{answer}", "en": "Already decided: {answer}",
+    },
+    "telegram.button_gone": {
+        "zh-hant": "找不到這件事了", "zh": "找不到这件事了", "en": "This decision is no longer there",
+    },
+    "telegram.no_words": {
+        "zh-hant": "（她處理完了，這一輪沒有留話。）", "zh": "（她处理完了，这一轮没有留话。）",
+        "en": "(Done; she left no words this time.)",
+    },
+    "telegram.busy": {
+        "zh-hant": "收到。她手上這一輪做完就看你的話。",
+        "zh": "收到。她手上这一轮做完就看你的话。",
+        "en": "Got it. She reads this as soon as she finishes what she is doing.",
+    },
+    "telegram.text_only": {
+        "zh-hant": "她暫時只讀得懂文字訊息。", "zh": "她暂时只读得懂文字消息。", "en": "For now she reads text messages only.",
+    },
+    "telegram.help": {
+        "zh-hant": "直接打字就是和 Dora 說話。也可以用：\n/status 她在做甚麼\n/today 今天的進展\n/decisions 等你決定的事\n"
+                   "/pause 讓她暫停\n/resume 讓她繼續",
+        "zh": "直接打字就是和 Dora 说话。也可以用：\n/status 她在做什么\n/today 今天的进展\n/decisions 等你决定的事\n"
+              "/pause 让她暂停\n/resume 让她继续",
+        "en": "Write to talk to Dora. Or:\n/status what she is doing\n/today today's progress\n/decisions what waits for "
+              "you\n/pause pause her\n/resume let her carry on",
+    },
+    "telegram.not_here": {
+        "zh-hant": "這個指令在這裏不能用。直接打字就是和 Dora 說話；/help 看能用的指令。",
+        "zh": "这个命令在这里不能用。直接打字就是和 Dora 说话；/help 看能用的命令。",
+        "en": "That command does not work here. Write to talk to Dora; /help lists what does.",
+    },
+    "telegram.status.doing": {"zh-hant": "正在：{what}", "zh": "正在：{what}", "en": "Doing: {what}"},
+    "telegram.status.idle": {"zh-hant": "現在空閒，等下一件事。", "zh": "现在空闲，等下一件事。", "en": "Idle, waiting for the next thing."},
+    "telegram.status.workers": {
+        "zh-hant": "子 agent：{n} 個在做", "zh": "子 agent：{n} 个在做", "en": "Helpers at work: {n}",
+    },
+    "telegram.status.queue": {
+        "zh-hant": "排着隊的事：{n} 件", "zh": "排着队的事：{n} 件", "en": "Queued for her: {n}",
+    },
+    "telegram.status.decisions": {
+        "zh-hant": "等你決定：{n} 件（/decisions）", "zh": "等你决定：{n} 件（/decisions）", "en": "Waiting for you: {n} (/decisions)",
+    },
+    "telegram.status.spend": {"zh-hant": "今日花費（估算）：{text}", "zh": "今日花费（估算）：{text}", "en": "Spent today (estimated): {text}"},
+    "telegram.status.paused": {
+        "zh-hant": "已暫停（{since} 起）：不發信、不開始新的工作，你的話照樣回。/resume 讓她繼續。",
+        "zh": "已暂停（{since} 起）：不发信、不开始新的工作，你的话照样回。/resume 让她继续。",
+        "en": "Paused since {since}: no emails, no new work; she still answers you. /resume lets her carry on.",
+    },
+    "telegram.status.no_mail": {
+        "zh-hant": "還沒有綁郵箱：她一封信也發不出去（在電腦上執行 dealora mail）。",
+        "zh": "还没有绑邮箱：她一封信也发不出去（在电脑上运行 dealora mail）。",
+        "en": "No mailbox bound: she cannot send (run dealora mail on the computer).",
+    },
+    "telegram.today": {
+        "zh-hant": "今天到現在：找到 {found} 家公司，調研 {researched} 家；首封開發信 {first} 封，跟進 {follow} 封；"
+                   "收到回信 {replies} 封；約到 {demos} 家。",
+        "zh": "今天到现在：找到 {found} 家公司，调研 {researched} 家；首封开发信 {first} 封，跟进 {follow} 封；"
+              "收到回信 {replies} 封；约到 {demos} 家。",
+        "en": "Today so far: companies found {found}, researched {researched}; first emails {first}, follow-ups "
+              "{follow}; replies {replies}; meetings booked {demos}.",
+    },
+    "telegram.no_decisions": {
+        "zh-hant": "目前沒有等你決定的事。", "zh": "目前没有等你决定的事。", "en": "Nothing waits for your decision.",
+    },
+    "telegram.more_decisions": {
+        "zh-hant": "另外還有 {n} 件，在工作台裏看。", "zh": "另外还有 {n} 件，在工作台里看。",
+        "en": "{n} more in the workbench.",
+    },
+    "telegram.paused": {
+        "zh-hant": "好的，她暫停了：手上這一輪做完就停，不再發信，也不開始新的工作。你的話她照樣回。/resume 讓她繼續。",
+        "zh": "好的，她暂停了：手上这一轮做完就停，不再发信，也不开始新的工作。你的话她照样回。/resume 让她继续。",
+        "en": "Paused: she stops after what she is doing now, sends no email and starts no new work. She still "
+              "answers you. /resume lets her carry on.",
+    },
+    "telegram.already_paused": {"zh-hant": "她已經暫停了。/resume 讓她繼續。", "zh": "她已经暂停了。/resume 让她继续。",
+                                "en": "She is already paused. /resume lets her carry on."},
+    "telegram.resumed": {"zh-hant": "好的，她繼續工作了。", "zh": "好的，她继续工作了。", "en": "She is back at work."},
+    "telegram.menu.status": {"zh-hant": "她在做甚麼", "zh": "她在做什么", "en": "What she is doing"},
+    "telegram.menu.today": {"zh-hant": "今天的進展", "zh": "今天的进展", "en": "Today's progress"},
+    "telegram.menu.decisions": {"zh-hant": "等你決定的事", "zh": "等你决定的事", "en": "What waits for your decision"},
+    "telegram.menu.pause": {"zh-hant": "讓她暫停（只回你的話）", "zh": "让她暂停（只回你的话）", "en": "Pause her (she only answers you)"},
+    "telegram.menu.resume": {"zh-hant": "讓她繼續", "zh": "让她继续", "en": "Let her carry on"},
+    "telegram.menu.help": {"zh-hant": "怎麼用", "zh": "怎么用", "en": "How this works"},
+    "telegram.not_paused": {"zh-hant": "她本來就在工作。", "zh": "她本来就在工作。", "en": "She was not paused."},
     "spend.unpriced.title": {
         "zh-hant": "有個模型查不到價格", "zh": "有个模型查不到价格", "en": "A model has no known price",
     },
