@@ -20,12 +20,21 @@ It installs everything under `~/.dealora`:
 An existing `~/.hermes` and its `hermes` command are not touched. Next to one, Dealora takes ports 9130
 and 8654 instead of 9120 and 8644.
 
-Then `dealora start` keeps her running in the background (the gateway restarts itself if it exits). On a
-Mac the computer is kept awake while she runs; a closed lid still sleeps. To keep her running across
-reboots, start her from a login item or a systemd user unit that runs `dealora start`.
+The installer then asks its questions (the setup wizard, see [configuration](configuration.md)), starts
+her and opens her workbench. Later, `dealora start` and `dealora stop` start and stop her; while she
+runs, the gateway restarts itself if it exits. On a Mac the computer is kept awake while she runs; a
+closed lid still sleeps.
+
+To have her start by herself when you log in, answer yes to the wizard's last question, or run
+`dealora service install`: a launchd agent on macOS, a systemd user service on Linux (where it also tries
+`loginctl enable-linger`, so she starts at boot, before anyone logs in). `dealora start` and `dealora
+stop` then go through the service, and `dealora service remove` undoes it. The service keeps the PATH,
+proxy and language settings of the shell that installed it: after changing those, run `dealora service
+install` again.
 
 Install options: `--version v0.1.0`, `--no-start`, `--build-workbench` (build the workbench from source:
-needs Node.js 26 and pnpm), and the setup options (`--yes --set company.name=…`, `--no-key`).
+needs Node.js 26 and pnpm), and the setup options (`--yes --set company.name=…`, `--no-model`,
+`--no-mail`, `--no-telegram`).
 
 From a clone instead of curl:
 

@@ -1,6 +1,6 @@
 # Dealora in Docker: for a Linux server, or Windows. See docs/deployment.md.
 #
-#   cp .env.example .env            # fill in DEEPSEEK_API_KEY and DEALORA_PASSWORD
+#   cp .env.example .env            # fill in DEALORA_PASSWORD (and, optionally, her model)
 #   docker compose run --rm setup   # tell her about your company (once; asks in the terminal)
 #   docker compose up -d dealora    # she works around the clock
 #

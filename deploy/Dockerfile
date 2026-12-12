@@ -1,7 +1,7 @@
 # Dealora on the official Hermes Agent image, the version this release is tested with.
 # Build and run it with docker compose from the repository root (see docs/deployment.md):
 #
-#   cp .env.example .env              # then fill in DEEPSEEK_API_KEY and DEALORA_PASSWORD
+#   cp .env.example .env              # then fill in DEALORA_PASSWORD (and, optionally, her model)
 #   docker compose run --rm setup     # tell her about your company (once)
 #   docker compose up -d dealora      # she works; the workbench is on http://localhost:9120
 ARG HERMES_IMAGE=nousresearch/hermes-agent:v0.23.5

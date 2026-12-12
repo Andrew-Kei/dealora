@@ -4,10 +4,30 @@ Everything about your employee lives in one Hermes profile folder: `~/.dealora/h
 after `install.sh` (or `<HERMES_HOME>/profiles/<profile>` if you installed into an existing Hermes).
 Below, `dealora` is the command `install.sh` puts on your PATH.
 
+## Setting her up
+
+`dealora setup`, which the installer runs, asks on a terminal, in this order:
+
+1. the language she uses with you (繁體中文, 简体中文 or English);
+2. her model (below);
+3. your mailbox (below);
+4. your company;
+5. who you are: her emails go out from your mailbox, in your name;
+6. what she may say when a buyer asks about price;
+7. how much she does a day: first emails, the currency she counts her spending in, and her daily cap;
+8. Telegram, for her to reach you on your phone (below; it can wait);
+9. whether she starts by herself when you log in (`dealora service install`, see [deployment](deployment.md)).
+
+Arrow keys choose and Enter keeps what is offered. Each step is saved as it is answered: stop half way
+and run `dealora setup` again to carry on. Later runs ask only what is missing; `dealora setup --again`
+goes through everything with your answers offered. One part at a time: `dealora model`, `dealora mail`,
+`dealora telegram`.
+With a preset (below), the preset speaks for the company, so neither it nor the price is asked.
+
 ## The company profile
 
-`dealora setup` asks about your company once and writes the answers to `employee/company.json` in the
-profile. The job description, the nine skills and the company notes are rendered from these answers.
+The answers about your company are written to `employee/company.json` in the profile. The job
+description, the nine skills and the company notes are rendered from them.
 
 | Answer | Used for |
 |---|---|
@@ -21,13 +41,16 @@ profile. The job description, the nine skills and the company notes are rendered
 | `goal.meeting`, `goal.per_week` | the first step a buyer should agree to (a call, a tasting, a site visit) and how many a week |
 | `first_ask` | the one request in a first email (default: a `goal.meeting`) |
 | `emails.language` | the language rule for her emails (default: the buyer's own language) |
-| `sender` | the From line of her emails |
+| `owner.name`, `owner.title` | whose name her emails go out in (from your own mailbox) |
+| `owner.signature` | the signature under each email (default: your name, title and company) |
+| `pricing` | what she may say when a buyer asks about price (default: no figures; she proposes the first step to work it out). Her first emails never mention price |
 
 Change them with `dealora setup --again` (every question, your current answers offered), or one at a
 time: `dealora setup --set goal.per_week=5`. Then restart her: `dealora restart`.
 
-Without questions (scripts, CI): `dealora setup --yes --set company.name=… --set company.sells=… --set
-company.customers=… --set company.region=…`, or `--answers company.json`.
+Without a terminal, or with `--yes`, nothing is asked (scripts, CI): `dealora setup --yes --set
+company.name=… --set company.sells=… --set company.customers=… --set company.region=…`, or `--answers
+company.json`.
 
 ### What gets rendered
 
@@ -55,52 +78,129 @@ A preset, `employee/presets/<name>/`, is one company's answers (`company.json`) 
 part of the employee (SOUL.md, a skill folder, the knowledge folder), which replaces the rendered part
 whole. `dealora setup --preset dealora` makes Dora, Dealora's own sales employee.
 
-## Her settings
+## Her model
 
-Tunable settings are Hermes config keys under `plugins.entries.dealora.settings`. Setup writes a default
-only when a key is not set, so your changes survive re-running it. Change one with:
+She thinks with one model, from a provider you have an account with. `dealora setup` asks for it the
+first time, and `dealora model` changes it whenever you like (then `dealora restart`). It asks for:
+
+1. the provider: DeepSeek, Qwen (通义千问), Kimi, GLM (智谱), MiniMax, OpenAI, Anthropic, Gemini,
+   OpenRouter, or any other OpenAI-compatible API (Doubao, SiliconFlow, a local Ollama, …) by its address;
+2. its API key, not shown as you type, which is checked with the provider;
+3. the model, offered from the ones your account has;
+4. then it makes one short call to that model;
+5. and shows the price the daily cap counts it at (below).
+
+The key goes into the profile's `.env` under the provider's own variable (`DEEPSEEK_API_KEY`,
+`DASHSCOPE_API_KEY`, …, or `HERMES_MODEL_API_KEY` for another API), and the agent runtime keeps those
+variables out of her terminal. The provider and the model go into the runtime's own settings
+(`model.provider`, `model.default`, and `model.base_url` where the address is not the provider's usual one).
+
+`dealora doctor` makes one short call to her model and says what is wrong in plain words: a refused key, a
+model your account does not have, an account with no balance left.
+
+Without questions (scripts, Docker): before the first `dealora setup`, set `DEALORA_MODEL_PROVIDER` (one of
+`deepseek`, `qwen`, `qwen-cn`, `kimi`, `kimi-cn`, `glm`, `glm-intl`, `minimax`, `minimax-cn`, `openai`,
+`anthropic`, `gemini`, `openrouter`, `custom`), optionally `DEALORA_MODEL`, and that provider's key variable
+(listed in `.env.example`); for `custom`, also `DEALORA_MODEL_BASE_URL`. Setup uses them only while she has
+no model that works. To change it later the same way: `dealora model --provider NAME [--model NAME]`, with
+the key in the environment.
+
+### What she spends
+
+The runtime records the tokens of every call to her model: her own turns, her sub-agents, and its own
+background work (such as condensing her long conversation). The plugin prices them model by model and adds
+up the day, in your currency. Change a setting with, for example:
 
 ```bash
-dealora hermes -p dora config set plugins.entries.dealora.settings.daily_cap_cny 5
+dealora hermes -p dora config set plugins.entries.dealora.settings.daily_cap 20
 dealora restart
 ```
 
 | Setting | Default | What it does |
 |---|---|---|
-| `daily_cap_cny` | `10` | daily model spend cap in CNY. At the cap only buyer replies, your messages and the daily review get through; new work waits for midnight |
-| `usd_cny` | `7.2` | exchange rate for the cap (the runtime estimates cost in USD) |
-| `follow_up_hours` | `3` (setup), `72` (plugin) | when an unanswered email is chased. Setup uses 3 hours because the market is simulated |
-| `send_window` | `always` | `business_hours`: emails go out Monday to Friday, 9:00 to 18:00 on her clock |
+| `currency` | by your language: 简体 CNY, 繁體 HKD, English USD | the currency of the cap and of every amount she reports |
+| `daily_cap` | 10 (CNY, HKD) or 1.5 (USD) | the day's cap. At the cap only buyer replies, your messages and the daily review get through; new work waits for midnight. `0`: no cap on money |
+| `daily_cap_tokens` | `0` (none) | a cap on tokens, for a model with no known price: new input, output and cache writes count, cache hits do not |
+| `model_price` | none | a price you gave for one model in `dealora model`, per million tokens |
+
+Prices come from the runtime's copy of the [models.dev](https://models.dev) catalogue, and otherwise from
+the public prices of the suggested models as of December 2026. A price you type in `dealora model` wins
+for that model. A model with no known price (a local model, an unusual endpoint) cannot be held by money:
+`dealora model` asks for a cap on tokens instead (5 million a day unless you choose), and she tells you
+once if such a model runs without one.
+
+The amount is an estimate. Yuan and Hong Kong dollars use fixed rates (7.2 and 7.8 to the US dollar), and
+prices that change with the time of day (DeepSeek's, for one) are counted at their usual rate, so your
+provider's bill can differ.
+
+## Her mailbox
+
+She writes from your own mailbox, in your name, and reads the replies in it. `dealora setup` asks for it at
+the end, and `dealora mail` binds it again or binds another. It works out which service runs the mailbox,
+says how to get the password that service gives mail programs (an app password, or an authorisation code
+such as QQ Mail's 授权码), and checks it: it signs in, sends a test email to the mailbox itself and finds it
+there. The password goes into the profile's `.env` as `EMAIL_PASSWORD`, which the runtime keeps out of
+her terminal; the address and the servers go into the settings below (`mail_*`).
+
+## Your phone: Telegram
+
+Without it, what needs you waits in the workbench. With it, she messages you on Telegram when something
+needs your decision (one button per option: a tap is your answer), when a buyer is interested, and with
+the daily and weekly report; and you can write to her there. What you write reaches her one conversation,
+the same one the workbench shows, and her answer comes back to Telegram.
+
+`dealora telegram` connects it. It says how to make a bot with @BotFather (free, a minute), asks for the
+bot's token and checks it, then waits for you to press Start in a chat with the bot: that is how it
+learns who you are. Only you can then write to her; Telegram messages from anyone else are dropped.
+It saves the token as `TELEGRAM_BOT_TOKEN` and your Telegram id as `TELEGRAM_ALLOWED_USERS` in the
+profile's `.env` (the agent runtime's own Telegram adapter reads both), and the chat as `telegram_chat`
+in her settings. Restart her afterwards (`dealora restart`). `dealora telegram --check` asks Telegram
+whether the bot can still reach you; `dealora telegram --remove` disconnects it.
+
+In the chat with her:
+
+| You send | What happens |
+|---|---|
+| any text | it reaches her as your words; her answer comes back here |
+| a tap on a decision's option | your answer to that decision, as the workbench's decision card sends it |
+| `/status` | what she is doing, what is queued, what waits for you, today's spending |
+| `/today` | today's companies, emails, replies and meetings |
+| `/decisions` | each open decision again, with its buttons |
+| `/pause` | she finishes what she is doing, then sends nothing and starts nothing new; she still answers you |
+| `/resume` | she carries on (also `dealora resume` in a terminal) |
+| `/help` | this list |
+
+The runtime's own commands (`/new`, `/model`, `/stop`…) are refused there: you have one Dora with one
+conversation. Photos and voice messages are not read; write instead.
+
+Where Telegram is blocked, she needs a proxy for it: run `TELEGRAM_PROXY=http://host:port dealora telegram`.
+The proxy is saved as `TELEGRAM_PROXY` in the profile's `.env` and used by her and by the runtime alike.
+
+## Her settings
+
+Her other settings are Hermes config keys under `plugins.entries.dealora.settings`, changed the same way.
+Setup writes a default only when a key is not set, so your changes survive re-running it.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `daily_first_emails` | `30` | first emails a day; follow-ups and replies are not counted |
+| `follow_up_workdays` | `3` | an unanswered email is chased after this many working days |
+| `send_window` | `business_hours` | emails go out Monday to Friday, 9:00 to 18:00 on her clock; `always`: at any time |
 | `review_time` | `18:00` | when the daily review is due (also changeable in the workbench) |
 | `idle_minutes` | `60` | after this long with nothing to do she is woken to look for work |
 | `low_water` | `5` | fewer companies ready for a first email than this: she goes to find more |
 | `max_workers` | `3` | sub-agents running at once |
 | `worker_overdue_minutes` | `45` | a sub-agent running longer than this is reported to her |
-| `language` | from setup | the boss's language (the workbench's language switch wins) |
-| `sender` | from setup | the From line of her emails |
-
-## The model
-
-This release is tested with DeepSeek (`model.provider deepseek`, `model.default deepseek-flash`); the key
-is `DEEPSEEK_API_KEY` in the profile's `.env`. Other providers Hermes supports can be set with
-`dealora hermes -p dora model`, but are not tested yet.
-
-The simulated buyers call their own model, by default with the same DeepSeek key. Their settings go
-in the profile's `.env`, next to the key:
-
-| Variable | Default |
-|---|---|
-| `SIM_MODEL` | `deepseek-flash` |
-| `SIM_BASE_URL` | `https://api.deepseek.com` (any OpenAI-compatible endpoint) |
-| `SIM_API_KEY` | `DEEPSEEK_API_KEY` |
-| `SIM_MIN_DELAY_MIN`, `SIM_MAX_DELAY_MIN` | `10`, `120`: how long a buyer takes to answer |
-| `SIM_REACTIONS` | JSON weights of the first reaction, e.g. `{"no_reply": 0.6, "interested": 0.12, …}` |
+| `language` | from setup | your language (the workbench's language switch wins) |
+| `owner_name`, `owner_title`, `signature` | from setup | whose name she writes in, and the signature under every email |
+| `mail_address`, `mail_imap_host`, `mail_smtp_host`, … | from `dealora mail` | her mailbox and its servers |
+| `mail_poll_seconds` | `90` | how often she reads the mailbox |
+| `telegram_chat`, `telegram_since` | from `dealora telegram` | your chat with her bot, and since when (nothing older is pushed) |
 
 ## Ports
 
 | Variable | Default | |
 |---|---|---|
 | `WEBAPP_PORT` | 9120, or 9130 next to another Hermes installation | the workbench |
-| `WEBHOOK_PORT` | 8644, or 8654 next to another Hermes installation | where buyer replies arrive (local only) |
 
-Set them before the first `install.sh` or `dealora setup`; later runs keep what was set.
+Set it before the first `install.sh` or `dealora setup`; later runs keep what was set.
