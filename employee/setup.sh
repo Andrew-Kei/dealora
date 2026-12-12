@@ -1,20 +1,24 @@
 #!/usr/bin/env bash
 # Make a Hermes profile into a sales employee for your company. Safe to re-run.
 #
-#   employee/setup.sh                        # first time: asks about your company
-#   employee/setup.sh --again                # go through the company questions again
+#   employee/setup.sh                        # first time: the wizard (employee/wizard.py) asks
+#                                            # your language, her model, your mailbox, your company
+#   employee/setup.sh --again                # go through every question again
 #   employee/setup.sh --preset dealora       # Dora as Dealora's own sales employee
 #   employee/setup.sh --yes --set company.name=Acme --set company.region=Singapore ...
 #                                            # no questions (scripts and CI)
 #
-# Options: --preset NAME | --answers FILE | --set KEY=VALUE | --yes | --again   (the company profile,
-# see employee/onboard.py), --force (replace employee files you edited), --no-key (configure
-# without a DeepSeek key for now).
+# Options: --preset NAME | --answers FILE | --set KEY=VALUE | --yes (no questions) | --again   (the
+# company profile, see employee/onboard.py), --force (replace employee files you edited), --no-model (choose her
+# model later, with dealora model; --no-key is the same), --no-mail (bind the mailbox later, with
+# dealora mail), --no-telegram (connect Telegram later, with dealora telegram).
 #
 # Environment: PROFILE (default dora), HERMES_HOME (the Hermes installation, default ~/.hermes),
 # WEBAPP_PORT (the workbench; default: the one already set up, else 9120), WEBAPP_HOST and
-# WEBAPP_PUBLIC_URL (containers), DEEPSEEK_API_KEY (first run only; it is stored in the profile's
-# .env and nowhere else).
+# WEBAPP_PUBLIC_URL (containers). Her model without questions, while she has none that works:
+# DEALORA_MODEL_PROVIDER, DEALORA_MODEL and DEALORA_MODEL_BASE_URL with that provider's key
+# variable (see .env.example; DEEPSEEK_API_KEY alone means DeepSeek). The key is stored in the
+# profile's .env and nowhere else.
 #
 # An employee set up by a release before 0.2 worked a practice market of simulated buyers. Her
 # records from it are moved to <profile>/archive/ and she starts afresh with real mail.
@@ -36,16 +40,21 @@ HERMES="${HERMES:-$(command -v hermes || true)}"
 HOME_DIR="$ROOT/profiles/$PROFILE"
 
 ASK_ARGS=()
+WIZARD_ARGS=()
 RENDER_ARGS=()
-NEED_KEY=1
+NEED_MODEL=1
+ASK=1          # 0 with --yes: no questions, even on a terminal
 while [ $# -gt 0 ]; do
   case "$1" in
     --preset|--answers|--set)
       [ $# -ge 2 ] || { echo "$1 needs a value" >&2; exit 2; }
       ASK_ARGS+=("$1" "$2"); shift ;;
-    --preset=*|--answers=*|--set=*|--yes|--again) ASK_ARGS+=("$1") ;;
+    --preset=*|--answers=*|--set=*|--again) ASK_ARGS+=("$1") ;;
+    --yes) ASK_ARGS+=("$1"); ASK=0 ;;
+    --no-mail) WIZARD_ARGS+=(--no-mail) ;;
+    --no-telegram) WIZARD_ARGS+=(--no-telegram) ;;
     --force) RENDER_ARGS+=(--force) ;;
-    --no-key) NEED_KEY=0 ;;
+    --no-model|--no-key) NEED_MODEL=0; WIZARD_ARGS+=(--no-model) ;;
     -h|--help) awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;   # the header
     *) echo "unknown option: $1 (see --help)" >&2; exit 2 ;;
   esac
@@ -80,9 +89,16 @@ job_id() {
 }
 
 # Python 3.9+ for the onboarding script: the one Hermes brought along, else the system's.
+# The runtime's own Python first (its launcher prints the command it runs): its prompt_toolkit and
+# rich give the setup wizard arrow keys and colour. Any Python 3.9 or newer does the rest.
+runtime_python() {
+  [ -n "${HERMES:-}" ] || return 1
+  (cd /tmp && "$HERMES" --print-runtime-command 2>/dev/null) | sed -n 's/^\["\([^"]*\)".*/\1/p'
+}
 find_python() {
   local py
-  for py in ${DEALORA_PYTHON:-} "$ROOT"/tools/python-*/bin/python3 python3; do
+  for py in ${DEALORA_PYTHON:-} "$ROOT"/tools/python-*/bin/python3 runtime python3; do
+    if [ "$py" = runtime ]; then py="$(runtime_python || true)"; [ -n "$py" ] || continue; fi
     if command -v "$py" >/dev/null 2>&1 && "$py" -c 'import sys, zoneinfo; sys.exit(sys.version_info < (3, 9))' 2>/dev/null; then
       command -v "$py"; return
     fi
@@ -93,19 +109,53 @@ PY="$(find_python)" || { echo "Python 3.9 or newer is needed" >&2; exit 1; }
 onboard() { "$PY" "$REPO/employee/onboard.py" "$@"; }
 answer() { onboard get "$HOME_DIR" "$1"; }
 
-# The first setup of this profile, until it has a company profile.
-FIRST=0
-[ -f "$HOME_DIR/employee/company.json" ] || FIRST=1
+# Her model: chosen on the terminal (employee/modelbind.py, as dealora model does), or without
+# questions from the environment. A script that gives neither stops here, before changing anything.
+modelbind() { HERMES="$HERMES" "$PY" "$REPO/employee/modelbind.py" "$HOME_DIR" --profile "$PROFILE" "$@"; }
+model_ready() { modelbind --check --offline >/dev/null 2>&1; }
+MODEL_PROVIDER="${DEALORA_MODEL_PROVIDER:-}"
+if [ -z "$MODEL_PROVIDER" ] && [ -n "${DEEPSEEK_API_KEY:-}" ]; then MODEL_PROVIDER=deepseek; fi
+if [ "$NEED_MODEL" = 1 ] && [ -z "$MODEL_PROVIDER" ] && { [ "$ASK" = 0 ] || [ ! -t 0 ]; } && ! model_ready; then
+  echo "she needs a model: set DEALORA_MODEL_PROVIDER and that provider's key (see .env.example)," >&2
+  echo "or pass --no-model and choose it later with dealora model" >&2
+  exit 1
+fi
 
+# The first setup of this profile, until her files are rendered once (a wizard stopped half way
+# leaves a company profile, but no render).
+FIRST=0
+[ -f "$HOME_DIR/employee/rendered.json" ] || FIRST=1
+
+CREATED=0
 if [ ! -d "$HOME_DIR" ]; then
   say "creating profile $PROFILE"
   run_hermes profile create "$PROFILE" --description "AI sales employee: finds customers, researches them, writes to them and follows up, around the clock" >/dev/null
+  CREATED=1
 fi
 
-say "company profile"
-onboard ask "$HOME_DIR" ${ASK_ARGS[@]+"${ASK_ARGS[@]}"}
+# Her model from the environment, while she has none that works (scripts, Docker).
+if [ -n "$MODEL_PROVIDER" ] && ! model_ready; then
+  say "her model"
+  modelbind --lang "$(answer boss_language 2>/dev/null || true)" --provider "$MODEL_PROVIDER" \
+    ${DEALORA_MODEL:+--model "$DEALORA_MODEL"} || {
+    echo "her model is not set up: fix DEALORA_MODEL_PROVIDER or its key and run setup again, or run dealora model" >&2
+    exit 1
+  }
+fi
+
+# On a terminal the wizard asks everything (language, model, mailbox, company, you, price, limits,
+# starting by herself); otherwise the answers given are taken as they are.
+if [ "$ASK" = 1 ] && [ -t 0 ]; then
+  HERMES="$HERMES" "$PY" "$REPO/employee/wizard.py" "$HOME_DIR" --profile "$PROFILE" \
+    ${ASK_ARGS[@]+"${ASK_ARGS[@]}"} ${WIZARD_ARGS[@]+"${WIZARD_ARGS[@]}"}
+else
+  say "company profile"
+  onboard ask "$HOME_DIR" ${ASK_ARGS[@]+"${ASK_ARGS[@]}"}
+fi
 
 say "job description, skills and company notes for $(answer company.name)"
+# A profile made just now holds the runtime's own starter SOUL.md, nobody's work: no backup of it.
+if [ "$CREATED" = 1 ]; then rm -f -- "$HOME_DIR/SOUL.md"; fi
 onboard render "$HOME_DIR" ${RENDER_ARGS[@]+"${RENDER_ARGS[@]}"}
 
 # From the practice market (releases before 0.2) to real mail. Her records were made with simulated
@@ -166,11 +216,7 @@ uncfg plugins.entries.dealora.settings.sender
 cfg skills.external_dirs "[\"$HOME_DIR/employee/skills\"]"
 uncfg plugins.entries.dealora.settings.skills_dir
 
-# Model: DeepSeek, the one this release is tested with; thinking visible.
-tune model.provider deepseek
-tune model.default deepseek-flash
-# A new profile points model.base_url at another provider's endpoint; DeepSeek's own is the default.
-if [ "$FIRST" = 1 ]; then uncfg model.base_url; fi
+# Her thinking is shown in the workbench. (Her model is chosen at the end.)
 tune display.show_reasoning true
 
 # One lifelong main session (the Bot Chat). It stays in memory with nobody watching,
@@ -213,8 +259,15 @@ uncfg plugins.entries.dealora.settings.follow_up_hours
 # it itself. She reads it through the plugin instead.
 cfg platforms.email.enabled false
 tune plugins.entries.dealora.settings.idle_minutes 60      # "idle" event after an hour with nothing to do
-tune plugins.entries.dealora.settings.daily_cap_cny 10     # at the cap only replies, the boss and the daily review get through
-tune plugins.entries.dealora.settings.usd_cny 7.2
+# The daily cap on spending is in the boss's currency (10 yuan or HK dollars, or 1.5 US dollars,
+# unless set). Before 0.2 it was in yuan: a cap set then stays, in yuan.
+OLD_CAP="$(run_hermes -p "$PROFILE" config get plugins.entries.dealora.settings.daily_cap_cny 2>/dev/null || true)"
+if [ -n "$OLD_CAP" ]; then
+  cfg_default plugins.entries.dealora.settings.daily_cap "$OLD_CAP"
+  cfg_default plugins.entries.dealora.settings.currency CNY
+fi
+uncfg plugins.entries.dealora.settings.daily_cap_cny
+uncfg plugins.entries.dealora.settings.usd_cny
 tune plugins.entries.dealora.settings.low_water 5          # fewer ready-to-email companies than this: go find more
 tune plugins.entries.dealora.settings.max_workers 3
 
@@ -231,29 +284,10 @@ if "$PY" -c "import socket,ipaddress,sys; sys.exit(0 if ipaddress.ip_address(soc
   cfg security.fake_ip_ranges '["198.18.0.0/15"]'
 fi
 
-ENV_FILE="$HOME_DIR/.env"
-touch "$ENV_FILE" && chmod 600 "$ENV_FILE"
-if ! grep -q '^DEEPSEEK_API_KEY=.\+' "$ENV_FILE"; then
-  if [ -z "${DEEPSEEK_API_KEY:-}" ] && [ "$NEED_KEY" = 1 ] && [ -t 0 ]; then
-    printf '  DeepSeek API key (platform.deepseek.com; input hidden): '
-    read -rs DEEPSEEK_API_KEY && echo
-  fi
-  if [ -n "${DEEPSEEK_API_KEY:-}" ]; then
-    grep -v '^DEEPSEEK_API_KEY=' "$ENV_FILE" > "$ENV_FILE.tmp" || true
-    printf 'DEEPSEEK_API_KEY=%s\n' "$DEEPSEEK_API_KEY" >> "$ENV_FILE.tmp"
-    mv "$ENV_FILE.tmp" "$ENV_FILE" && chmod 600 "$ENV_FILE"
-    say "DeepSeek key stored in $ENV_FILE"
-  elif [ "$NEED_KEY" = 1 ]; then
-    echo "a DeepSeek API key is needed: set DEEPSEEK_API_KEY, or pass --no-key to add it later" >&2
-    exit 1
-  else
-    say "no DeepSeek key yet: add DEEPSEEK_API_KEY=... to $ENV_FILE before starting her"
-  fi
-fi
-
-say "retiring the old heartbeat and daily-review jobs (the plugin's scheduler does both)"
+# Earlier releases ran her heartbeat and daily review as cron jobs; the plugin's scheduler does both now.
 for name in "[bot:$PROFILE] 心跳" "[bot:$PROFILE] 每日复盘"; do
   for id in $(job_id "$name"); do
+    say "retiring the old cron job $name (the plugin's scheduler does it now)"
     run_hermes -p "$PROFILE" cron remove "$id" >/dev/null
   done
 done
@@ -283,7 +317,8 @@ if [ -n "${WEBAPP_PUBLIC_URL:-}" ]; then host_cfg webapp.public_url "$WEBAPP_PUB
 # (the main session above all) to rebuild them from the current SOUL.md and skills on its next turn.
 run_hermes -p "$PROFILE" sessions refresh-prompts >/dev/null 2>&1 || true
 
-# What she still lacks.
+# What she still lacks (the wizard offered both).
+model_ready || say "no model yet: she cannot work until you choose one with dealora model"
 mail_bound() {
   grep -q '^EMAIL_PASSWORD=.\+' "$HOME_DIR/.env" 2>/dev/null \
     && run_hermes -p "$PROFILE" config get plugins.entries.dealora.settings.mail_address 2>/dev/null | grep -q '@'

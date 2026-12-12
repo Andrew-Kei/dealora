@@ -69,11 +69,11 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: workbench
-      - name: Install as a stranger would, without an API key
+      - name: Install as a stranger would, without a model
         env:
           DEALORA_WORKBENCH_TARBALL: ${{ github.workspace }}/dealora-workbench.tar.gz
         run: |
-          ./install.sh --no-start --yes --no-key \
+          ./install.sh --no-start --yes --no-model \
             --set "company.name=Kopi Lane Roasters" \
             --set "company.sells=Specialty coffee beans, roasted weekly, for cafés and bakeries" \
             --set "company.customers=Independent cafés, bakeries and hotel kitchens" \
@@ -90,14 +90,14 @@ jobs:
           home="$HOME/.dealora/hermes/profiles/dora"
           grep -q 'Kopi Lane Roasters' "$home/SOUL.md"
           test -f "$home/plugin-data/dealora/dealora.db"
-          # The only problems doctor may find: no API key and no mailbox, on purpose.
+          # The only problems doctor may find: no model and no mailbox, on purpose.
           dealora doctor | tee doctor.txt || true
-          test "$(grep -c '✗' doctor.txt)" = 2 && grep -q 'no DeepSeek API key' doctor.txt && grep -q 'no mailbox bound' doctor.txt
+          test "$(grep -c '✗' doctor.txt)" = 2 && grep -q 'no model set up' doctor.txt && grep -q 'no mailbox bound' doctor.txt
       - name: Running the installer again updates in place
         env:
           DEALORA_WORKBENCH_TARBALL: ${{ github.workspace }}/dealora-workbench.tar.gz
         run: |
-          ./install.sh --no-start --no-key
+          ./install.sh --no-start --no-model
           grep -q 'Kopi Lane Roasters' "$HOME/.dealora/hermes/profiles/dora/employee/company.json"
       - name: Stop
         if: always()
@@ -118,12 +118,12 @@ jobs:
       - name: Build
         run: |
           mkdir -p workbench/dist && tar -xzf dealora-workbench.tar.gz -C workbench/dist
-          printf 'DEEPSEEK_API_KEY=\nDEALORA_PASSWORD=ci-password\n' > .env
+          printf 'DEALORA_PASSWORD=ci-password\n' > .env
           docker compose build
       - name: Set up a company, no questions
         run: |
           set -o pipefail
-          docker compose run --rm -T setup --yes --no-key \
+          docker compose run --rm -T setup --yes --no-model \
             --set "company.name=Kopi Lane Roasters" \
             --set "company.sells=Specialty coffee beans for cafés and bakeries" \
             --set "company.customers=Independent cafés and bakeries" \

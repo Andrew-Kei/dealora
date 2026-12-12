@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Make a sales employee for one company.
 
-    onboard.py ask    HOME [--preset NAME] [--answers FILE] [--set KEY=VALUE ...] [--yes]
+    onboard.py ask    HOME [--preset NAME] [--answers FILE] [--set KEY=VALUE ...]
     onboard.py render HOME [--force]
     onboard.py show   HOME
     onboard.py get    HOME KEY
 
-HOME is the Hermes profile the employee lives in. ``ask`` interviews the boss (or takes a
-preset's answers) and writes HOME/employee/company.json. ``render`` turns the templates next to
+HOME is the Hermes profile the employee lives in. ``ask`` takes the answers given (a preset's, a
+file's, --set) without asking anything, fills in what a person would have accepted, and writes
+HOME/employee/company.json; the setup wizard (wizard.py) asks the same questions on a terminal,
+through ``interview`` below. ``render`` turns the templates next to
 this file into the employee's job description (HOME/SOUL.md), skills (HOME/employee/skills) and
 company notes (HOME/desk/knowledge), filled in with those answers.
 
@@ -524,35 +526,60 @@ def status(home: Path) -> list[tuple[str, str]]:
 # ---------------------------------------------------------------------------------------------
 # The interview
 
-_ZH = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG")
-       or (locale.getlocale()[0] or "")).lower().startswith("zh")
-
-# (key, required, English, 中文)
+# (key, required, {language: question}). The wizard asks them in groups: the company, then the
+# boss (the suggested signature takes the company's name and website), then the price.
 QUESTIONS = (
-    ("company.name", True, "Company name", "公司名称"),
-    ("company.website", False, "Website (optional)", "官网（可不填）"),
-    ("company.sells", True, "What do you sell? One sentence a buyer would understand",
-     "你们卖什么？用买家听得懂的一句话"),
-    ("company.customers", True, "Who buys it? The kinds of companies or organisations",
-     "谁会买？哪类公司或机构"),
-    ("company.region", True, "Where are those customers? A city, country or region", "客户在哪里？城市、国家或地区"),
-    ("timezone", True, "Time zone Dora works in", "Dora 按哪个时区上班"),
-    ("boss_language", True, "Language Dora uses with you: en, zh-hant (繁體) or zh (简体)",
-     "Dora 和你说话用的语言：en、zh-hant（繁體）或 zh（简体）"),
-    ("goal.meeting", True, "The first step a buyer should agree to (a 20-minute call, a tasting, a site visit…)",
-     "希望买家答应的第一步（20 分钟线上会谈、试用、上门看样……）"),
-    ("goal.per_week", True, "How many of those make a good week", "每周约到几个算达标"),
-    ("company.proof", False, "What may Dora truthfully claim? Customers she may name, numbers, awards (optional)",
-     "Dora 可以如实对外说的：能点名的客户、数字、奖项（可不填）"),
-    ("owner.name", True, "Your name: her emails go out from your mailbox, in your name",
-     "你的名字：她的信从你的邮箱、以你的名义发出"),
-    ("owner.title", False, "Your title, for the signature (optional)", "你的职位，写进签名（可不填）"),
-    ("owner.signature", False, "Signature under each email, lines separated by | (- for none)",
-     "每封信末尾的签名，几行之间用 | 隔开（不要签名就填 -）"),
-    ("pricing", False, "When a buyer asks about price, what may she say? (Enter: no figures; she offers "
-                       "the first step to work it out)",
-     "客户问价格时，她可以怎么说？（直接回车：价格面谈，不报数字）"),
+    ("company.name", True, {"en": "Company name", "zh": "公司名称", "zh-hant": "公司名稱"}),
+    ("company.website", False, {"en": "Website (optional)", "zh": "官网（可不填）", "zh-hant": "官網（可不填）"}),
+    ("company.sells", True, {"en": "What do you sell? One sentence a buyer would understand",
+                             "zh": "你们卖什么？用买家听得懂的一句话", "zh-hant": "你們賣甚麼？用買家聽得懂的一句話"}),
+    ("company.customers", True, {"en": "Who buys it? The kinds of companies or organisations",
+                                 "zh": "谁会买？哪类公司或机构", "zh-hant": "誰會買？哪類公司或機構"}),
+    ("company.region", True, {"en": "Where are those customers? A city, country or region",
+                              "zh": "客户在哪里？城市、国家或地区", "zh-hant": "客戶在哪裏？城市、國家或地區"}),
+    ("timezone", True, {"en": "Time zone she works in", "zh": "她按哪个时区上班", "zh-hant": "她按哪個時區上班"}),
+    ("goal.meeting", True, {"en": "The first step a buyer should agree to (a 20-minute call, a tasting, a site visit…)",
+                            "zh": "希望买家答应的第一步（20 分钟线上会谈、试用、上门看样……）",
+                            "zh-hant": "希望買家答應的第一步（20 分鐘線上會談、試用、上門看樣……）"}),
+    ("goal.per_week", True, {"en": "How many of those make a good week", "zh": "每周约到几个算达标",
+                             "zh-hant": "每週約到幾個算達標"}),
+    ("company.proof", False, {"en": "What may she truthfully claim? Customers she may name, numbers, awards (optional)",
+                              "zh": "她可以如实对外说的：能点名的客户、数字、奖项（可不填）",
+                              "zh-hant": "她可以如實對外說的：能點名的客戶、數字、獎項（可不填）"}),
+    ("owner.name", True, {"en": "Your name: her emails go out from your mailbox, in your name",
+                          "zh": "你的名字：她的信从你的邮箱、以你的名义发出",
+                          "zh-hant": "你的名字：她的信從你的郵箱、以你的名義發出"}),
+    ("owner.title", False, {"en": "Your title, for the signature (optional)", "zh": "你的职位，写进签名（可不填）",
+                            "zh-hant": "你的職位，寫進簽名（可不填）"}),
+    ("owner.signature", False, {"en": "Signature under each email, lines separated by | (- for none)",
+                                "zh": "每封信末尾的签名，几行之间用 | 隔开（不要签名就填 -）",
+                                "zh-hant": "每封信末尾的簽名，幾行之間用 | 隔開（不要簽名就填 -）"}),
+    ("pricing", False, {"en": "When a buyer asks about price, what may she say? (Enter: no figures; she offers "
+                              "the first step to work it out)",
+                        "zh": "客户问价格时，她可以怎么说？（直接回车：价格面谈，不报数字）",
+                        "zh-hant": "客戶問價格時，她可以怎麼說？（直接按 Enter：價格面談，不報數字）"}),
 )
+COMPANY_KEYS = ("company.name", "company.website", "company.sells", "company.customers", "company.region",
+                "timezone", "goal.meeting", "goal.per_week", "company.proof")
+OWNER_KEYS = ("owner.name", "owner.title", "owner.signature")
+PRICE_KEYS = ("pricing",)
+INTRO = {
+    "company": {"en": "Tell her about your company: she looks for customers by what you say here.",
+                "zh": "介绍一下你的公司：她按这些去找客户。", "zh-hant": "介紹一下你的公司：她按這些去找客戶。"},
+    "owner": {"en": "Her emails go out from your mailbox, in your name: who you are, and how you sign.",
+              "zh": "她的信从你的邮箱、以你的名义发出：你是谁，信末怎么署名。",
+              "zh-hant": "她的信從你的郵箱、以你的名義發出：你是誰，信末怎麼署名。"},
+    "price": {"en": "Her first emails never mention price. When a buyer asks, she answers the way you say here.",
+              "zh": "她的开发信不提价格。客户问起时，按你这里说的回答。",
+              "zh-hant": "她的開發信不提價格。客戶問起時，按你這裏說的回答。"},
+}
+NEEDED = {"en": "This one is needed.", "zh": "这一项要填。", "zh-hant": "這一項要填。"}
+INVALID = {
+    "goal.per_week": {"en": "a whole number above zero", "zh": "填一个大于 0 的整数", "zh-hant": "填一個大於 0 的整數"},
+    "timezone": {"en": "a time zone name such as Asia/Singapore or Europe/London",
+                 "zh": "时区名，例如 Asia/Singapore、Europe/London", "zh-hant": "時區名，例如 Asia/Hong_Kong、Europe/London"},
+    "boss_language": {"en": "en, zh-hant or zh", "zh": "en、zh-hant 或 zh", "zh-hant": "en、zh-hant 或 zh"},
+}
 
 
 def _suggested(key: str, answers: dict[str, Any]) -> Any:
@@ -562,10 +589,10 @@ def _suggested(key: str, answers: dict[str, Any]) -> Any:
         _, defaults, _ = region_pack(region)
         return defaults.get("timezone") or zone_for(region) or clock.system_zone()
     if key == "boss_language":
-        lang = (os.environ.get("LC_ALL") or os.environ.get("LANG") or "").lower()
-        return "zh-hant" if re.match(r"zh_(tw|hk|mo)|zh-hant", lang) else "zh" if lang.startswith("zh") else "en"
+        lang = (os.environ.get("LC_ALL") or os.environ.get("LANG") or locale.getlocale()[0] or "").lower()
+        return "zh-hant" if re.match(r"zh[_-](tw|hk|mo)|zh-hant", lang) else "zh" if lang.startswith("zh") else "en"
     if key == "goal.meeting":
-        return "线上会谈" if _ZH else "a short video call"
+        return {"zh": "线上会谈", "zh-hant": "線上會談"}.get(str(answers.get("boss_language") or ""), "a short video call")
     if key == "goal.per_week":
         return 3
     if key == "owner.name":
@@ -606,55 +633,51 @@ def signature_lines(answers: dict[str, Any]) -> list[str]:
     return [] if text == "-" else [line.strip() for line in text.split("|") if line.strip()]
 
 
-
-def _parse(key: str, text: str) -> Any:
+def _parse(key: str, text: str, lang: str = "en") -> Any:
     text = text.strip()
+    if key == "goal.per_week" and (not text.isdigit() or int(text) < 1):
+        raise ValueError(INVALID[key].get(lang, INVALID[key]["en"]))
     if key == "goal.per_week":
-        if not text.isdigit() or int(text) < 1:
-            raise ValueError("a whole number above zero" if not _ZH else "填一个大于 0 的整数")
         return int(text)
     if key == "timezone" and not clock.valid(text):
-        raise ValueError("a time zone name such as Asia/Singapore or Europe/London"
-                         if not _ZH else "时区名，例如 Asia/Singapore、Europe/London")
+        raise ValueError(INVALID[key].get(lang, INVALID[key]["en"]))
     if key == "boss_language" and text not in LANGUAGES:
-        raise ValueError("en, zh-hant or zh")
+        raise ValueError(INVALID[key]["en"])
     return text
 
 
-def interview(answers: dict[str, Any], ask_all: bool) -> dict[str, Any]:
-    """Ask in the terminal. Questions already answered are offered with that answer."""
-    print("\n" + ("先介绍一下你的公司，Dora 会按这些去找客户。直接回车就用括号里的答案。"
-                  if _ZH else "Tell Dora about your company. Press Enter to keep the answer in brackets.") + "\n")
-    for key, required, english, chinese in QUESTIONS:
+def interview(answers: dict[str, Any], keys: tuple[str, ...], ui: Any, lang: str,
+              ask_all: bool = True) -> dict[str, Any]:
+    """Ask these questions on the wizard's terminal (*ui*: ask, bad), in the boss's language.
+    An answer already given is offered for keeping (or, unless *ask_all*, not asked again)."""
+    for key, required, question in QUESTIONS:
+        if key not in keys:
+            continue
         current = get(answers, key)
         if current not in (None, "") and not ask_all:
             continue
-        offered = current if current not in (None, "") else _suggested(key, answers)
+        mine = current not in (None, "")
+        offered = current if mine else _suggested(key, answers)
         while True:
-            prompt = chinese if _ZH else english
-            shown = f" [{offered}]" if offered not in (None, "") else ""
-            try:
-                text = input(f"  {prompt}{shown}: ")
-            except EOFError:
-                raise OnboardError("the interview needs a terminal; pass the answers with --answers or --set") from None
-            if not text.strip():
-                if offered not in (None, ""):
-                    put(answers, key, offered)
-                    break
+            text = ui.ask(question.get(lang) or question["en"], "" if offered is None else str(offered), edit=mine)
+            if not str(text).strip():
                 if not required:
+                    if mine:                               # emptied on purpose: the answer goes
+                        put(answers, key, "")
                     break
-                print("    " + ("这一项要填。" if _ZH else "This one is needed."))
+                ui.bad(NEEDED.get(lang, NEEDED["en"]))
                 continue
             try:
-                put(answers, key, _parse(key, text))
+                put(answers, key, _parse(key, str(text), lang))
                 break
             except ValueError as exc:
-                print(f"    {exc}")
+                ui.bad(str(exc))
     return answers
 
 
-def ask(home: Path, preset: str | None = None, answers_file: Path | None = None,
-        sets: list[str] = (), assume_yes: bool = False, again: bool = False) -> dict[str, Any]:
+def prepare(home: Path, preset: str | None = None, answers_file: Path | None = None,
+            sets: list[str] = ()) -> dict[str, Any]:
+    """The answers so far, with a preset's, a file's and --set ones laid over them."""
     answers = load_answers(home)
     if preset == "none":
         answers.pop("preset", None)
@@ -671,20 +694,26 @@ def ask(home: Path, preset: str | None = None, answers_file: Path | None = None,
             put(answers, key, _parse(key, value) if key in ("goal.per_week", "timezone", "boss_language") else value)
         except ValueError as exc:
             raise OnboardError(f"{key}: {exc}") from None
+    return answers
 
-    interactive = sys.stdin.isatty() and not assume_yes and not answers.get("preset")
-    if interactive and (again or missing(answers)):
-        answers = interview(answers, ask_all=again)
-    else:
-        for key, *_ in QUESTIONS:                     # fill what a person would have accepted
-            # (The signature stays unset: it is made from the other answers whenever it is read.)
-            if get(answers, key) in (None, "") and key not in REQUIRED and key not in ("owner.signature", "pricing"):
-                offered = _suggested(key, answers)
-                if offered not in (None, ""):
-                    put(answers, key, offered)
+
+def finish(home: Path, answers: dict[str, Any]) -> dict[str, Any]:
+    """Fill in what a person would have accepted, check, and save."""
+    for key in ("boss_language", *(key for key, *_ in QUESTIONS)):
+        # (The signature stays unset: it is made from the other answers whenever it is read.)
+        if get(answers, key) in (None, "") and key not in REQUIRED and key not in ("owner.signature", "pricing"):
+            offered = _suggested(key, answers)
+            if offered not in (None, ""):
+                put(answers, key, offered)
     check(answers)
     save_answers(home, answers)
     return answers
+
+
+def ask(home: Path, preset: str | None = None, answers_file: Path | None = None,
+        sets: list[str] = ()) -> dict[str, Any]:
+    """The company profile from the answers given, without asking (scripts, CI, Docker --yes)."""
+    return finish(home, prepare(home, preset, answers_file, sets))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -693,13 +722,13 @@ def ask(home: Path, preset: str | None = None, answers_file: Path | None = None,
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    p_ask = sub.add_parser("ask", help="interview the boss and save the company profile")
+    p_ask = sub.add_parser("ask", help="save the company profile from the answers given (asks nothing)")
     p_ask.add_argument("home", type=Path)
     p_ask.add_argument("--preset", help="use a preset's answers and files (none: stop using one)")
     p_ask.add_argument("--answers", type=Path, help="a JSON file of answers")
     p_ask.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="one answer, e.g. company.name=Acme")
-    p_ask.add_argument("--yes", action="store_true", help="never ask; take the suggested answers")
-    p_ask.add_argument("--again", action="store_true", help="go through every question again")
+    p_ask.add_argument("--yes", action="store_true", help="(accepted for older scripts; it never asks)")
+    p_ask.add_argument("--again", action="store_true", help="(the wizard's; nothing to ask again here)")
     p_render = sub.add_parser("render", help="write the employee's files into the profile")
     p_render.add_argument("home", type=Path)
     p_render.add_argument("--force", action="store_true", help="replace files the boss or the employee changed")
@@ -713,7 +742,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.command == "ask":
-            answers = ask(home, args.preset, args.answers, args.set, args.yes, args.again)
+            answers = ask(home, args.preset, args.answers, args.set)
             print(f"company profile: {answers_path(home)}"
                   + (f" (preset {answers['preset']})" if answers.get("preset") else ""))
         elif args.command == "render":

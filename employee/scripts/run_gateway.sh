@@ -1,9 +1,9 @@
 #!/bin/bash
 # Run the Hermes gateway in the foreground and start it again whenever it exits.
 #
-# This is how the employee stays up without a background service: one terminal tab, this script,
-# and on a Mac the computer kept awake for as long as the script runs (caffeinate; a closed lid
-# still sleeps). Ctrl-C stops it for good.
+# dealora start runs it in the background; dealora service install has launchd (macOS) or systemd
+# (Linux) run it at login. On a Mac the computer is kept awake for as long as it runs
+# (caffeinate; a closed lid still sleeps). Ctrl-C, or dealora stop, stops it for good.
 #
 #     bash employee/scripts/run_gateway.sh
 #
@@ -11,6 +11,11 @@
 # defaults to ~/.hermes) with the time, so a report can show when the gateway was down.
 
 HERMES="${HERMES:-hermes}"
+# The workbench bundle next to this script's repository, unless another one is given.
+if [ -z "${HERMES_WEBAPP_DIST:-}" ]; then
+    dist="$(cd "$(dirname "$0")/../.." && pwd)/workbench/dist"
+    [ -f "$dist/index.html" ] && export HERMES_WEBAPP_DIST="$dist"
+fi
 LOG="${HERMES_HOME:-$HOME/.hermes}/logs/dealora-gateway-runs.log"
 mkdir -p "$(dirname "$LOG")"
 

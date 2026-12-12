@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
 # dealora: set up, run and look after an AI sales employee.
 #
-#   dealora setup [--preset NAME] [--again] [...]   tell her about your company and make her
+#   dealora setup [--again] [...]                    the wizard: your language, her model, your mailbox,
+#                                                    your company; then she starts
+#   dealora model                                    choose the model she thinks with (provider, key, model)
 #   dealora mail                                     bind your mailbox (she writes from it, in your name)
+#   dealora telegram [--check|--remove]              connect Telegram: she reaches you on your phone, you write to her
 #   dealora start                                    start her (in the background) and open the workbench
 #   dealora open [--print]                           open the workbench (a one-use sign-in link)
 #   dealora status                                   what she did today, what she spent, what waits for you
+#   dealora pause | resume                           she only answers you (sends nothing) | she carries on
 #   dealora logs [-f]                                the gateway's logs
 #   dealora stop                                     stop her
 #   dealora restart                                  stop her and start her again (after a settings change)
+#   dealora service install|remove                   let her start by herself when you log in (or not)
 #   dealora doctor                                   check the installation, step by step
 #   dealora hermes ARGS...                           the agent runtime's own command, for this installation
 #                                                    (e.g. dealora hermes -p dora config set ...)
@@ -36,6 +41,7 @@ say() { printf '\033[36m→\033[0m %s\n' "$*"; }
 ok() { printf '  \033[32m✓\033[0m %s\n' "$*"; }
 bad() { printf '  \033[31m✗\033[0m %s\n' "$*"; PROBLEMS=$((PROBLEMS + 1)); }
 warn() { printf '  \033[33m!\033[0m %s\n' "$*"; }
+info() { printf '  · %s\n' "$*"; }
 die() { printf '\033[31m✗\033[0m %s\n' "$*" >&2; exit 1; }
 usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$self"; }   # the header
 
@@ -76,9 +82,16 @@ export HERMES
 need_hermes() { [ -n "$HERMES" ] || die "Hermes is not installed in $ROOT (run install.sh, or pass --hermes-home)"; }
 h() { (cd /tmp && "$HERMES" "$@"); }
 
+# The runtime's own Python first (its launcher prints the command it runs): its prompt_toolkit and
+# rich give the setup wizard arrow keys and colour. Any Python 3.9 or newer does the rest.
+runtime_python() {
+  [ -n "${HERMES:-}" ] || return 1
+  (cd /tmp && "$HERMES" --print-runtime-command 2>/dev/null) | sed -n 's/^\["\([^"]*\)".*/\1/p'
+}
 find_python() {
   local py
-  for py in ${DEALORA_PYTHON:-} "$ROOT"/tools/python-*/bin/python3 python3; do
+  for py in ${DEALORA_PYTHON:-} "$ROOT"/tools/python-*/bin/python3 runtime python3; do
+    if [ "$py" = runtime ]; then py="$(runtime_python || true)"; [ -n "$py" ] || continue; fi
     if command -v "$py" >/dev/null 2>&1 && "$py" -c 'import sys, zoneinfo; sys.exit(sys.version_info < (3, 9))' 2>/dev/null; then
       command -v "$py"; return
     fi
@@ -89,7 +102,24 @@ find_python() {
 webapp_port() { h config get webapp.port 2>/dev/null || echo 9120; }
 webapp_dist() { [ -f "$REPO/workbench/dist/index.html" ] && echo "$REPO/workbench/dist"; }
 
-running() { [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
+# Starting by herself (employee/service.py): a launchd agent or a systemd user service that runs
+# the same runner as dealora start. Once installed, dealora start and stop go through it.
+service() {
+  local py
+  py="$(find_python)" || return 1
+  "$py" "$REPO/employee/service.py" "$1" --root "$ROOT" --profile "$PROFILE" "${@:2}"
+}
+service_installed() { service installed >/dev/null 2>&1; }
+runner_alive() { [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
+running() { runner_alive || { service_installed && service active >/dev/null 2>&1; }; }
+# Her gateway is up: the runtime's own record in this Hermes home names a live process, whoever
+# started it (dealora start, the service, a container). The port alone could be anyone's.
+gateway_up() {
+  local pid
+  pid="$(sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' "$ROOT/gateway.pid" 2>/dev/null | head -n 1)"
+  [ -n "$pid" ] && { kill -0 "$pid" 2>/dev/null || [ -d "/proc/$pid" ]; }   # /proc: another user's (a container's)
+}
+port_taken() { ! gateway_up && answering; }
 answering() {  # the workbench port answers (any HTTP status)
   local code
   code="$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' --max-time 3 "http://127.0.0.1:$(webapp_port)/" 2>/dev/null || true)"
@@ -102,8 +132,16 @@ mail_bound() {
     && h -p "$PROFILE" config get plugins.entries.dealora.settings.mail_address 2>/dev/null | grep -q '@'
 }
 
+# Telegram is connected: the bot's token in her .env.
+telegram_bound() {
+  grep -q '^TELEGRAM_BOT_TOKEN=.\+' "$PROFILE_HOME/.env" 2>/dev/null
+}
+
 cmd_setup() {
   need_hermes
+  local asked=0 arg
+  [ -t 0 ] && asked=1
+  for arg in "$@"; do [ "$arg" = --yes ] && asked=0; done
   if [ -e "$PROFILE_HOME/plugin-data/dealora/webhook.json" ] && running; then
     say "stopping her: her records from the practice market move to the archive, and she starts afresh with real mail"
     cmd_stop
@@ -112,14 +150,34 @@ cmd_setup() {
   if [ -z "$(conf_get HERMES_HOME)" ] && [ "$ROOT" = "$DEALORA_HOME/hermes" ]; then
     mkdir -p "$DEALORA_HOME" && printf 'HERMES_HOME=%s\nPROFILE=%s\n' "$ROOT" "$PROFILE" > "$CONF"
   fi
-  [ -n "${DEALORA_FROM_INSTALL:-}" ] && return 0      # the installer says what comes next
+  [ -n "${DEALORA_FROM_INSTALL:-}" ] && return 0      # the installer starts her and says what comes next
   if [ -n "${DEALORA_DOCKER:-}" ]; then               # the image's: she runs in the dealora service
     say "next: docker compose up -d dealora (if she is already running: docker compose restart dealora)"
-  elif running; then
+  elif running || gateway_up; then
     say "she is running: dealora restart, for the new settings to take effect"
+  elif [ "$asked" = 1 ] && model_ready; then
+    cmd_start                                         # and the workbench opens
   else
     say "next: dealora start"
   fi
+}
+
+# Her model: a provider, its key and a model are saved (no call is made).
+model_ready() {
+  local py
+  py="$(find_python)" || return 1
+  "$py" "$REPO/employee/modelbind.py" "$PROFILE_HOME" --profile "$PROFILE" --check --offline >/dev/null 2>&1
+}
+
+cmd_model() {
+  need_hermes
+  [ -d "$PROFILE_HOME" ] || die "no employee yet: run dealora setup first"
+  local py lang
+  py="$(find_python)" || die "Python 3.9 or newer is needed"
+  lang="$("$py" "$REPO/employee/onboard.py" get "$PROFILE_HOME" boss_language 2>/dev/null || true)"
+  "$py" "$REPO/employee/modelbind.py" "$PROFILE_HOME" --profile "$PROFILE" ${lang:+--lang "$lang"} "$@"
+  case " $* " in *" --check "*) return 0 ;; esac
+  if running; then say "she is running: dealora restart, for her to think with it from now on"; fi
 }
 
 cmd_mail() {
@@ -132,13 +190,37 @@ cmd_mail() {
   if running; then say "she is running: dealora restart, for her to use the mailbox from now on"; fi
 }
 
+cmd_telegram() {
+  need_hermes
+  [ -d "$PROFILE_HOME" ] || die "no employee yet: run dealora setup first"
+  local py lang
+  py="$(find_python)" || die "Python 3.9 or newer is needed"
+  lang="$("$py" "$REPO/employee/onboard.py" get "$PROFILE_HOME" boss_language 2>/dev/null || true)"
+  "$py" "$REPO/employee/telegrambind.py" "$PROFILE_HOME" --profile "$PROFILE" ${lang:+--lang "$lang"} "$@"
+  case " $* " in *" --check "*) return 0 ;; esac
+  if running; then say "she is running: dealora restart, for the change to Telegram to take effect"; fi
+}
+
+cmd_pause() {
+  local py
+  [ -d "$PROFILE_HOME" ] || die "no employee yet: run dealora setup first"
+  py="$(find_python)" || die "Python 3.9 or newer is needed"
+  "$py" "$REPO/employee/scripts/status.py" "$PROFILE_HOME" "$@"
+}
+
 cmd_start() {
   need_hermes
   [ -d "$PROFILE_HOME" ] || die "no employee yet: run dealora setup first"
   [ ! -e "$PROFILE_HOME/gateway.parked" ] || die "profile $PROFILE is parked: remove $PROFILE_HOME/gateway.parked first"
+  model_ready || warn "no model chosen: she cannot think, so she does nothing until you run dealora model"
   mail_bound || warn "no mailbox bound: she researches and finds contacts, but sends nothing until you run dealora mail"
-  if running; then
-    say "she is already running (pid $(cat "$PIDFILE"))"
+  if running || gateway_up; then
+    say "she is already running"
+  elif port_taken; then
+    die "port $(webapp_port) is taken by another program (another Hermes?): run WEBAPP_PORT=9130 dealora setup, then dealora start"
+  elif service_installed; then
+    say "starting her (she starts by herself at login: $(service describe))"
+    service start || die "the service did not start; see dealora logs"
   else
     mkdir -p "$ROOT/logs"
     local dist
@@ -154,11 +236,12 @@ cmd_start() {
     )
   fi
   for _ in $(seq 1 90); do
-    answering && break
+    gateway_up && answering && break
+    running || sleep 2                                # a service may take a moment to show as running
     running || die "the gateway stopped; see dealora logs"
     sleep 1
   done
-  answering || die "the workbench did not answer within 90 seconds; see dealora logs"
+  gateway_up && answering || die "the workbench did not answer within 90 seconds; see dealora logs"
   say "she is at work"
   cmd_open "$@"
 }
@@ -167,7 +250,8 @@ cmd_open() {
   need_hermes
   local link dist print=0
   [ "${1:-}" = "--print" ] && print=1
-  answering || die "she is not running: dealora start"
+  gateway_up || die "she is not running: dealora start"
+  answering || die "her workbench does not answer on port $(webapp_port) yet: dealora logs"
   dist="$(webapp_dist || true)"
   link="$(
     [ -n "$dist" ] && export HERMES_WEBAPP_DIST="$dist"
@@ -184,32 +268,56 @@ cmd_open() {
 }
 
 cmd_stop() {
-  if running; then
+  local stopped=0
+  if service_installed && service active >/dev/null 2>&1; then
+    say "stopping her (she starts again by herself at the next login, or with dealora start)"
+    service stop
+    stopped=1
+  fi
+  if runner_alive; then
     local pid
     pid="$(cat "$PIDFILE")"
     say "stopping her gateway (pid $pid)"
     kill "$pid" 2>/dev/null || true
     for _ in $(seq 1 30); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
     rm -f "$PIDFILE"
-  else
-    say "she is not running (started by dealora)"
+    stopped=1
   fi
+  [ "$stopped" = 1 ] || say "she is not running (started by dealora)"
+}
+
+cmd_service() {
+  need_hermes
+  [ -d "$PROFILE_HOME" ] || die "no employee yet: run dealora setup first"
+  case "${1:-}" in
+    install)
+      # One runner at a time: the one dealora start made gives way to the service.
+      if runner_alive; then cmd_stop; fi
+      service install || exit 1 ;;
+    remove)
+      service remove || exit 1
+      say "she runs only when started: dealora start" ;;
+    status|"")
+      if service_installed; then ok "she starts by herself at login ($(service describe))"
+      else info "she starts only with dealora start (dealora service install: by herself at login)"; fi ;;
+    *) die "dealora service install|remove|status" ;;
+  esac
 }
 
 cmd_status() {
   need_hermes
-  local py company cap
-  echo "$(answering && echo "● running" || echo "○ stopped")  profile $PROFILE in $ROOT"
+  local py company
+  echo "$(gateway_up && echo "● running" || echo "○ stopped")  profile $PROFILE in $ROOT"
   py="$(find_python || true)"
   if [ -n "$py" ] && [ -f "$PROFILE_HOME/employee/company.json" ]; then
     company="$("$py" "$REPO/employee/onboard.py" get "$PROFILE_HOME" company.name 2>/dev/null || true)"
     [ -z "$company" ] || echo "  sells for $company"
   fi
   if [ -n "$py" ]; then
-    cap="$(h -p "$PROFILE" config get plugins.entries.dealora.settings.daily_cap_cny 2>/dev/null || echo 10)"
-    "$py" "$REPO/employee/scripts/status.py" "$PROFILE_HOME" --cap-cny "$cap"
+    "$py" "$REPO/employee/scripts/status.py" "$PROFILE_HOME" --profile "$PROFILE"
   fi
-  if answering; then echo "  workbench: http://127.0.0.1:$(webapp_port)/ (dealora open for a sign-in link)"; fi
+  if gateway_up && answering; then echo "  workbench: http://127.0.0.1:$(webapp_port)/ (dealora open for a sign-in link)"
+  elif port_taken; then echo "  port $(webapp_port) answers, but for another program (another Hermes?)"; fi
 }
 
 cmd_logs() {
@@ -222,7 +330,7 @@ cmd_logs() {
 }
 
 cmd_doctor() {
-  local py version want key dist
+  local py version want dist
   echo "Dealora $(git -C "$REPO" describe --tags --always 2>/dev/null || echo '?') at $REPO"
   echo "Hermes home: $ROOT, profile: $PROFILE"
 
@@ -253,23 +361,30 @@ cmd_doctor() {
   else
     bad "dealora plugin not linked from $REPO: run dealora setup"
   fi
-  key="$PROFILE_HOME/.env"
-  if grep -q '^DEEPSEEK_API_KEY=.\+' "$key" 2>/dev/null; then ok "DeepSeek API key in the profile's .env"
-  else bad "no DeepSeek API key: add DEEPSEEK_API_KEY=... to $key"; fi
-
   if [ -n "$py" ] && [ -n "$HERMES" ] && [ -d "$PROFILE_HOME" ]; then
-    # A sign-in to her mailbox.
+    # One short call to her model, and a sign-in to her mailbox.
+    "$py" "$REPO/employee/modelbind.py" "$PROFILE_HOME" --profile "$PROFILE" --lang en --check || PROBLEMS=$((PROBLEMS + 1))
     "$py" "$REPO/employee/mailbind.py" "$PROFILE_HOME" --profile "$PROFILE" --lang en --check || PROBLEMS=$((PROBLEMS + 1))
+    if telegram_bound; then
+      "$py" "$REPO/employee/telegrambind.py" "$PROFILE_HOME" --profile "$PROFILE" --lang en --check || PROBLEMS=$((PROBLEMS + 1))
+    else
+      info "Telegram not connected: what needs you waits in the workbench (dealora telegram: on your phone too)"
+    fi
   fi
 
   dist="$(webapp_dist || true)"
   if [ -n "$dist" ]; then ok "workbench bundle"; else bad "no workbench bundle: run $REPO/workbench/scripts/get.sh"; fi
-  if answering; then ok "gateway running, workbench on port $(webapp_port)"
-  elif running; then warn "gateway starting (or stuck): dealora logs"
+  if [ -n "$py" ] && [ -d "$PROFILE_HOME" ]; then
+    if service_installed; then ok "she starts by herself at login ($(service describe))"
+    else info "she starts only with dealora start (dealora service install: by herself at login)"; fi
+  fi
+  if gateway_up && answering; then ok "gateway running, workbench on port $(webapp_port)"
+  elif gateway_up || running; then warn "gateway starting (or stuck): dealora logs"
+  elif port_taken; then bad "port $(webapp_port) is taken by another program (another Hermes?): run WEBAPP_PORT=9130 dealora setup"
   else warn "gateway not running: dealora start"; fi
 
   if [ -n "$py" ] && [ -f "$PROFILE_HOME/plugin-data/dealora/dealora.db" ]; then
-    "$py" "$REPO/employee/scripts/status.py" "$PROFILE_HOME" | grep -E '^  (spent today|scheduler):' | sed 's/^  /  · /'
+    "$py" "$REPO/employee/scripts/status.py" "$PROFILE_HOME" --profile "$PROFILE" | grep -E '^  (spent today|scheduler):' | sed 's/^  /  · /'
     while IFS= read -r problem; do
       [ -n "$problem" ] && bad "$problem"
     done < <("$py" "$REPO/employee/scripts/status.py" "$PROFILE_HOME" --problems)
@@ -290,6 +405,7 @@ cmd_uninstall() {
     [ "$answer" = remove ] || die "nothing removed"
   fi
   cmd_stop
+  if service_installed; then service remove || true; fi
   local name entry
   for name in dealora hermes hermes-agent hermes-acp; do
     entry="$HOME/.local/bin/$name"
@@ -309,10 +425,16 @@ case "$COMMAND" in
   open) cmd_open "$@" ;;
   stop) cmd_stop ;;
   restart) cmd_stop; cmd_start "$@" ;;
+  service) cmd_service "$@" ;;
+  is-running) running ;;                              # for install.sh: exit status only
   status) cmd_status ;;
   logs) cmd_logs "$@" ;;
   doctor) cmd_doctor ;;
+  model) cmd_model "$@" ;;
   mail) cmd_mail "$@" ;;
+  telegram) cmd_telegram "$@" ;;
+  pause) cmd_pause --pause ;;
+  resume) cmd_pause --resume ;;
   hermes) need_hermes; exec "$HERMES" "$@" ;;
   uninstall) cmd_uninstall "$@" ;;
   *) echo "unknown command: $COMMAND" >&2; usage; exit 2 ;;

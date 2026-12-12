@@ -120,19 +120,44 @@ def test_ask_refuses_an_incomplete_or_wrong_profile(tmp_path, monkeypatch):
         onboard.ask(tmp_path, sets=[*(f"company.{k}={v}" for k, v in ACME["company"].items()), "timezone=Mars/Base"])
 
 
-def test_interview_asks_only_what_is_missing_and_checks_answers(tmp_path, monkeypatch):
-    replies = iter(["", "Bean Co", "Single-origin beans", "Cafes", "Tokyo", "", "fr", "en", "", "zero", "5", "",
-                    "", "Ann Lee", "", "", ""])
-    monkeypatch.setattr("builtins.input", lambda prompt="": next(replies))
-    monkeypatch.setattr(onboard, "_ZH", False)
+class Script:
+    """The wizard's terminal: answers from a list (None takes what is offered); what was asked is kept."""
+
+    def __init__(self, *answers):
+        self.answers, self.asked, self.told = list(answers), [], []
+
+    def ask(self, prompt, default="", edit=False):
+        self.asked.append((prompt, default, edit))
+        answer = self.answers.pop(0)
+        return default if answer is None else answer
+
+    def bad(self, text):
+        self.told.append(text)
+
+
+def test_interview_asks_in_the_bosss_language_and_checks_answers(monkeypatch):
     monkeypatch.setattr(onboard, "_account_name", lambda: "")
-    answers = onboard.interview({"company": {"website": "bean.example"}}, ask_all=False)
+    ui = Script("Bean Co", "", "Single-origin beans", "Cafes", "Tokyo", None, None, "zero", "5", "")
+    answers = onboard.interview({"company": {"website": "bean.example"}, "boss_language": "zh-hant"},
+                                onboard.COMPANY_KEYS, ui, "zh-hant", ask_all=False)
+    assert [prompt for prompt, *_ in ui.asked][:2] == ["公司名稱", "你們賣甚麼？用買家聽得懂的一句話"]   # the website was given
     assert answers["company"]["name"] == "Bean Co" and answers["company"]["region"] == "Tokyo"
     assert answers["timezone"] == "Asia/Tokyo"                 # suggested from the region, accepted
-    assert answers["boss_language"] == "en" and answers["goal"]["per_week"] == 5
-    assert answers["owner"] == {"name": "Ann Lee", "signature": "Ann Lee | Bean Co | bean.example"}
-    assert onboard.signature_lines(answers) == ["Ann Lee", "Bean Co", "bean.example"]
+    assert answers["goal"] == {"meeting": "線上會談", "per_week": 5} and ui.told == ["這一項要填。", "填一個大於 0 的整數"]
     assert "proof" not in answers["company"]
+    ui = Script("Ann Lee", "Founder", None)
+    onboard.interview(answers, onboard.OWNER_KEYS, ui, "en")
+    assert answers["owner"] == {"name": "Ann Lee", "title": "Founder", "signature": "Ann Lee | Founder · Bean Co | bean.example"}
+    assert onboard.signature_lines(answers) == ["Ann Lee", "Founder · Bean Co", "bean.example"]
+    assert onboard.signature_lines({"owner": {"signature": "-"}}) == []
+
+
+def test_an_answer_of_the_bosss_own_is_offered_for_editing_and_can_be_emptied():
+    answers = {"company": {"name": "Bean Co", "website": "bean.example"}}
+    ui = Script("Bean & Co", "")
+    onboard.interview(answers, ("company.name", "company.website"), ui, "en")
+    assert [(default, edit) for _, default, edit in ui.asked] == [("Bean Co", True), ("bean.example", True)]
+    assert answers["company"] == {"name": "Bean & Co", "website": ""}
 
 
 def test_what_she_says_about_price_reaches_her_notes_and_her_reply_rules(tmp_path):

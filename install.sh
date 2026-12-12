@@ -15,10 +15,11 @@
 #   --version TAG        the Dealora release to install (default: the latest release)
 #   --build-workbench    build the workbench from source instead of downloading it
 #   --no-start           install and set up, but do not start her
-#   --yes, --set KEY=VALUE, --answers FILE, --preset NAME, --no-key
+#   --yes, --set KEY=VALUE, --answers FILE, --preset NAME, --no-model, --no-mail, --no-telegram
 #                        passed to `dealora setup` (--yes: no questions)
 #
-# Environment: DEALORA_HOME (default ~/.dealora), DEEPSEEK_API_KEY, WEBAPP_PORT, WEBHOOK_PORT,
+# Environment: DEALORA_HOME (default ~/.dealora), WEBAPP_PORT, her model without questions
+# (DEALORA_MODEL_PROVIDER, DEALORA_MODEL and the provider's key variable; see .env.example),
 # DEALORA_REPO_URL and HERMES_REPO_URL (another place to get the code from, such as a mirror),
 # DEALORA_WORKBENCH_TARBALL (a workbench bundle to use, path or URL).
 set -euo pipefail
@@ -37,7 +38,7 @@ while [ $# -gt 0 ]; do
     --build-workbench) BUILD_WORKBENCH=1 ;;
     --no-start) START=0 ;;
     --set|--answers|--preset) SETUP_ARGS+=("$1" "$2"); shift ;;
-    --set=*|--answers=*|--preset=*|--yes|--no-key) SETUP_ARGS+=("$1") ;;
+    --set=*|--answers=*|--preset=*|--yes|--no-model|--no-key|--no-mail|--no-telegram) SETUP_ARGS+=("$1") ;;
     -h|--help) sed -n '2,25p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
@@ -123,15 +124,15 @@ fi
 printf 'HERMES_HOME=%s\nPROFILE=%s\n' "$ROOT" "dora" > "$DEALORA_HOME/dealora.env"
 DEALORA="$REPO/bin/dealora"
 
-# Ports, the first time: the defaults, unless another Hermes installation here uses them or they
-# are taken. Later runs keep what setup recorded.
+# The workbench's port, the first time: the default, unless another Hermes installation here uses
+# it or it is taken. Later runs keep what setup recorded.
 busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 free_port() { local p="$1"; while busy "$p"; do p=$((p + 1)); done; echo "$p"; }
 if [ ! -d "$ROOT/profiles/dora" ]; then
   if [ -d "$HOME/.hermes" ]; then
-    export WEBAPP_PORT="${WEBAPP_PORT:-$(free_port 9130)}" WEBHOOK_PORT="${WEBHOOK_PORT:-$(free_port 8654)}"
+    export WEBAPP_PORT="${WEBAPP_PORT:-$(free_port 9130)}"
   else
-    export WEBAPP_PORT="${WEBAPP_PORT:-$(free_port 9120)}" WEBHOOK_PORT="${WEBHOOK_PORT:-$(free_port 8644)}"
+    export WEBAPP_PORT="${WEBAPP_PORT:-$(free_port 9120)}"
   fi
 fi
 
@@ -146,10 +147,9 @@ else
   "$DEALORA" setup --yes ${SETUP_ARGS[@]+"${SETUP_ARGS[@]}"}
 fi
 
-pid="$(cat "$ROOT/dealora-gateway.pid" 2>/dev/null || true)"
-if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then RUNNING=1; else RUNNING=0; fi
-if ! grep -q '^DEEPSEEK_API_KEY=.\+' "$ROOT/profiles/dora/.env" 2>/dev/null; then
-  say "no DeepSeek API key yet: dealora setup asks for it, then: dealora start"
+if "$DEALORA" is-running; then RUNNING=1; else RUNNING=0; fi
+if ! "$DEALORA" model --check --offline >/dev/null 2>&1; then
+  say "no model chosen yet: dealora model, then: dealora start"
 elif [ "$START" = 1 ]; then
   if [ "$RUNNING" = 1 ]; then
     "$DEALORA" restart                            # an update: the new version takes over

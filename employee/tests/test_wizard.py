@@ -1,0 +1,213 @@
+"""The setup wizard: which steps it asks and in what order, what each saves, and what it leaves alone."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parents[1]          # <repo>/employee
+sys.path.insert(0, str(HERE))
+
+import onboard  # noqa: E402
+import wizard  # noqa: E402
+
+S = wizard.SETTINGS
+
+
+class FakeConfig:
+    """The runtime's settings as `config get/set/unset` treat them."""
+
+    def __init__(self):
+        self.values = {}
+
+    def set(self, key, value):
+        self.values[key] = str(value)
+
+    def unset(self, key):
+        for name in [k for k in self.values if k == key or k.startswith(key + ".")]:
+            del self.values[name]
+
+    def block(self, prefix):
+        prefix = prefix.rstrip(".") + "."
+        return {k[len(prefix):]: v for k, v in self.values.items() if k.startswith(prefix) and "." not in k[len(prefix):]}
+
+    def settings(self):
+        return self.block(S)
+
+
+class Script:
+    """The terminal: choices and answers from lists (None takes the default); all shown is kept."""
+
+    def __init__(self, choices=(), answers=()):
+        self.choices, self.answers, self.lines, self.steps = list(choices), list(answers), [], []
+
+    def say(self, text=""):
+        self.lines.append(text)
+
+    ok = bad = warn = say
+
+    def step(self, number, total, title):
+        self.steps.append((number, total, title))
+
+    def ask(self, prompt, default="", edit=False):
+        self.lines.append(f"? {prompt} [{default}]")
+        answer = self.answers.pop(0)
+        return default if answer is None else answer
+
+    def secret(self, prompt):
+        raise AssertionError("the wizard's own steps ask for no secret")
+
+    def choose(self, prompt, options, default=0):
+        self.lines.append(f"? {prompt}: " + " | ".join(options))
+        picked = self.choices.pop(0)
+        return default if picked is None else picked
+
+
+class Fakes:
+    """Her model, the mailbox and the service manager, as the wizard reaches them."""
+
+    def __init__(self, home, config, root):
+        self.home, self.config, self.calls, self.installed = home, config, [], []
+        self.manager = type("Manager", (), {"kind": "launchd", "file": root / "agent.plist"})()
+
+    def model_session(self, home, config, lang, ui):
+        fakes = self
+
+        class Session:
+            def run(self):
+                fakes.calls.append(("model", lang))
+                config.set("model.provider", "deepseek")
+                config.set("model.default", "deepseek-flash")
+                wizard.modelbind.envfile.write_env_value(home / ".env", "DEEPSEEK_API_KEY", "sk-test")
+                return True
+        return Session()
+
+    def bind_mail(self, home, config, lang, ui, address=None):
+        self.calls.append(("mail", lang))
+        config.set(S + "mail_address", "boss@gmail.com")
+        config.set(S + "mail_provider", "gmail")
+        wizard.modelbind.envfile.write_env_value(home / ".env", "EMAIL_PASSWORD", "abcdabcdabcdabcd")
+        return True
+
+    def bind_telegram(self, home, config, lang, ui):
+        self.calls.append(("telegram", lang))
+        wizard.telegrambind.envfile.write_env_value(home / ".env", "TELEGRAM_BOT_TOKEN", "123456789:" + "x" * 35)
+        config.set(S + "telegram_chat", "501")
+        wizard.telegrambind._remember_who(home, "Mei Tan (@mei)")
+        return True
+
+    def install_service(self, root, profile, hermes, start=True):
+        self.installed.append((root, profile, start))
+        return self.manager
+
+
+@pytest.fixture
+def setup(tmp_path, monkeypatch):
+    monkeypatch.setattr(onboard, "_account_name", lambda: "")
+    monkeypatch.setenv("LANG", "en_US.UTF-8")                        # the language offered first
+    monkeypatch.delenv("LC_ALL", raising=False)
+    monkeypatch.delenv("EMAIL_PASSWORD", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    root = tmp_path / "hermes"
+    home = root / "profiles" / "dora"
+    home.mkdir(parents=True)
+    config = FakeConfig()
+    fakes = Fakes(home, config, root)
+
+    def make(ui, again=False, answers=None, docker=False):
+        return wizard.Wizard(home, "dora", config, ui, answers if answers is not None else onboard.load_answers(home),
+                             again=again, docker=docker, model_session=fakes.model_session,
+                             bind_mail=fakes.bind_mail, bind_telegram=fakes.bind_telegram,
+                             ensure_telegram=lambda hermes, lang, ui: fakes.calls.append(("telegram part", lang)) or True,
+                             services=lambda: fakes.manager,
+                             install_service=fakes.install_service)
+    return home, config, fakes, make
+
+
+COMPANY = ["Kopi Lane Roasters", "", "Specialty coffee beans, roasted weekly", "Cafés and bakeries", "Singapore",
+           None, None, None, ""]          # website, …, time zone, first step, per week: as offered; no proof
+
+
+def test_the_first_setup_asks_everything_in_order_in_the_language_chosen(setup):
+    home, config, fakes, make = setup
+    ui = Script(choices=[1, 0, 0, 0],                      # 简体中文; CNY; Telegram now; she starts by herself
+                answers=[*COMPANY, "Mei Tan", "Founder", None, "", "20", "15"])
+    assert make(ui).run()
+    assert [title for _, _, title in ui.steps] == ["Language · 語言 · 语言", "她用的模型", "你的邮箱", "你的公司", "你是谁",
+                                                   "价格怎么说", "每天做多少", "在手机上找你（Telegram）", "开机自动开工"]
+    assert {total for _, total, _ in ui.steps} == {9}
+    assert fakes.calls == [("model", "zh"), ("mail", "zh"), ("telegram", "zh"), ("telegram part", "zh")]
+    answers = json.loads((home / "employee" / "company.json").read_text())
+    assert answers["boss_language"] == "zh" and answers["company"]["name"] == "Kopi Lane Roasters"
+    assert answers["timezone"] == "Asia/Singapore" and answers["goal"] == {"meeting": "线上会谈", "per_week": 3}
+    assert answers["owner"]["name"] == "Mei Tan" and "pricing" not in answers      # price: as offered (no figures)
+    assert config.settings() == {"mail_address": "boss@gmail.com", "mail_provider": "gmail", "telegram_chat": "501",
+                                 "daily_first_emails": "20", "currency": "CNY", "daily_cap": "15"}
+    assert fakes.installed == [(home.parent.parent, "dora", False)]                # started with her, not now
+    assert "每天最多 ¥15。到了上限" in "\n".join(ui.lines) and "她工作时，这台 Mac 不会自己睡眠" in "\n".join(ui.lines)
+
+
+def test_a_later_setup_asks_only_what_is_missing(setup):
+    home, config, fakes, make = setup
+    make(Script(choices=[2, 2, 1, 1], answers=[*COMPANY, "Mei Tan", "", None, "", "30", "1.5"])).run()
+    (home / "employee" / "rendered.json").write_text("{}")             # setup finished once
+    config.unset(S + "mail_address")                                    # the mailbox went
+    ui = Script()
+    assert make(ui).run() and fakes.calls[-1] == ("mail", "en") and len(fakes.calls) == 3
+    assert ui.steps == [(1, 0, "Your mailbox")]                         # one step, no numbers
+    nothing = Script()
+    answers = onboard.prepare(home, sets=["company.website=kopilane.example"])
+    assert make(nothing, answers=answers).run() and nothing.steps == [] and nothing.lines == []
+    assert onboard.load_answers(home)["company"]["website"] == "kopilane.example"      # saved all the same
+
+
+def test_again_offers_to_keep_what_works_and_every_answer_for_editing(setup):
+    home, config, fakes, make = setup
+    make(Script(choices=[0, 1, 0, 0], answers=[*COMPANY, "Mei Tan", "", None, "", "30", "10"])).run()
+    (home / "employee" / "rendered.json").write_text("{}")
+    fakes.calls.clear()
+    keep = [None] * 12                                                  # every company and owner answer kept
+    ui = Script(choices=[None, 0, 0, None, 0, 1], answers=[*keep, "Ask for a call; from HK$300 a kilo", "40", "25"])
+    assert make(ui, again=True).run()
+    assert fakes.calls == [("telegram part", "zh-hant")]                  # kept: only checked it is installed
+    assert "她現在用 DeepSeek 的 deepseek-flash" in "\n".join(ui.lines)
+    assert "? 她在 Telegram 上找 Mei Tan (@mei): 保留 | 重新連接" in ui.lines
+    answers = onboard.load_answers(home)
+    assert answers["company"]["name"] == "Kopi Lane Roasters" and answers["pricing"] == "Ask for a call; from HK$300 a kilo"
+    assert config.settings()["currency"] == "HKD" and config.settings()["daily_cap"] == "25"
+    assert len(fakes.installed) == 1                                     # declined this time
+
+
+def test_a_preset_speaks_for_the_company_and_docker_has_no_autostart(setup):
+    home, config, fakes, make = setup
+    answers = onboard.prepare(home, preset="dealora")
+    ui = Script(choices=[2, 2, 1], answers=["Leo Wong", "", None, "30", "1.5"])
+    assert make(ui, answers=answers, docker=True).run()
+    assert [title for _, _, title in ui.steps] == ["語言 · 语言 · Language", "Her model", "Your mailbox", "Who you are",
+                                                   "How much she does a day", "Reaching you on your phone (Telegram)"]
+    assert "Telegram not connected: what needs you waits in the workbench." in "\n".join(ui.lines)
+    saved = onboard.load_answers(home)
+    assert saved["preset"] == "dealora" and saved["owner"]["name"] == "Leo Wong" and fakes.installed == []
+
+
+def test_leaving_half_way_keeps_what_was_answered(setup):
+    home, config, fakes, make = setup
+    ui = Script(choices=[0], answers=["Kopi Lane Roasters"])           # 繁體中文, then the company name: Ctrl-C
+    ui.answers.append(KeyboardInterrupt)
+
+    def ask(prompt, default="", edit=False):
+        answer = ui.answers.pop(0)
+        if answer is KeyboardInterrupt:
+            raise KeyboardInterrupt
+        return answer
+    ui.ask = ask
+    with pytest.raises(KeyboardInterrupt):
+        make(ui).run()
+    saved = onboard.load_answers(home)
+    assert saved == {"boss_language": "zh-hant"}                        # the language, and her model and mailbox
+    assert config.settings()["mail_address"] == "boss@gmail.com"
+    again = Script(choices=[None, 0, 0, None, 1, None], answers=[*COMPANY, "Mei Tan", "", None, "", "30", "10"])
+    assert make(again).run() and again.steps[0] == (1, 9, "語言 · 语言 · Language")   # still a first setup
