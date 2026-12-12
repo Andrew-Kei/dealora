@@ -78,6 +78,17 @@ The `dealora` command works in the container too; run it as the image's user so 
 `docker compose exec -u hermes dealora /opt/dealora/bin/dealora status`. After changing her company
 profile (`docker compose run --rm setup --again`), restart her: `docker compose restart dealora`.
 
+To connect your phone later, or change it, stop her and use the setup container, which has a terminal
+(the WhatsApp QR code shows there):
+
+```bash
+docker compose stop dealora
+docker compose run --rm --entrypoint /opt/dealora/bin/dealora setup whatsapp    # or: telegram
+docker compose up -d dealora
+```
+
+WhatsApp in Docker has not been tried yet in this release.
+
 To serve it on a domain, put it behind a reverse proxy with HTTPS and set `DEALORA_PUBLIC_URL` to the
 address the browser opens. Docker support is new in this release and tested by CI only on Linux.
 

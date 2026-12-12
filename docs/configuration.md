@@ -15,13 +15,13 @@ Below, `dealora` is the command `install.sh` puts on your PATH.
 5. who you are: her emails go out from your mailbox, in your name;
 6. what she may say when a buyer asks about price;
 7. how much she does a day: first emails, the currency she counts her spending in, and her daily cap;
-8. Telegram, for her to reach you on your phone (below; it can wait);
+8. Telegram or WhatsApp, for her to reach you on your phone (below; it can wait);
 9. whether she starts by herself when you log in (`dealora service install`, see [deployment](deployment.md)).
 
 Arrow keys choose and Enter keeps what is offered. Each step is saved as it is answered: stop half way
 and run `dealora setup` again to carry on. Later runs ask only what is missing; `dealora setup --again`
 goes through everything with your answers offered. One part at a time: `dealora model`, `dealora mail`,
-`dealora telegram`.
+`dealora telegram`, `dealora whatsapp`.
 With a preset (below), the preset speaks for the company, so neither it nor the price is asked.
 
 ## The company profile
@@ -176,6 +176,54 @@ conversation. Photos and voice messages are not read; write instead.
 Where Telegram is blocked, she needs a proxy for it: run `TELEGRAM_PROXY=http://host:port dealora telegram`.
 The proxy is saved as `TELEGRAM_PROXY` in the profile's `.env` and used by her and by the runtime alike.
 
+## Your phone: WhatsApp
+
+Instead of Telegram, or as well. She writes to you from a spare number, linked to her the way WhatsApp
+Web links a computer; you write to her from your own WhatsApp. She sends you the same things as on
+Telegram, and a decision lists its options as 1, 2, 3: a reply with the number is your answer.
+
+The link goes through the agent runtime's own WhatsApp bridge (the open-source Baileys library). It is
+not WhatsApp's official interface, and it breaks WhatsApp's terms: WhatsApp may ban the number. So use a
+spare number (WhatsApp or WhatsApp Business on a second SIM), never your own. Telegram, with its
+official bots, is the safer choice.
+
+`dealora whatsapp` connects it, on a terminal:
+
+1. It says the above, then asks for your own number, with + and the country code. She listens to that
+   number only, and sends only to it.
+2. It installs what the bridge needs, with the runtime's own Node.js and npm: a few minutes the first
+   time. On a slow connection, point npm at a nearer mirror:
+   `NPM_CONFIG_REGISTRY=https://registry.npmmirror.com dealora whatsapp`.
+3. It shows a QR code. On the spare phone, open WhatsApp → Settings → Linked devices → Link a device,
+   and scan it. The link is listed there as "Hermes Agent".
+
+It saves, in the profile's `.env`: `WHATSAPP_ENABLED=true`, `WHATSAPP_MODE=bot`, your number as
+`WHATSAPP_ALLOWED_USERS`, `WHATSAPP_DM_POLICY=allowlist` and `WHATSAPP_GROUP_POLICY=disabled`, so
+strangers and groups never reach her. Your number also goes into her settings as `whatsapp_chat`. The
+link's keys stay where the runtime keeps them, in the profile's `platforms/whatsapp/session` folder,
+readable by you only, and her bridge gets a port of its own (below). Restart her afterwards (`dealora restart`); a few minutes after she starts, she
+greets you on WhatsApp.
+
+To link another number, stop her first (`dealora stop`), because her running bridge has the link's keys
+open; then run `dealora whatsapp` again and choose to link again. A failed try keeps the link she has.
+`dealora whatsapp --remove`, also with her stopped, disconnects it; log out "Hermes Agent" on the spare
+phone as well. `dealora whatsapp --check` looks at what is saved, but cannot tell whether WhatsApp still
+accepts the link: `dealora logs` shows that.
+
+If WhatsApp asks the spare number for a passkey while linking, a local Chrome or Edge can answer it:
+`dealora whatsapp --passkey-browser "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`.
+
+In the chat with her:
+
+| You send | What happens |
+|---|---|
+| any text | it reaches her as your words; her answer comes back here |
+| a number (`1`, `2`…) | your answer to her last decision, if nothing else from her came after it (her replies to your commands don't count); otherwise it is just words |
+| a reply to one of her decisions | a number answers that decision; other words reach her as being about it |
+| `/status`, `/today`, `/decisions`, `/pause`, `/resume`, `/help` | as on Telegram; `/decisions` sends each open decision again, with its numbers |
+
+As on Telegram, the runtime's own commands are refused, and photos and voice messages are not read.
+
 ## Her settings
 
 Her other settings are Hermes config keys under `plugins.entries.dealora.settings`, changed the same way.
@@ -196,6 +244,7 @@ Setup writes a default only when a key is not set, so your changes survive re-ru
 | `mail_address`, `mail_imap_host`, `mail_smtp_host`, … | from `dealora mail` | her mailbox and its servers |
 | `mail_poll_seconds` | `90` | how often she reads the mailbox |
 | `telegram_chat`, `telegram_since` | from `dealora telegram` | your chat with her bot, and since when (nothing older is pushed) |
+| `whatsapp_chat`, `whatsapp_since` | from `dealora whatsapp` | your own WhatsApp number, and since when (nothing older is pushed) |
 
 ## Ports
 
@@ -204,3 +253,6 @@ Setup writes a default only when a key is not set, so your changes survive re-ru
 | `WEBAPP_PORT` | 9120, or 9130 next to another Hermes installation | the workbench |
 
 Set it before the first `install.sh` or `dealora setup`; later runs keep what was set.
+
+Her WhatsApp bridge listens on 127.0.0.1, on a port `dealora whatsapp` picks once: the first free one
+from 3001 that no other profile's bridge uses. It is saved as `platforms.whatsapp.extra.bridge_port`.
