@@ -1,7 +1,6 @@
 """The hooks as Hermes calls them, with a fake plugin context and the fake bridge."""
 
 import json
-from types import SimpleNamespace
 
 import pytest
 
@@ -454,25 +453,6 @@ def test_follow_up_to_a_finished_sub_agent_reopens_its_order(ctx, store):
     assert [o["status"] for o in store.work_order_list()] == ["running"]
     hooks.subagent_start(child_session_id="child-1", child_subagent_id="sa_1", child_goal="再查一下他们的定价")
     assert len(store.work_order_list()) == 1               # the same order, not a stray link
-
-
-# ---------- prospect replies ----------
-
-def test_reply_webhook_becomes_one_inbox_event(ctx, store, company):
-    sent = store.send_email(company["id"], "buyer@acme.example", "你好", "我是 Dora", from_addr="dora@dealora.example")
-    store.update_company(company["id"], stage="emailed")
-    store.agenda_add("跟进 Acme", "2099-01-01T10:00:00+08:00", company_id=company["id"], kind="follow_up")
-    reply = store.receive_email(company["id"], "buyer@acme.example", "dora@dealora.example", "Re: 你好", "可以聊聊",
-                                in_reply_to=sent["id"])
-    webhook = SimpleNamespace(text=f"DEALORA_EMAIL_REPLY email_id={reply['id']}")
-    for _ in range(2):                                     # the webhook may be sent twice
-        assert hooks.pre_gateway_dispatch(event=webhook)["action"] == "skip"
-    events = store.inbox_list()
-    assert len(events) == 1 and events[0]["kind"] == "reply" and events[0]["company_id"] == company["id"]
-    assert "可以聊聊" in events[0]["body"] and "已取消这家公司 1 条" in events[0]["body"]
-    assert store.get_company(company["id"])["stage"] == "replied"
-    assert store.agenda_list(company_id=company["id"]) == []
-    assert hooks.pre_gateway_dispatch(event=SimpleNamespace(text="hello")) is None
 
 
 def test_hooks_never_raise_into_hermes(ctx, store, monkeypatch):

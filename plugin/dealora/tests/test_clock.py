@@ -76,6 +76,6 @@ def test_changing_the_zone_restamps_the_records_so_text_comparison_stays_true(tm
 def test_other_processes_follow_the_recorded_zone(tmp_path, zone):
     zone("Asia/Hong_Kong")
     Store(tmp_path / "dealora.db").set_zone("Asia/Singapore")
-    zone("UTC")                                  # a fresh process (the simulator) starts on another clock
+    zone("UTC")                                  # a fresh process (a script) starts on another clock
     assert Store(tmp_path / "dealora.db").use_recorded_zone() == "Asia/Singapore"
     assert clock.zone() == "Asia/Singapore"

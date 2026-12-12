@@ -1,6 +1,6 @@
 """Dealora: turns a Hermes profile into a 24/7 sales employee with one lifelong main session.
 
-- Prospect list and a simulated mailbox (tools the employee calls)
+- Prospect list and the owner's own mailbox: she sends over SMTP, replies are read over IMAP
 - A unified inbox: every trigger becomes an event, fed into the main session one at a time
 - An agenda only the employee edits, work orders for the sub-agents she dispatches
 - Rules the model can't skip: a next step for every company being worked, no duplicate
@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 
-from . import clock, core, hermes_bridge, hooks, purpose, rpc, scheduler, schemas, tools, worklog
+from . import clock, core, hermes_bridge, hooks, mailer, purpose, rpc, scheduler, schemas, tools, worklog
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,8 @@ def register(ctx):
         for name, handler in rpc.METHODS.items():
             register_rpc(name, _rpc(handler))
 
-    engine = scheduler.Engine(core.store(), hermes_bridge, core.hermes_home(), core.setting, worklog=_write_worklog)
+    engine = scheduler.Engine(core.store(), hermes_bridge, core.hermes_home(), core.setting, worklog=_write_worklog,
+                              mail=mailer.kick)
     core.set_engine(engine)
     if core.setting("scheduler"):
         status = scheduler.start(engine, core.data_dir() / "scheduler.lock")

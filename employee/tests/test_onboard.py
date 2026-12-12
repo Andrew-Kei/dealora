@@ -103,9 +103,11 @@ def test_zone_for_region(region, zone):
 def test_ask_without_a_terminal_takes_suggestions_for_what_is_missing(tmp_path, monkeypatch):
     monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
     monkeypatch.setenv("LANG", "en_US.UTF-8")
+    monkeypatch.setattr(onboard, "_account_name", lambda: "Mei Tan")
     answers = onboard.ask(tmp_path, sets=[f"company.{k}={v}" for k, v in ACME["company"].items()])
     assert answers["timezone"] == "Asia/Singapore"
-    assert answers["sender"] == "Dora <dora@kopilane.example>"
+    assert answers["owner"]["name"] == "Mei Tan" and "signature" not in answers["owner"]
+    assert onboard.signature_lines(answers) == ["Mei Tan", "Kopi Lane Roasters", "https://www.kopilane.example"]
     assert answers["goal"]["per_week"] == 3
     assert json.loads(onboard.answers_path(tmp_path).read_text()) == answers
 
@@ -119,15 +121,32 @@ def test_ask_refuses_an_incomplete_or_wrong_profile(tmp_path, monkeypatch):
 
 
 def test_interview_asks_only_what_is_missing_and_checks_answers(tmp_path, monkeypatch):
-    replies = iter(["", "Bean Co", "Single-origin beans", "Cafes", "Tokyo", "", "fr", "en", "", "zero", "5", "", ""])
+    replies = iter(["", "Bean Co", "Single-origin beans", "Cafes", "Tokyo", "", "fr", "en", "", "zero", "5", "",
+                    "", "Ann Lee", "", "", ""])
     monkeypatch.setattr("builtins.input", lambda prompt="": next(replies))
     monkeypatch.setattr(onboard, "_ZH", False)
+    monkeypatch.setattr(onboard, "_account_name", lambda: "")
     answers = onboard.interview({"company": {"website": "bean.example"}}, ask_all=False)
     assert answers["company"]["name"] == "Bean Co" and answers["company"]["region"] == "Tokyo"
     assert answers["timezone"] == "Asia/Tokyo"                 # suggested from the region, accepted
     assert answers["boss_language"] == "en" and answers["goal"]["per_week"] == 5
-    assert answers["sender"] == "Dora <dora@bean.example>"
+    assert answers["owner"] == {"name": "Ann Lee", "signature": "Ann Lee | Bean Co | bean.example"}
+    assert onboard.signature_lines(answers) == ["Ann Lee", "Bean Co", "bean.example"]
     assert "proof" not in answers["company"]
+
+
+def test_what_she_says_about_price_reaches_her_notes_and_her_reply_rules(tmp_path):
+    answer(tmp_path, ACME)
+    onboard.ask(tmp_path)
+    onboard.render(tmp_path)
+    notes = (tmp_path / "desk" / "knowledge" / "company.md").read_text(encoding="utf-8")
+    assert "具体数字只有老板能定" in notes and "照老板给的口径" not in notes
+    answer(tmp_path, {**ACME, "pricing": "From S$40 a kilo; 10% off above 20 kilos a month"})
+    onboard.render(tmp_path)
+    notes = (tmp_path / "desk" / "knowledge" / "company.md").read_text(encoding="utf-8")
+    assert "照老板给的口径回答：「From S$40 a kilo; 10% off above 20 kilos a month」" in notes
+    reply = (tmp_path / "employee" / "skills" / "handle-reply" / "SKILL.md").read_text(encoding="utf-8")
+    assert "| 嫌贵、问价格 | 照公司资料里老板给的价格口径回答，口径以外的数字不说；再请对方约" in reply
 
 
 def test_preset_answers_replace_the_old_ones_and_none_drops_the_preset(tmp_path, monkeypatch):

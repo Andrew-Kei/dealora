@@ -195,7 +195,7 @@ def test_first_email_leaves_one_follow_up_and_cannot_be_sent_twice(store, compan
     assert sent["sent"] and sent["to"] == "buyer@acme.example"
     [reminder] = store.agenda_list(company_id=company["id"])
     assert (reminder["kind"], reminder["created_by"], reminder["skill"]) == ("follow_up", "system", "follow-up")
-    assert reminder["due_at"] == "2026-12-06T10:00:00+08:00"                 # the default 72 hours
+    assert reminder["due_at"] == "2026-12-08T10:00:00+08:00"   # 3 working days after Thursday 10:00
     assert reminder["title"] == "跟进 Acme Ltd（到期没回就跟进）" and f"邮件 #{sent['email_id']}" in reminder["note"]
     assert sent["follow_up"] == {"id": reminder["id"], "title": reminder["title"], "due_at": reminder["due_at"]}
     saved = store.get_company(company["id"])

@@ -12,9 +12,12 @@
 # without a DeepSeek key for now).
 #
 # Environment: PROFILE (default dora), HERMES_HOME (the Hermes installation, default ~/.hermes),
-# WEBHOOK_PORT (default: the one already set up, else 8644), WEBAPP_PORT (the workbench; default:
-# the one already set up, else 9120), WEBAPP_HOST and WEBAPP_PUBLIC_URL (containers),
-# DEEPSEEK_API_KEY (first run only; it is stored in the profile's .env and nowhere else).
+# WEBAPP_PORT (the workbench; default: the one already set up, else 9120), WEBAPP_HOST and
+# WEBAPP_PUBLIC_URL (containers), DEEPSEEK_API_KEY (first run only; it is stored in the profile's
+# .env and nowhere else).
+#
+# An employee set up by a release before 0.2 worked a practice market of simulated buyers. Her
+# records from it are moved to <profile>/archive/ and she starts afresh with real mail.
 #
 # The company profile and the files made from it (SOUL.md, employee/skills, desk/knowledge) live
 # in the profile; the dealora plugin is linked from this repo. Settings you tuned are kept: after
@@ -43,7 +46,7 @@ while [ $# -gt 0 ]; do
     --preset=*|--answers=*|--set=*|--yes|--again) ASK_ARGS+=("$1") ;;
     --force) RENDER_ARGS+=(--force) ;;
     --no-key) NEED_KEY=0 ;;
-    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;   # the header
     *) echo "unknown option: $1 (see --help)" >&2; exit 2 ;;
   esac
   shift
@@ -66,6 +69,7 @@ cfg_default() { run_hermes -p "$PROFILE" config get "$1" >/dev/null 2>&1 || cfg 
 # "only when unset" alone would keep.)
 tune() { if [ "$FIRST" = 1 ]; then cfg "$1" "$2"; else cfg_default "$1" "$2"; fi; }
 uncfg() { run_hermes -p "$PROFILE" config unset "$1" >/dev/null 2>&1 || true; }
+cfg_or_unset() { if [ -n "$2" ]; then cfg "$1" "$2"; else uncfg "$1"; fi; }
 host_cfg() { run_hermes config set "$1" "$2" >/dev/null; }
 host_get() { run_hermes config get "$1" 2>/dev/null; }
 # The id of this profile's scheduled job with exactly this name, if there is one.
@@ -103,6 +107,45 @@ onboard ask "$HOME_DIR" ${ASK_ARGS[@]+"${ASK_ARGS[@]}"}
 
 say "job description, skills and company notes for $(answer company.name)"
 onboard render "$HOME_DIR" ${RENDER_ARGS[@]+"${RENDER_ARGS[@]}"}
+
+# From the practice market (releases before 0.2) to real mail. Her records were made with simulated
+# buyers: they move to the archive, and her conversation with them is archived too, so she starts
+# afresh. The gateway must not have her database open while it moves.
+DATA_DIR="$HOME_DIR/plugin-data/dealora"
+gateway_serves_her() {
+  local pid
+  [ ! -e "$HOME_DIR/gateway.parked" ] || return 1
+  pid="$(sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' "$ROOT/gateway.pid" 2>/dev/null | head -n 1)"
+  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
+}
+if [ -e "$DATA_DIR/webhook.json" ] || [ -n "$(job_id "dealora-simulator (test)")" ]; then
+  if gateway_serves_her; then
+    echo "she is running: stop her first (dealora stop), then run setup again." >&2
+    echo "Her records from the practice market are moved to the archive on the way to real mail." >&2
+    exit 1
+  fi
+  ARCHIVE="$HOME_DIR/archive/practice-market-$(date +%Y%m%d-%H%M%S)"
+  say "moving her records from the practice market to $ARCHIVE: she starts afresh with real mail"
+  mkdir -p "$ARCHIVE/desk"
+  if [ -d "$DATA_DIR" ]; then mv "$DATA_DIR" "$ARCHIVE/plugin-data"; fi
+  for folder in companies market reviews worklog; do
+    if [ -d "$HOME_DIR/desk/$folder" ]; then mv "$HOME_DIR/desk/$folder" "$ARCHIVE/desk/$folder"; fi
+  done
+  for id in $(job_id "dealora-simulator (test)"); do
+    run_hermes -p "$PROFILE" cron remove "$id" >/dev/null
+  done
+  rm -f "$HOME_DIR/scripts/dealora_simulator_tick.py"
+  run_hermes -p "$PROFILE" sessions archive --title "Bot Chat" --include-open --yes >/dev/null 2>&1 \
+    || say "her old conversation is still open: archive it in the workbench to start a fresh one"
+  # The reply webhook the simulated buyers posted to; the host's webhook listener goes too when
+  # nothing else uses it.
+  run_hermes config unset "platforms.webhook.extra.routes.$PROFILE-email-reply" >/dev/null 2>&1 || true
+  if ! host_get platforms.webhook.extra.routes 2>/dev/null | grep -q '^[A-Za-z0-9_-]*:'; then
+    host_cfg platforms.webhook.enabled false
+  fi
+  # Tuned for simulated buyers who answer within minutes.
+  cfg plugins.entries.dealora.settings.send_window business_hours
+fi
 mkdir -p "$HOME_DIR/desk/companies" "$HOME_DIR/desk/market" "$HOME_DIR/desk/reviews" "$HOME_DIR/desk/worklog"
 
 say "dealora plugin"
@@ -113,8 +156,12 @@ run_hermes -p "$PROFILE" plugins enable dealora >/dev/null
 say "settings"
 # From the company profile.
 cfg timezone "$(answer tz.name)"
-cfg plugins.entries.dealora.settings.sender "$(answer sender)"
 cfg plugins.entries.dealora.settings.language "$(answer boss_language)"
+# Her emails go out in the owner's name, with their signature (dealora mail binds the mailbox).
+cfg_or_unset plugins.entries.dealora.settings.owner_name "$(answer owner.name)"
+cfg_or_unset plugins.entries.dealora.settings.owner_title "$(answer owner.title)"
+cfg plugins.entries.dealora.settings.signature "$(onboard get "$HOME_DIR" signature)"
+uncfg plugins.entries.dealora.settings.sender
 # The skills setup rendered; skills the employee writes herself go to the profile's own skills folder.
 cfg skills.external_dirs "[\"$HOME_DIR/employee/skills\"]"
 uncfg plugins.entries.dealora.settings.skills_dir
@@ -156,9 +203,15 @@ cfg curator.enabled false
 
 # The plugin feeds events into the main session.
 cfg plugins.entries.dealora.allow_gateway_injection true
-# Simulated market: chase an unanswered email after 3 hours instead of 3 days.
-tune plugins.entries.dealora.settings.follow_up_hours 3
-tune plugins.entries.dealora.settings.send_window always
+# Mail: sent on working days 9:00-18:00 her time, at most 30 first emails a day (follow-ups and
+# replies are not counted), an unanswered email chased after 3 working days.
+tune plugins.entries.dealora.settings.send_window business_hours
+cfg_default plugins.entries.dealora.settings.daily_first_emails 30
+tune plugins.entries.dealora.settings.follow_up_workdays 3
+uncfg plugins.entries.dealora.settings.follow_up_hours
+# The runtime's own email channel would read the owner's mailbox too, mark their mail read and answer
+# it itself. She reads it through the plugin instead.
+cfg platforms.email.enabled false
 tune plugins.entries.dealora.settings.idle_minutes 60      # "idle" event after an hour with nothing to do
 tune plugins.entries.dealora.settings.daily_cap_cny 10     # at the cap only replies, the boss and the daily review get through
 tune plugins.entries.dealora.settings.usd_cny 7.2
@@ -206,15 +259,6 @@ for name in "[bot:$PROFILE] 心跳" "[bot:$PROFILE] 每日复盘"; do
 done
 rm -f "$HOME_DIR/scripts/dealora_heartbeat.py"
 
-say "simulated buyers (a script job inside the gateway, every minute)"
-mkdir -p "$HOME_DIR/scripts"   # cron scripts must live inside the profile
-sed -e "s#@REPO@#$REPO#" -e "s#@HOME@#$HOME_DIR#" "$REPO/employee/scripts/dealora_simulator_tick.py" \
-  > "$HOME_DIR/scripts/dealora_simulator_tick.py"
-if [ -z "$(job_id "dealora-simulator (test)")" ]; then
-  run_hermes -p "$PROFILE" cron create "every 1m" --no-agent --script dealora_simulator_tick.py \
-    --deliver local --name "dealora-simulator (test)" >/dev/null
-fi
-
 # kanban.dispatch_profiles is an allow-list; with only the host on it, the shared dispatcher
 # never spawns a worker for an employee. Left alone when it is already set.
 if ! host_get kanban.dispatch_profiles >/dev/null; then
@@ -228,22 +272,7 @@ if [ "$(readlink "$ROOT/plugins/dealora" 2>/dev/null || true)" = "$REPO/plugin/d
   run_hermes config unset plugins.entries.dealora >/dev/null 2>&1 || true
 fi
 
-say "reply webhook and workbench on the host gateway"
-WEBHOOK_PORT="${WEBHOOK_PORT:-$(host_get platforms.webhook.extra.port || echo 8644)}"
-DATA_DIR="$HOME_DIR/plugin-data/dealora"
-SECRET_FILE="$DATA_DIR/webhook-secret"
-mkdir -p "$DATA_DIR"
-if [ ! -s "$SECRET_FILE" ]; then
-  (umask 077 && openssl rand -hex 24 > "$SECRET_FILE")
-fi
-host_cfg platforms.webhook.enabled true
-host_cfg platforms.webhook.extra.port "$WEBHOOK_PORT"
-host_cfg platforms.webhook.extra.host 127.0.0.1
-host_cfg "platforms.webhook.extra.routes.$PROFILE-email-reply" \
-  "{\"secret\": \"$(cat "$SECRET_FILE")\", \"signature\": \"generic\", \"profile\": \"$PROFILE\", \"prompt\": \"DEALORA_EMAIL_REPLY email_id={email_id} company_id={company_id}\"}"
-# Where the simulated buyers post their replies.
-printf '{"url": "http://127.0.0.1:%s/p/%s/webhooks/%s-email-reply"}\n' "$WEBHOOK_PORT" "$PROFILE" "$PROFILE" \
-  > "$DATA_DIR/webhook.json"
+say "her workbench"
 host_cfg webapp.enabled true
 if [ -n "${WEBAPP_PORT:-}" ]; then host_cfg webapp.port "$WEBAPP_PORT"; fi
 # In a container the workbench listens on every interface, behind a password (see docker-compose.yml).
@@ -253,6 +282,13 @@ if [ -n "${WEBAPP_PUBLIC_URL:-}" ]; then host_cfg webapp.public_url "$WEBAPP_PUB
 # A conversation keeps the instructions it was created with. This asks every continuing one
 # (the main session above all) to rebuild them from the current SOUL.md and skills on its next turn.
 run_hermes -p "$PROFILE" sessions refresh-prompts >/dev/null 2>&1 || true
+
+# What she still lacks.
+mail_bound() {
+  grep -q '^EMAIL_PASSWORD=.\+' "$HOME_DIR/.env" 2>/dev/null \
+    && run_hermes -p "$PROFILE" config get plugins.entries.dealora.settings.mail_address 2>/dev/null | grep -q '@'
+}
+mail_bound || say "no mailbox yet: she can research, but not send; bind it with dealora mail"
 
 say "done: she works for $(answer company.name); her profile is $PROFILE, at $HOME_DIR"
 if [ -e "$HOME_DIR/gateway.parked" ]; then

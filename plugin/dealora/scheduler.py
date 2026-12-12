@@ -1,8 +1,9 @@
 """The scheduler: one background thread in the gateway process that keeps the employee fed.
 
-Every tick it turns due reminders into inbox events, runs the periodic checks (companies
-without a next step, sub-agents that went quiet, prospects running low, idle time, spend),
-reconciles the event in flight against Hermes's own queue, and feeds the next event.
+Every tick it starts a read of the owner's mailbox when one is due, turns due reminders into
+inbox events, runs the periodic checks (companies without a next step, sub-agents that went
+quiet, prospects running low, idle time, spend), reconciles the event in flight against
+Hermes's own queue, and feeds the next event.
 
 The Engine holds the logic and is driven by tests with a fake bridge and clock; start()
 wraps it in the thread, guarded so that only `hermes gateway run` starts it, once per machine.
@@ -38,10 +39,12 @@ _lock_handle: Any = None
 
 class Engine:
     def __init__(self, store: Store, bridge: Any, home: Path, setting: Callable[[str], Any],
-                 now: Callable[[], datetime] | None = None, worklog: Callable[[], None] | None = None):
+                 now: Callable[[], datetime] | None = None, worklog: Callable[[], None] | None = None,
+                 mail: Callable[[], Any] | None = None):
         self.store, self.bridge, self.home, self.setting = store, bridge, Path(home), setting
         self.now = now or (lambda: datetime.now(TZ))
         self.write_worklog = worklog
+        self.read_mail = mail          # starts a read of the owner's mailbox when one is due (mailer.kick)
         self._last: dict[str, float] = {}
         self.problems: list[str] = []
 
@@ -174,6 +177,11 @@ class Engine:
             return                         # the bridge is broken: feeding would be blind
         spend = self.refresh_spend() if self._every("spend", 60) else self.spend_state()
         self.recover_lost_turns()
+        if self.read_mail:
+            try:
+                self.read_mail()           # in its own thread: a slow mail server never holds up the tick
+            except Exception:
+                logger.warning("dealora: could not start reading mail", exc_info=True)
         self.reconcile()
         self.promote_agenda()
         self.check_decisions()

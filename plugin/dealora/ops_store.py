@@ -166,6 +166,11 @@ ADDED_COLUMNS: dict[str, dict[str, str]] = {
     "work_orders": {"title": "TEXT", "reason": "TEXT"},
     "decisions": {"recommendation": "TEXT", "deadline": "TEXT", "default_action": "TEXT",
                   "expired_event": "INTEGER"},
+    # v4, real mail: the headers that thread a conversation, who else was on it, what came attached,
+    # and whether an outbound email really went out (status sending/sent/failed/bounced, error).
+    "emails": {"message_id": "TEXT", "refs": "TEXT", "cc": "TEXT", "from_name": "TEXT", "to_name": "TEXT",
+               "reply_to": "TEXT", "headers": "TEXT", "attachments": "TEXT", "error": "TEXT",
+               "sent_by": "TEXT NOT NULL DEFAULT 'dora'"},
 }
 
 

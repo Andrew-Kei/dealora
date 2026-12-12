@@ -276,10 +276,11 @@ def test_spend_baseline_per_day(store):
 
 
 def test_v2_database_gains_the_new_columns_and_keeps_its_rows(tmp_path):
-    """v2 → v3: columns on work_orders and decisions, and the reports table."""
+    """v2 → v4: columns on work_orders, decisions and emails, and the reports table."""
     path = tmp_path / "v2.db"
     s = Store(path)
     with s.connect() as db:      # take the new columns away again: this is what a v2 file looks like
+        db.execute("DROP INDEX idx_emails_message_id")
         for table, columns in store_mod.ensure_columns.__globals__["ADDED_COLUMNS"].items():
             for column in columns:
                 db.execute(f"ALTER TABLE {table} DROP COLUMN {column}")

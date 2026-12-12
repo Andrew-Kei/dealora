@@ -92,6 +92,35 @@ TEXT: dict[str, dict[str, Any]] = {
         "zh": "系统每天定时提醒",
         "en": "A reminder the system sets every day",
     },
+    # The owner's mailbox stopped working: told to the boss once, as a notice in the conversation.
+    "mail_problem.auth.title": {
+        "zh-hant": "郵箱不接受密碼，信發不出去",
+        "zh": "邮箱不接受密码，信发不出去",
+        "en": "The mailbox refused its password",
+    },
+    "mail_problem.auth.body": {
+        "zh-hant": "{address} 不接受目前存着的密碼（伺服器回覆：{detail}）。為免郵箱因多次登入失敗被鎖，"
+                   "Dora 已停下發信和收信。請在終端機執行 dealora mail 重新綁定郵箱，綁好後她會自己接着做。",
+        "zh": "{address} 不接受目前存着的密码（服务器回复：{detail}）。为免邮箱因多次登录失败被锁，"
+              "Dora 已停下发信和收信。请在终端运行 dealora mail 重新绑定邮箱，绑好后她会自己接着做。",
+        "en": "{address} no longer accepts the stored password (the server said: {detail}). So that repeated "
+              "failed sign-ins do not lock the mailbox, Dora has stopped sending and reading mail. Run "
+              "dealora mail in a terminal to bind the mailbox again; she carries on by herself afterwards.",
+    },
+    "mail_problem.connect.title": {
+        "zh-hant": "連不上郵箱",
+        "zh": "连不上邮箱",
+        "en": "The mailbox cannot be reached",
+    },
+    "mail_problem.connect.body": {
+        "zh-hant": "連不上 {host}（{detail}）。系統每隔幾分鐘會再試一次，這段時間的回信不會丟，連上後就會讀到。"
+                   "一直連不上的話，請檢查這台電腦的網絡，或執行 dealora doctor 看看。",
+        "zh": "连不上 {host}（{detail}）。系统每隔几分钟会再试一次，这段时间的回信不会丢，连上后就会读到。"
+              "一直连不上的话，请检查这台电脑的网络，或运行 dealora doctor 看看。",
+        "en": "{host} cannot be reached ({detail}). The system tries again every few minutes; replies that arrive "
+              "meanwhile are not lost and are read once it connects. If this lasts, check this computer's network "
+              "or run dealora doctor.",
+    },
 }
 
 

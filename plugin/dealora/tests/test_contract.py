@@ -111,7 +111,7 @@ def test_the_follow_up_after_an_email_reads_in_the_bosss_language(store, company
     from dealora import tools
     monkeypatch.setattr(core, "_store", store)
     monkeypatch.setattr(core, "_ctx", None)
-    monkeypatch.setattr(core, "_settings", {"language": "en"})
+    monkeypatch.setattr(core, "_settings", {"language": "en", "send_window": "always"})   # whatever the clock says
     monkeypatch.setattr(core, "_home", tmp_path)
     monkeypatch.setattr(core, "_engine", None)
     sent = json.loads(tools.HANDLERS["email_send"]({"company": company["slug"], "subject": "Hello", "body": "Dora here",

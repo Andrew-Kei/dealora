@@ -1,10 +1,30 @@
-"""The owner's own mailbox: which service an address is on, and the messages she sends and reads."""
+"""The owner's own mailbox: which service an address is on, the messages she sends, and what the
+mail sync does with what arrives (replies, automatic replies, bounces, the owner's own emails)."""
 
+import json
+from datetime import datetime
 from email.message import EmailMessage
 
 import pytest
 
-from dealora.mail import allowed, message, providers, read_env_file, signature_text, write_env_value
+from dealora import core, inbox, mailer, tools
+from dealora.clock import TZ
+from dealora.mail import MailError, allowed, client, message, providers, read_env_file, signature_text, write_env_value
+from dealora.mail.sync import MailSync
+
+NOW = datetime(2026, 12, 3, 10, 0, tzinfo=TZ)          # a Thursday morning in Hong Kong
+
+
+@pytest.fixture(autouse=True)
+def plugin(store, monkeypatch):
+    monkeypatch.setattr(core, "_store", store)
+    monkeypatch.setattr(core, "_ctx", None)
+    monkeypatch.setattr(core, "_settings", {"owner_name": "陳大文", "signature": ["陳大文", "好味麵包 創辦人", "+852 5555 0000"]})
+    monkeypatch.setattr(core, "now", lambda: NOW)
+
+
+def call(tool, /, **args):
+    return json.loads(tools.HANDLERS[tool](args))
 
 
 def raw(sender, to, subject, body, **headers):
@@ -16,6 +36,8 @@ def raw(sender, to, subject, body, **headers):
     msg.set_content(body)
     return msg.as_bytes()
 
+
+# ---------------------------------------------------------------- which service
 
 def test_free_mailboxes_are_known_by_their_domain():
     assert providers.identify("someone@gmail.com").provider.key == "gmail"
@@ -65,6 +87,8 @@ def test_the_allowlist_and_the_env_file(tmp_path):
     assert env.read_text().count("EMAIL_PASSWORD") == 1 and env.stat().st_mode & 0o777 == 0o600
     assert signature_text(["A", "B"]) == "A\nB" and signature_text("A\\nB") == "A\nB"
 
+
+# ---------------------------------------------------------------- messages
 
 def test_an_outgoing_message_is_plain_and_in_the_owners_name():
     msg = message.compose(from_addr="owner@shop.example", from_name="陳大文", to="buyer@acme.example",
@@ -121,3 +145,212 @@ def test_a_bounce_names_the_address_that_failed():
     assert bounce.bounce and bounce.failed_recipients == ["nobody@acme.example"]
     assert bounce.original_message_id == "<o1@shop.example>" and "<o1@shop.example>" in bounce.thread_ids()
 
+
+# ---------------------------------------------------------------- sending
+
+def test_she_writes_from_the_owners_mailbox(store, company, mailbox):
+    out = call("email_send", company="acme-ltd", subject="合作", body="您好，我們做麵包。", kind="first")
+    [(msg, recipients)] = mailbox.sent
+    assert out["sent"] and recipients == ["buyer@acme.example"] and msg["To"] == "buyer@acme.example"
+    assert "owner@shop.example" in msg["From"] and msg.get_content().rstrip().endswith("+852 5555 0000")
+    stored = store.get_email(out["email_id"])
+    assert (stored["status"], stored["from_addr"], stored["from_name"]) == ("sent", "owner@shop.example", "陳大文")
+    assert stored["message_id"] == msg["Message-ID"] and stored["body"].endswith("+852 5555 0000")
+
+
+def test_a_reply_answers_whoever_wrote_in_the_same_thread(store, company, mailbox):
+    first = call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
+    sent_id = store.get_email(first["email_id"])["message_id"]
+    inbound = store.receive_email(company["id"], "mary@acme.example", "owner@shop.example", "Re: 合作", "請報價",
+                                  in_reply_to=first["email_id"], message_id="<r1@acme.example>",
+                                  refs=[sent_id], reply_to="sales@acme.example")
+    out = call("email_send", company="acme-ltd", subject="Re: 合作", body="報價如下", kind="reply")
+    msg, recipients = mailbox.sent[-1]
+    assert out["to"] == "sales@acme.example" and recipients == ["sales@acme.example"]
+    assert msg["In-Reply-To"] == "<r1@acme.example>" and msg["References"] == f"{sent_id} <r1@acme.example>"
+    assert store.get_email(out["email_id"])["in_reply_to"] == inbound["id"]
+    follow = call("email_send", company="acme-ltd", subject="Re: 合作", body="想跟進一下", kind="follow_up")
+    assert mailbox.sent[-1][0]["In-Reply-To"] == store.get_email(out["email_id"])["message_id"]
+    assert follow["sent"]
+
+
+def test_test_settings_limits_and_dead_addresses(store, company, mailbox, monkeypatch):
+    core._settings["mail_allowlist"] = ["@test.example"]
+    out = call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
+    assert "测试设置" in out["error"] and not mailbox.sent and store.thread(company["id"]) == []
+    core._settings["mail_allowlist"] = []
+
+    core._settings["daily_first_emails"] = 1
+    assert call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")["sent"]
+    other = store.add_company("Beta Co", stage="researched", contact_email="hi@beta.example")
+    assert "上限" in call("email_send", company=other["slug"], subject="合作", body="您好", kind="first")["error"]
+
+    store.email_set_status(store.thread(company["id"])[0]["id"], "bounced")
+    gamma = store.add_company("Gamma Co", stage="researched", contact_email="buyer@acme.example")
+    core._settings["daily_first_emails"] = 30
+    assert "退过信" in call("email_send", company=gamma["slug"], subject="合作", body="您好", kind="first")["error"]
+
+
+def test_a_failed_send_is_not_counted_and_a_refused_password_stops_mail(store, company, mailbox):
+    mailbox.fail = MailError("connect", "Connection refused", "smtp")
+    out = call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
+    assert "连不上" in out["error"]
+    [failed] = store.thread(company["id"])
+    assert failed["status"] == "failed" and store.get_company(company["id"])["stage"] == "researched"
+    assert store.agenda_list(company_id=company["id"]) == []
+    assert store.report_list()[0]["title"] == "連不上郵箱"            # the boss hears it, once
+
+    assert call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")["sent"]   # a retry is allowed
+    mailbox.fail = MailError("auth", "535 Login fail", "smtp")
+    other = store.add_company("Beta Co", stage="researched", contact_email="hi@beta.example")
+    assert "密码" in call("email_send", company=other["slug"], subject="合作", body="您好", kind="first")["error"]
+    assert mailer.blocked(mailbox.account)
+    assert "密码" in call("email_send", company=other["slug"], subject="合作", body="再試", kind="first")["error"]
+    assert len(mailbox.sent) == 1                                     # nothing more was tried
+
+
+def test_binding_the_mailbox_again_lifts_the_stop(store, company, mailbox, monkeypatch):
+    mailbox.fail = MailError("auth", "535 Login fail", "smtp")
+    call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
+    assert mailer.blocked(mailbox.account) and not mailer.kick()
+    from dealora.mail import Account
+    mailbox.account = Account(address="owner@shop.example", password="new-app-password", imap_host="imap.shop.example",
+                              smtp_host="smtp.shop.example")
+    monkeypatch.setattr(mailer, "_run", lambda: None)
+    mailer._sync_state.update(next=0.0, thread=None)
+    assert mailer.kick() and mailer.problem() is None
+    assert call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")["sent"]
+
+
+def test_mail_goes_out_on_working_days_only_by_default(store, company, mailbox, monkeypatch):
+    monkeypatch.setattr(core, "now", lambda: datetime(2026, 12, 5, 11, 0, tzinfo=TZ))     # a Saturday
+    out = call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
+    assert "不在工作时间" in out["error"] and not mailbox.sent
+
+
+def test_no_mailbox_yet(store, company, mailbox, monkeypatch):
+    monkeypatch.setattr(mailer, "account", lambda: None)
+    assert "dealora mail" in call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")["error"]
+
+
+def test_working_days():
+    thursday = datetime(2026, 12, 3, 10, 0, tzinfo=TZ)
+    assert tools.workdays_later(thursday, 3).date().isoformat() == "2026-12-08"
+    assert tools.workdays_later(datetime(2026, 12, 5, 12, 0, tzinfo=TZ), 1).date().isoformat() == "2026-12-07"
+
+
+# ---------------------------------------------------------------- reading
+
+class Server:
+    """An IMAP server in memory: folders of (uid, raw message)."""
+
+    def __init__(self):
+        self.folders = {"INBOX": [], "Sent Messages": []}
+        self.validity = {"INBOX": 7, "Sent Messages": 9}
+
+    def put(self, folder, data):
+        uid = (self.folders[folder][-1][0] if self.folders[folder] else 0) + 1
+        self.folders[folder].append((uid, data))
+        return uid
+
+
+@pytest.fixture
+def server(monkeypatch):
+    srv = Server()
+    monkeypatch.setattr(client, "imap_connect", lambda account: srv)
+    monkeypatch.setattr(client, "imap_close", lambda conn: None)
+    monkeypatch.setattr(client, "sent_folder", lambda conn: "Sent Messages")
+    monkeypatch.setattr(client, "folder_state", lambda conn, folder: (
+        srv.validity[folder], (srv.folders[folder][-1][0] if srv.folders[folder] else 0) + 1))
+    monkeypatch.setattr(client, "new_messages", lambda conn, folder, after: iter(
+        [(uid, data) for uid, data in srv.folders[folder] if uid > after]))
+    return srv
+
+
+def sync(store, mailbox):
+    return MailSync(store, lambda: mailbox.account, core.setting, inbox, lambda: "2026-12-03T10:00:00+08:00")
+
+
+def test_the_first_look_starts_from_now_and_replies_after_that_are_read(store, company, mailbox, server):
+    first = call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
+    ours = store.get_email(first["email_id"])["message_id"]
+    server.put("INBOX", raw("old@acme.example", "owner@shop.example", "舊信", "之前的信"))
+    assert sync(store, mailbox).run_once() == {"replies": 0, "bounces": 0, "owner": 0}
+
+    server.put("INBOX", raw("friend@family.example", "owner@shop.example", "晚飯", "今晚吃什麼"))   # not hers
+    server.put("INBOX", raw("owner@shop.example", "owner@shop.example", "Dealora 測試", "test"))  # the owner's own
+    server.put("INBOX", raw("Mary <mary@acme.example>", "owner@shop.example", "Re: 合作", "多少錢？\n\n> 您好",
+                            In_Reply_To=ours, message_id="<r1@acme.example>"))
+    counts = sync(store, mailbox).run_once()
+    assert counts["replies"] == 1
+    [reply] = [m for m in store.thread(company["id"]) if m["direction"] == "in"]
+    assert (reply["from_name"], reply["message_id"], reply["in_reply_to"]) == ("Mary", "<r1@acme.example>", first["email_id"])
+    [event] = store.inbox_list()
+    assert event["kind"] == "reply" and "多少錢？" in event["body"] and "> 您好" not in event["body"]
+    assert store.get_company(company["id"])["stage"] == "replied"
+    assert sync(store, mailbox).run_once()["replies"] == 0                 # read once only
+
+
+def test_a_colleague_at_the_same_company_counts_but_a_free_mailbox_does_not(store, company, mailbox, server):
+    call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
+    sync(store, mailbox).run_once()
+    server.put("INBOX", raw("ceo@acme.example", "owner@shop.example", "About your email", "Call me"))
+    server.put("INBOX", raw("someone@gmail.com", "owner@shop.example", "Hi", "spam"))
+    assert sync(store, mailbox).run_once()["replies"] == 1
+    assert [m["from_addr"] for m in store.thread(company["id"]) if m["direction"] == "in"] == ["ceo@acme.example"]
+
+
+def test_an_automatic_reply_keeps_the_follow_up(store, company, mailbox, server):
+    call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
+    sync(store, mailbox).run_once()
+    server.put("INBOX", raw("buyer@acme.example", "owner@shop.example", "Automatic reply: 合作", "Away until Monday"))
+    sync(store, mailbox).run_once()
+    assert store.inbox_list()[0]["title"] == "Acme Ltd 自动回复"
+    assert len([a for a in store.agenda_list(company_id=company["id"]) if a["kind"] == "follow_up"]) == 1
+    assert store.get_company(company["id"])["stage"] == "emailed"
+
+
+def test_a_bounce_sends_the_company_back_to_finding_a_contact(store, company, mailbox, server):
+    first = call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
+    ours = store.get_email(first["email_id"])["message_id"]
+    sync(store, mailbox).run_once()
+    msg = EmailMessage()
+    msg["From"], msg["To"], msg["Subject"] = "MAILER-DAEMON@mx.example", "owner@shop.example", "Delivery Status Notification (Failure)"
+    msg["X-Failed-Recipients"], msg["References"] = "buyer@acme.example", ours
+    msg.set_content("Address not found: buyer@acme.example")
+    server.put("INBOX", msg.as_bytes())
+    assert sync(store, mailbox).run_once()["bounces"] == 1
+    assert store.get_email(first["email_id"])["status"] == "bounced"
+    saved = store.get_company(company["id"])
+    assert saved["stage"] == "needs_contact" and saved["contact_email"] == "" and saved["contact_attempts"] == 1
+    assert [e["kind"] for e in store.inbox_list()] == ["bounce"]
+    assert not [a for a in store.agenda_list(company_id=company["id"]) if a["kind"] == "follow_up"]
+    store.update_company(company["id"], contact_email="mary@acme.example")
+    assert call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")["sent"]   # a new address may be tried
+
+
+def test_what_the_owner_writes_himself_is_recorded_and_she_is_told(store, company, mailbox, server):
+    first = call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
+    sync(store, mailbox).run_once()
+    server.put("INBOX", raw("buyer@acme.example", "owner@shop.example", "Re: 合作", "多少錢？",
+                            In_Reply_To=store.get_email(first["email_id"])["message_id"], message_id="<r1@acme.example>"))
+    server.put("Sent Messages", raw("owner@shop.example", "buyer@acme.example", "Re: 合作", "我打給你",
+                                    In_Reply_To="<r1@acme.example>", message_id="<own1@shop.example>"))
+    counts = sync(store, mailbox).run_once()
+    assert counts == {"replies": 1, "bounces": 0, "owner": 1}
+    owner = store.email_by_message_id("<own1@shop.example>")
+    assert (owner["sent_by"], owner["kind"], owner["direction"]) == ("owner", "reply", "out")
+    assert {e["kind"] for e in store.inbox_list()} == {"reply", "owner_mail"}
+    answer = call("email_send", company="acme-ltd", subject="Re: 合作", body="報價如下", kind="reply")
+    assert "老板亲自回的" in answer["error"]                              # she does not answer twice
+    server.put("Sent Messages", raw("owner@shop.example", "buyer@acme.example", "Re: 合作", "她發的",
+                                    message_id=store.get_email(first["email_id"])["message_id"]))
+    assert sync(store, mailbox).run_once()["owner"] == 0                   # her own mail is not the owner's
+
+
+def test_a_renumbered_folder_starts_again_from_now(store, company, mailbox, server):
+    sync(store, mailbox).run_once()
+    server.put("INBOX", raw("buyer@acme.example", "owner@shop.example", "Re", "x"))
+    server.validity["INBOX"] = 8
+    assert sync(store, mailbox).run_once()["replies"] == 0
+    assert json.loads(store.meta_get("mail.seen.owner@shop.example.INBOX")) == {"validity": 8, "last": 1}

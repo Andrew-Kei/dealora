@@ -8,10 +8,11 @@ from __future__ import annotations
 import json
 import logging
 import math
+import re
 from datetime import datetime, timedelta
 from typing import Any
 
-from . import clock, core, notifier, schemas
+from . import clock, core, mailer, notifier, schemas
 from .core import json_out, store
 from .store import DuplicateEmail
 
@@ -146,12 +147,15 @@ def company_list(args: dict, **kwargs: Any) -> str:
     return json_out(counts=s.stage_counts(), companies=[_brief(r) for r in rows])
 
 
-# ---------------------------------------------------------------- email (simulated mailbox)
+# ---------------------------------------------------------------- email (the owner's own mailbox)
+
+_ADDRESS = re.compile(r"[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+")
+
 
 def _send_window_problem() -> str | None:
     from . import worklog
     now = core.now()
-    if worklog.can_send_now(core.setting("send_window", "always"), now):
+    if worklog.can_send_now(core.setting("send_window"), now):
         return None
     return (f"现在是{clock.label()}周{'一二三四五六日'[now.weekday()]} {now:%H:%M}，不在工作时间（周一到周五 9:00–18:00）。"
             "请用 agenda_add 排一条下一个工作日 9:00 以后的日程，到点再发。")
@@ -159,17 +163,29 @@ def _send_window_problem() -> str | None:
 
 def _duplicate_problem(s: Any, company: dict[str, Any], kind: str, in_reply_to: int | None) -> str:
     """DuplicateEmail in words the employee can act on, naming the email that already went out."""
-    sent = [m for m in s.thread(company["id"]) if m["direction"] == "out"]
+    sent = [m for m in s.thread(company["id"]) if m["direction"] == "out" and m["status"] != "failed"]
     if kind == "reply":
         sent = [m for m in sent if m["in_reply_to"] == in_reply_to]
     which = f"（邮件 #{sent[0]['id']}）" if sent else ""
     if kind == "reply":
-        return f"这封来信已经回复过了{which}，不要重复回复。确实还要补发一封，用 kind=follow_up。"
+        by_owner = "，是老板亲自回的" if sent and sent[0].get("sent_by") == "owner" else ""
+        return f"这封来信已经回复过了{which}{by_owner}，不要重复回复。确实还要补发一封，用 kind=follow_up。"
     return f"这家公司已经发过首封了{which}。要再联系请用 kind=follow_up，回对方的来信用 kind=reply。"
+
+
+def workdays_later(start: datetime, days: int) -> datetime:
+    """The same time of day, *days* working days (Monday to Friday) later."""
+    due, added = start, 0
+    while added < days:
+        due += timedelta(days=1)
+        if due.weekday() < 5:
+            added += 1
+    return due
 
 
 @_guard
 def email_send(args: dict, **kwargs: Any) -> str:
+    from . import mail
     company = _company(args.get("company"))
     kind = args.get("kind") or "first"
     if kind not in ("first", "follow_up", "reply"):
@@ -179,42 +195,67 @@ def email_send(args: dict, **kwargs: Any) -> str:
         raise ValueError(problem)
     if company.get("do_not_contact"):
         raise PermissionError(f"{company['name']} 要求过不要再联系，不能给它发信")
-    to = (args.get("to") or company.get("contact_email") or "").strip()
+    s = store()
+    delivered = [m for m in s.thread(company["id"])
+                 if m["kind"] != "bounce" and not (m["direction"] == "out" and m["status"] == "failed")]
+    inbound = [m for m in delivered if m["direction"] == "in"]
+    outbound = [m for m in delivered if m["direction"] == "out"]
+    answering = None
+    if kind == "reply":
+        if not inbound:
+            raise ValueError(f"{company['name']} 还没有来信，没有可回的；要再联系就用 kind=follow_up")
+        answering = inbound[-1]
+    elif kind == "follow_up":
+        if not outbound:
+            raise ValueError(f"还没给 {company['name']} 发过信；第一封用 kind=first")
+        answering = outbound[-1]                  # the chase goes in the same thread as her last email
+    to = _text(args, "to")
+    if not to:
+        to = (answering.get("reply_to") or answering["from_addr"]) if kind == "reply" else (company.get("contact_email") or "")
+    to = to.strip()
     if not to:
         raise ValueError(f"{company['name']} 还没有 contact_email，先找到联系方式（find-contact 技能）再发")
+    if not _ADDRESS.fullmatch(to):
+        raise ValueError(f"{to!r} 不是一个邮箱地址；to 只填一个地址")
+    if s.address_bounced(to):
+        raise PermissionError(f"{to} 之前退过信，这个地址不能用；换一个联系方式（find-contact 技能）")
+    allowlist = core.setting("mail_allowlist")
+    if not mail.allowed(to, allowlist):
+        raise PermissionError(f"现在是测试设置：只能发给名单里的地址（{allowlist}），{to} 不在名单里，这封没有发。"
+                              "把这家公司留好下一步，继续做别的。")
     subject, body = _text(args, "subject"), _text(args, "body")
     if not subject or not body:
         raise ValueError("subject 和 body 都必填")
-    s = store()
-    in_reply_to = None
-    if kind == "reply":
-        inbound = [m for m in s.thread(company["id"]) if m["direction"] == "in"]
-        in_reply_to = inbound[-1]["id"] if inbound else None
+    if kind == "first":
+        cap = int(core.number("daily_first_emails"))
+        midnight = core.now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat(timespec="seconds")
+        if cap > 0 and s.first_emails_since(midnight) >= cap:
+            raise PermissionError(f"今天的首封已经发了 {cap} 封，到上限了（跟进和回信不算在内）。"
+                                  "用 agenda_add 把这家排到下一个工作日 9:00 以后再发，先做别的事。")
     try:
         # The store refuses a second first email, or a second reply to one inbound email, inside the
         # same transaction as the insert: two sub-agents or a re-fed event still send only one.
-        email = s.send_email(company["id"], to, subject, body, from_addr=core.sender(), kind=kind,
-                             in_reply_to=in_reply_to)
+        email = mailer.send(company, kind=kind, to=to, subject=subject, body=body, answering=answering)
     except DuplicateEmail:
-        raise PermissionError(_duplicate_problem(s, company, kind, in_reply_to)) from None
+        raise PermissionError(_duplicate_problem(s, company, kind, answering["id"] if kind == "reply" else None)) from None
 
     # The harness, not the model, owns "chase it if they don't answer".
     s.agenda_cancel_company(company["id"], kind="follow_up", reason=f"又发出了邮件 #{email['id']}，跟进重新计时")
     if company["stage"] in ("demo_booked", "closed"):
         # A booked demo needs no chasing (the meeting's own reminders carry the next step); nor does a closed company.
         return json_out(sent=True, email_id=email["id"], to=to, follow_up=None)
-    thread = s.thread(company["id"])
-    sent_count = sum(1 for m in thread if m["direction"] == "out")
-    follow_ups_sent = sum(1 for m in thread if m["direction"] == "out" and m["kind"] == "follow_up")
+    sent_count = len(outbound) + 1
+    follow_ups_sent = sum(1 for m in outbound if m["kind"] == "follow_up") + (kind == "follow_up")
     if kind != "reply" and follow_ups_sent >= 2:
         note = FOLLOW_UP_NOTES["last"]
     else:
         note = FOLLOW_UP_NOTES["first"] if kind != "reply" else FOLLOW_UP_NOTES["after_reply"]
     now = core.now()
+    days = core.follow_up_workdays()
     reminder = s.agenda_add(
-        f"跟进 {company['name']}（{note}）", core.iso(now + timedelta(hours=core.follow_up_hours())),
+        f"跟进 {company['name']}（{note}）", core.iso(workdays_later(now, days)),
         note=(f"{now:%m-%d %H:%M} 给 {company['name']} 发了信（邮件 #{email['id']}，已发 {sent_count} 封）。"
-              "先看对方有没有回；没回就按 follow-up 技能处理。"),
+              f"{days} 个工作日后先看对方有没有回；没回就按 follow-up 技能处理。"),
         company_id=company["id"], kind="follow_up", skill="follow-up", created_by="system",
     )
     updates: dict[str, Any] = {"next_action": f"等回复；{note}", "next_action_at": reminder["due_at"]}
@@ -245,7 +286,10 @@ def email_inbox(args: dict, **kwargs: Any) -> str:
 @_guard
 def email_thread(args: dict, **kwargs: Any) -> str:
     company = _company(args.get("company"))
-    return json_out(company=company["name"], emails=store().thread(company["id"]))
+    keys = ("id", "direction", "kind", "from_addr", "from_name", "to_addr", "cc", "subject", "body", "in_reply_to",
+            "status", "error", "intent", "sent_by", "attachments", "created_at")
+    return json_out(company=company["name"], emails=[{k: m.get(k) for k in keys if m.get(k) not in (None, "")}
+                                                     for m in store().thread(company["id"])])
 
 
 @_guard
@@ -263,6 +307,8 @@ def email_mark_handled(args: dict, **kwargs: Any) -> str:
         updates.update(do_not_contact=1, stage="closed", close_reason="对方要求不要再联系")
     elif intent == "meeting_agreed":
         updates["stage"] = "demo_booked"
+    elif intent == "auto_reply":
+        pass                    # nobody answered yet: the company stays where it was, the follow-up stands
     elif company["stage"] in ("emailed", "new", "researched", "needs_contact"):
         updates["stage"] = "replied"
     record = s.update_company(company["id"], **updates)

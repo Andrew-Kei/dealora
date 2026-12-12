@@ -20,11 +20,27 @@ _home: Path | None = None
 _engine: Any = None
 _settings: dict[str, Any] = {}
 
-# Tunables under plugins.entries.dealora.settings, with the phase-1 defaults.
+# Tunables under plugins.entries.dealora.settings, with their defaults.
 DEFAULTS: dict[str, Any] = {
-    "sender": "Dora <dora@dealora.example>",
-    "follow_up_hours": 72,
-    "send_window": "always",
+    # The owner's mailbox (the setup wizard binds it; its password is EMAIL_PASSWORD in the .env).
+    "mail_address": "",
+    "mail_provider": "",
+    "mail_imap_host": "",
+    "mail_imap_port": 993,
+    "mail_smtp_host": "",
+    "mail_smtp_port": 465,
+    "mail_smtp_security": "",
+    "mail_login": "",
+    "mail_sent_folder": "",
+    "mail_poll_seconds": 90,
+    "mail_allowlist": [],          # a test setting: when set, mail goes only to these addresses or @domains
+    # Whose name she writes in: the From name and the signature under every email.
+    "owner_name": "",
+    "owner_title": "",
+    "signature": "",               # a list of lines, or text
+    "daily_first_emails": 30,      # first emails a day; follow-ups and replies are not counted
+    "follow_up_workdays": 3,       # chase an unanswered email after this many working days
+    "send_window": "business_hours",
     "idle_minutes": 60,            # feed an "idle" event after this long with nothing to do
     "daily_cap_cny": 10,           # daily spend cap; at the cap only buyer replies, the boss and the daily review get through
     "usd_cny": 7.2,                # Hermes estimates cost in USD
@@ -163,12 +179,20 @@ def number(key: str) -> float:
         return float(DEFAULTS[key])
 
 
-def sender() -> str:
-    return str(setting("sender"))
+def owner_name() -> str:
+    return str(setting("owner_name") or "").strip()
 
 
-def follow_up_hours() -> float:
-    return number("follow_up_hours")
+def signature() -> str:
+    from .mail import signature_text
+    return signature_text(setting("signature"))
+
+
+def follow_up_workdays() -> int:
+    try:
+        return max(1, int(float(setting("follow_up_workdays"))))
+    except (TypeError, ValueError):
+        return int(DEFAULTS["follow_up_workdays"])
 
 
 def in_child() -> bool:

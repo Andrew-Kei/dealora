@@ -24,3 +24,33 @@ def store(tmp_path):
 def company(store):
     return store.add_company("Acme Ltd", website="https://acme.example", stage="researched",
                              contact_email="buyer@acme.example")
+
+
+class FakeMailbox:
+    """The owner's mailbox in tests: nothing leaves the machine; what would have been sent is kept."""
+
+    def __init__(self):
+        from dealora.mail import Account
+        self.account = Account(address="owner@shop.example", password="app-password", imap_host="imap.shop.example",
+                               smtp_host="smtp.shop.example")
+        self.sent = []          # (message, recipients)
+        self.fail = None        # a MailError to raise on the next send
+
+    def send(self, account, msg, recipients):
+        if self.fail is not None:
+            error, self.fail = self.fail, None
+            raise error
+        self.sent.append((msg, list(recipients)))
+
+
+@pytest.fixture(autouse=True)
+def mailbox(monkeypatch):
+    """Every test runs with a bound mailbox whose sending is faked (tests about a missing or broken
+    mailbox change it)."""
+    from dealora import mailer
+    from dealora.mail import client
+    box = FakeMailbox()
+    monkeypatch.setattr(mailer, "account", lambda: box.account)
+    monkeypatch.setattr(client, "send", box.send)
+    monkeypatch.setattr(mailer, "_keep_copy", lambda *args: None)
+    return box

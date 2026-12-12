@@ -6,7 +6,7 @@ where the company is), and the SQL can compare and range them as plain text.
 
 The zone is Hermes's own ``timezone`` setting, which ``dealora setup`` fills in from the company
 profile; without one, the computer's zone. The plugin records it in the database (meta
-``timezone``), so the buyer simulator and the scripts, which run outside Hermes, keep the same
+``timezone``), so the scripts, which run outside Hermes, keep the same
 clock; when the setting changes, the stored timestamps are re-stamped into the new zone
 (``Store.set_zone``) so that text comparisons stay true.
 

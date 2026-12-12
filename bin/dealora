@@ -2,10 +2,11 @@
 # dealora: set up, run and look after an AI sales employee.
 #
 #   dealora setup [--preset NAME] [--again] [...]   tell her about your company and make her
+#   dealora mail                                     bind your mailbox (she writes from it, in your name)
 #   dealora start                                    start her (in the background) and open the workbench
 #   dealora open [--print]                           open the workbench (a one-use sign-in link)
 #   dealora status                                   what she did today, what she spent, what waits for you
-#   dealora logs [-f]                                the gateway's and the simulated buyers' logs
+#   dealora logs [-f]                                the gateway's logs
 #   dealora stop                                     stop her
 #   dealora restart                                  stop her and start her again (after a settings change)
 #   dealora doctor                                   check the installation, step by step
@@ -36,7 +37,7 @@ ok() { printf '  \033[32m✓\033[0m %s\n' "$*"; }
 bad() { printf '  \033[31m✗\033[0m %s\n' "$*"; PROBLEMS=$((PROBLEMS + 1)); }
 warn() { printf '  \033[33m!\033[0m %s\n' "$*"; }
 die() { printf '\033[31m✗\033[0m %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,22p' "$self" | sed 's/^# \{0,1\}//'; }
+usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$self"; }   # the header
 
 # Settings install.sh recorded: KEY=VALUE lines, read as text (never run).
 conf_get() { [ -f "$CONF" ] && sed -n "s/^$1=//p" "$CONF" | tail -n 1 || true; }
@@ -95,8 +96,18 @@ answering() {  # the workbench port answers (any HTTP status)
   [ -n "$code" ] && [ "$code" != 000 ]
 }
 
+# The mailbox is bound: an address in her settings and its password in her .env.
+mail_bound() {
+  grep -q '^EMAIL_PASSWORD=.\+' "$PROFILE_HOME/.env" 2>/dev/null \
+    && h -p "$PROFILE" config get plugins.entries.dealora.settings.mail_address 2>/dev/null | grep -q '@'
+}
+
 cmd_setup() {
   need_hermes
+  if [ -e "$PROFILE_HOME/plugin-data/dealora/webhook.json" ] && running; then
+    say "stopping her: her records from the practice market move to the archive, and she starts afresh with real mail"
+    cmd_stop
+  fi
   PROFILE="$PROFILE" bash "$REPO/employee/setup.sh" "$@"
   if [ -z "$(conf_get HERMES_HOME)" ] && [ "$ROOT" = "$DEALORA_HOME/hermes" ]; then
     mkdir -p "$DEALORA_HOME" && printf 'HERMES_HOME=%s\nPROFILE=%s\n' "$ROOT" "$PROFILE" > "$CONF"
@@ -111,10 +122,21 @@ cmd_setup() {
   fi
 }
 
+cmd_mail() {
+  need_hermes
+  [ -d "$PROFILE_HOME" ] || die "no employee yet: run dealora setup first"
+  local py lang
+  py="$(find_python)" || die "Python 3.9 or newer is needed"
+  lang="$("$py" "$REPO/employee/onboard.py" get "$PROFILE_HOME" boss_language 2>/dev/null || true)"
+  "$py" "$REPO/employee/mailbind.py" "$PROFILE_HOME" --profile "$PROFILE" ${lang:+--lang "$lang"} "$@"
+  if running; then say "she is running: dealora restart, for her to use the mailbox from now on"; fi
+}
+
 cmd_start() {
   need_hermes
   [ -d "$PROFILE_HOME" ] || die "no employee yet: run dealora setup first"
   [ ! -e "$PROFILE_HOME/gateway.parked" ] || die "profile $PROFILE is parked: remove $PROFILE_HOME/gateway.parked first"
+  mail_bound || warn "no mailbox bound: she researches and finds contacts, but sends nothing until you run dealora mail"
   if running; then
     say "she is already running (pid $(cat "$PIDFILE"))"
   else
@@ -192,7 +214,7 @@ cmd_status() {
 
 cmd_logs() {
   local files=()
-  for f in "$GATEWAY_OUT" "$ROOT/logs/dealora-gateway-runs.log" "$PROFILE_HOME/plugin-data/dealora/simulator.log"; do
+  for f in "$GATEWAY_OUT" "$ROOT/logs/dealora-gateway-runs.log"; do
     [ -f "$f" ] && files+=("$f")
   done
   [ ${#files[@]} -gt 0 ] || die "no logs yet"
@@ -200,7 +222,7 @@ cmd_logs() {
 }
 
 cmd_doctor() {
-  local py version want job key dist
+  local py version want key dist
   echo "Dealora $(git -C "$REPO" describe --tags --always 2>/dev/null || echo '?') at $REPO"
   echo "Hermes home: $ROOT, profile: $PROFILE"
 
@@ -235,9 +257,9 @@ cmd_doctor() {
   if grep -q '^DEEPSEEK_API_KEY=.\+' "$key" 2>/dev/null; then ok "DeepSeek API key in the profile's .env"
   else bad "no DeepSeek API key: add DEEPSEEK_API_KEY=... to $key"; fi
 
-  if [ -n "$HERMES" ] && [ -d "$PROFILE_HOME" ]; then
-    job="$(h -p "$PROFILE" cron list 2>/dev/null | grep -c 'dealora-simulator (test)' || true)"
-    if [ "${job:-0}" -gt 0 ]; then ok "simulated buyers scheduled"; else bad "simulated buyers not scheduled: run dealora setup"; fi
+  if [ -n "$py" ] && [ -n "$HERMES" ] && [ -d "$PROFILE_HOME" ]; then
+    # A sign-in to her mailbox.
+    "$py" "$REPO/employee/mailbind.py" "$PROFILE_HOME" --profile "$PROFILE" --lang en --check || PROBLEMS=$((PROBLEMS + 1))
   fi
 
   dist="$(webapp_dist || true)"
@@ -290,6 +312,7 @@ case "$COMMAND" in
   status) cmd_status ;;
   logs) cmd_logs "$@" ;;
   doctor) cmd_doctor ;;
+  mail) cmd_mail "$@" ;;
   hermes) need_hermes; exec "$HERMES" "$@" ;;
   uninstall) cmd_uninstall "$@" ;;
   *) echo "unknown command: $COMMAND" >&2; usage; exit 2 ;;

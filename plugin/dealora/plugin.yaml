@@ -32,4 +32,3 @@ provides_hooks:
   - transform_llm_output
   - subagent_start
   - subagent_stop
-  - pre_gateway_dispatch

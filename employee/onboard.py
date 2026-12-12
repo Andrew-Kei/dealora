@@ -45,7 +45,6 @@ import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 HERE = Path(__file__).resolve().parent          # <repo>/employee
 REPO = HERE.parent
@@ -70,7 +69,7 @@ DEFAULTS: dict[str, Any] = {
     "goal": {"meeting": "线上会谈", "per_week": 3},
     "first_ask": "约一次{{goal.meeting}}",
     "emails": {"language": "用对方网站的语言写；拿不准就用英文。"},
-    "sender": "Dora <dora@example.com>",
+    "owner": {"name": "", "title": ""},
     "timezone": "",
     "boss_language": "zh",
     "preset": None,
@@ -250,6 +249,22 @@ def context(answers: dict[str, Any]) -> dict[str, Any]:
     zone = ctx.get("timezone") or zone_for(str(get(answers, "company.region") or "")) or clock.system_zone()
     ctx["tz"] = {"name": zone, "label": clock.label(zone)}
     ctx["region"] = {**{slot: "" for slot in REGION_SLOTS}, **slots}
+    owner = ctx.get("owner") if isinstance(ctx.get("owner"), dict) else {}
+    name, title = str(owner.get("name") or "").strip(), str(owner.get("title") or "").strip()
+    ctx["owner"] = {**owner, "who": f"- 老板：{name}" + (f"，{title}" if title else "") + "。" if name else ""}
+    said = str(answers.get("pricing") or "").strip().replace("{{", "{ {")
+    if said:
+        ctx["pricing"] = {
+            "said": said,
+            "rule": f"对方问起，照老板给的口径回答：「{said}」。口径以外的数字（折扣、别的方案、正式报价）不说，交给老板定。",
+            "reply": "照公司资料里老板给的价格口径回答，口径以外的数字不说；再请对方约{{goal.meeting}}",
+        }
+    else:
+        ctx["pricing"] = {
+            "said": "",
+            "rule": "对方问起，就说会按对方的需要给方案，先请对方约{{goal.meeting}}；具体数字只有老板能定。",
+            "reply": "说明价格会按对方的需要来定，先请对方约{{goal.meeting}}；不报数字",
+        }
     return ctx
 
 
@@ -529,8 +544,14 @@ QUESTIONS = (
     ("goal.per_week", True, "How many of those make a good week", "每周约到几个算达标"),
     ("company.proof", False, "What may Dora truthfully claim? Customers she may name, numbers, awards (optional)",
      "Dora 可以如实对外说的：能点名的客户、数字、奖项（可不填）"),
-    ("sender", True, "Sender on Dora's emails (this version only simulates sending)",
-     "Dora 发信时显示的发件人（这一版只模拟发信）"),
+    ("owner.name", True, "Your name: her emails go out from your mailbox, in your name",
+     "你的名字：她的信从你的邮箱、以你的名义发出"),
+    ("owner.title", False, "Your title, for the signature (optional)", "你的职位，写进签名（可不填）"),
+    ("owner.signature", False, "Signature under each email, lines separated by | (- for none)",
+     "每封信末尾的签名，几行之间用 | 隔开（不要签名就填 -）"),
+    ("pricing", False, "When a buyer asks about price, what may she say? (Enter: no figures; she offers "
+                       "the first step to work it out)",
+     "客户问价格时，她可以怎么说？（直接回车：价格面谈，不报数字）"),
 )
 
 
@@ -547,13 +568,43 @@ def _suggested(key: str, answers: dict[str, Any]) -> Any:
         return "线上会谈" if _ZH else "a short video call"
     if key == "goal.per_week":
         return 3
-    if key == "sender":
-        host = urlparse(str(get(answers, "company.website") or "")).hostname or ""
-        if not host and get(answers, "company.website"):
-            host = urlparse("https://" + str(get(answers, "company.website"))).hostname or ""
-        host = host.removeprefix("www.") or "example.com"
-        return f"Dora <dora@{host}>"
+    if key == "owner.name":
+        return _account_name()
+    if key == "owner.signature":
+        return " | ".join(suggested_signature(answers))
     return None
+
+
+def _account_name() -> str:
+    """The full name of this computer's user account, when it has one."""
+    try:
+        import pwd
+        name = pwd.getpwuid(os.getuid()).pw_gecos.split(",")[0].strip()
+    except Exception:
+        return ""
+    return "" if name.lower() in ("", "root", "system administrator") else name
+
+
+def suggested_signature(answers: dict[str, Any]) -> list[str]:
+    """Name; title and company; website."""
+    name = str(get(answers, "owner.name") or "").strip()
+    title = str(get(answers, "owner.title") or "").strip()
+    company = str(get(answers, "company.name") or "").strip()
+    website = str(get(answers, "company.website") or "").strip()
+    lines = [name, " · ".join(part for part in (title, company) if part), website]
+    return [line for line in lines if line]
+
+
+def signature_lines(answers: dict[str, Any]) -> list[str]:
+    """The lines under each email: the boss's own signature, else the suggested one ([] for none)."""
+    given = get(answers, "owner.signature")
+    if given is None or given == "":
+        return suggested_signature(answers)
+    if isinstance(given, list):
+        return [str(line).strip() for line in given if str(line).strip()]
+    text = str(given).strip()
+    return [] if text == "-" else [line.strip() for line in text.split("|") if line.strip()]
+
 
 
 def _parse(key: str, text: str) -> Any:
@@ -626,7 +677,8 @@ def ask(home: Path, preset: str | None = None, answers_file: Path | None = None,
         answers = interview(answers, ask_all=again)
     else:
         for key, *_ in QUESTIONS:                     # fill what a person would have accepted
-            if get(answers, key) in (None, "") and key not in REQUIRED:
+            # (The signature stays unset: it is made from the other answers whenever it is read.)
+            if get(answers, key) in (None, "") and key not in REQUIRED and key not in ("owner.signature", "pricing"):
                 offered = _suggested(key, answers)
                 if offered not in (None, ""):
                     put(answers, key, offered)
@@ -680,8 +732,10 @@ def main(argv: list[str] | None = None) -> int:
             for path, state in status(home):
                 print(f"  {state:8} {path}")
         elif args.command == "get":
-            ctx = context(load_answers(home))
-            print(_value(ctx, args.key, "get"))
+            if args.key == "signature":                  # a list, as JSON, for the plugin's settings
+                print(json.dumps(signature_lines(load_answers(home)), ensure_ascii=False))
+            else:
+                print(_value(context(load_answers(home)), args.key, "get"))
     except OnboardError as exc:
         print(f"onboard: {exc}", file=sys.stderr)
         return 1

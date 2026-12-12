@@ -1,12 +1,12 @@
-"""Dealora business data: companies, emails, simulator state, and (schema v2, ops_store.py)
-the tables that drive the one-timeline employee: inbox, agenda, work orders, decisions.
+"""Dealora business data: companies, emails, and (schema v2, ops_store.py) the tables that
+drive the one-timeline employee: inbox, agenda, work orders, decisions.
 
-One SQLite file per employee, shared by three readers/writers:
-- the Hermes plugin (the employee's tools and hooks),
-- the buyer simulator (reads outbound mail, writes replies),
-- the workbench (shows prospects and email threads).
+One SQLite file per employee, shared by:
+- the Hermes plugin (the employee's tools and hooks, the mail sync, the scheduler),
+- the workbench (shows prospects and email threads, through the plugin's RPC),
+- the scripts and the setup wizard (status, doctor).
 
-Standard library only, so the simulator and tests can import it without Hermes.
+Standard library only, so the scripts and tests can import it without Hermes.
 """
 
 from __future__ import annotations
@@ -25,9 +25,13 @@ from . import clock, ops_store
 from .clock import TZ
 from .ops_store import OPS_SCHEMA, OpsMixin, ensure_columns
 
-# v1: companies, emails, kanban card links, simulator. v2 adds the operational tables and stops
-# writing the three kanban tables (company_tasks, scheduled_cards, card_sessions), kept for reference.
-SCHEMA_VERSION = 3
+# v1: companies, emails, kanban card links. v2 adds the operational tables and stops writing the
+# three kanban tables (company_tasks, scheduled_cards, card_sessions), kept for reference. v3 adds a
+# few columns. v4: real mail; emails get their headers, delivery status and who sent them.
+SCHEMA_VERSION = 4
+
+# Outbound email status: sending → sent, or failed (never left: not counted anywhere), or bounced.
+OUT_DELIVERED = ("sending", "sent", "bounced")
 
 # Pipeline stages, in order. "closed" ends a company (with close_reason).
 STAGES = (
@@ -92,13 +96,13 @@ CREATE TABLE IF NOT EXISTS emails (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     company_id   INTEGER NOT NULL REFERENCES companies(id),
     direction    TEXT NOT NULL,        -- out / in
-    kind         TEXT NOT NULL,        -- first / follow_up / reply
+    kind         TEXT NOT NULL,        -- first / follow_up / reply (in: reply, bounce)
     from_addr    TEXT NOT NULL,
     to_addr      TEXT NOT NULL,
     subject      TEXT NOT NULL,
     body         TEXT NOT NULL,
     in_reply_to  INTEGER REFERENCES emails(id),
-    status       TEXT NOT NULL,        -- out: sent / in: unread, handled
+    status       TEXT NOT NULL,        -- out: sending, sent, failed, bounced / in: unread, handled
     intent       TEXT,                 -- in: the employee's classification
     created_at   TEXT NOT NULL,
     handled_at   TEXT
@@ -134,24 +138,6 @@ CREATE TABLE IF NOT EXISTS card_sessions (
     created_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_card_sessions_card ON card_sessions(card_id);
-
--- Buyer simulator state. The employee never reads these tables.
-CREATE TABLE IF NOT EXISTS sim_personas (
-    company_id  INTEGER PRIMARY KEY REFERENCES companies(id),
-    reaction    TEXT NOT NULL,
-    persona     TEXT NOT NULL,         -- JSON
-    created_at  TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS sim_queue (
-    email_id    INTEGER PRIMARY KEY REFERENCES emails(id),   -- the outbound email
-    company_id  INTEGER NOT NULL REFERENCES companies(id),
-    decision    TEXT NOT NULL,         -- reply / ignore
-    due_at      TEXT,
-    status      TEXT NOT NULL,         -- scheduled / delivered / ignored / failed
-    reply_id    INTEGER REFERENCES emails(id),
-    created_at  TEXT NOT NULL
-);
 """
 
 
@@ -223,8 +209,9 @@ class Store(OpsMixin):
             db.executescript(_SCHEMA)
             # v1 → v2 is additive: new tables only, nothing existing is altered or dropped.
             db.executescript(OPS_SCHEMA)
-            # v2 → v3 is additive too: a few columns on existing tables, one new table.
+            # v2 → v3 → v4 are additive too: a few columns on existing tables, one new table.
             ensure_columns(db)
+            db.execute("CREATE INDEX IF NOT EXISTS idx_emails_message_id ON emails(message_id)")
             db.execute(
                 "INSERT INTO meta(key, value) VALUES ('schema_version', ?)"
                 " ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE CAST(meta.value AS INTEGER) < ?",
@@ -247,7 +234,7 @@ class Store(OpsMixin):
 
     def set_zone(self, name: str | None) -> str:
         """Put this process's clock on the employee's time zone (empty: the computer's) and record it
-        for the simulator and the scripts. Records written in another zone are re-stamped into this
+        for the scripts. Records written in another zone are re-stamped into this
         one first, the same instants in the new zone's offset, so comparing them as text stays true.
         Returns the zone in use; an unknown name raises ValueError and changes nothing."""
         key = clock.use(name)
@@ -386,38 +373,46 @@ class Store(OpsMixin):
     # ---------- emails ----------
 
     def send_email(self, company_ref: int | str, to_addr: str, subject: str, body: str,
-                   from_addr: str, kind: str = "first", in_reply_to: int | None = None) -> dict[str, Any]:
+                   from_addr: str, kind: str = "first", in_reply_to: int | None = None, *,
+                   status: str = "sent", message_id: str | None = None, refs: list[str] | None = None,
+                   from_name: str | None = None, to_name: str | None = None, sent_by: str = "dora",
+                   check_duplicates: bool = True) -> dict[str, Any]:
         """Record an outbound email. The duplicate checks and the insert share one write
         transaction, so two senders racing (two sub-agents, a re-fed event) produce one email:
-        a company gets one first email, and an inbound email gets one reply."""
+        a company gets one first email, and an inbound email gets one reply. An email that
+        failed to go out does not count: it may be sent again."""
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             try:
                 company = self._get(db, company_ref)
                 if not company:
                     raise KeyError(f"no company {company_ref!r}")
-                if company["do_not_contact"]:
+                if company["do_not_contact"] and sent_by != "owner":
                     raise PermissionError(f"{company['name']} asked not to be contacted")
-                if kind == "first":
+                if check_duplicates and kind == "first":
                     sent = db.execute("SELECT id, created_at FROM emails WHERE company_id = ? AND direction = 'out'"
-                                      " ORDER BY id LIMIT 1", (company["id"],)).fetchone()
+                                      " AND status NOT IN ('failed', 'bounced') ORDER BY id LIMIT 1",
+                                      (company["id"],)).fetchone()
                     if sent:
                         raise DuplicateEmail(f"{company['name']} already got a first email (#{sent['id']},"
                                              f" {sent['created_at']}); use kind=follow_up or reply")
-                if kind == "reply" and in_reply_to is not None:
+                if check_duplicates and kind == "reply" and in_reply_to is not None:
                     sent = db.execute("SELECT id, created_at FROM emails WHERE direction = 'out' AND in_reply_to = ?"
-                                      " ORDER BY id LIMIT 1", (in_reply_to,)).fetchone()
+                                      " AND status != 'failed' ORDER BY id LIMIT 1", (in_reply_to,)).fetchone()
                     if sent:
                         raise DuplicateEmail(f"email #{in_reply_to} was already answered (#{sent['id']},"
                                              f" {sent['created_at']})")
                 ts = now_iso()
                 cur = db.execute(
                     "INSERT INTO emails (company_id, direction, kind, from_addr, to_addr, subject, body,"
-                    " in_reply_to, status, created_at) VALUES (?, 'out', ?, ?, ?, ?, ?, ?, 'sent', ?)",
-                    (company["id"], kind, from_addr, to_addr, subject, body, in_reply_to, ts),
+                    " in_reply_to, status, created_at, message_id, refs, from_name, to_name, sent_by)"
+                    " VALUES (?, 'out', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (company["id"], kind, from_addr, to_addr, subject, body, in_reply_to, status, ts,
+                     message_id, json.dumps(refs) if refs else None, from_name, to_name, sent_by),
                 )
                 email_id = cur.lastrowid
-                self._event(db, company["id"], "email_out", {"email_id": email_id, "kind": kind, "subject": subject})
+                self._event(db, company["id"], "email_out", {"email_id": email_id, "kind": kind, "subject": subject,
+                                                             **({"by": "owner"} if sent_by == "owner" else {})})
                 row = dict(db.execute("SELECT * FROM emails WHERE id = ?", (email_id,)).fetchone())
                 db.execute("COMMIT")
                 return row
@@ -426,27 +421,87 @@ class Store(OpsMixin):
                 raise
 
     def receive_email(self, company_ref: int | str, from_addr: str, to_addr: str, subject: str,
-                      body: str, in_reply_to: int | None = None) -> dict[str, Any]:
+                      body: str, in_reply_to: int | None = None, *, kind: str = "reply", status: str = "unread",
+                      message_id: str | None = None, refs: list[str] | None = None, cc: list[str] | None = None,
+                      from_name: str | None = None, reply_to: str | None = None, headers: str | None = None,
+                      attachments: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         with self.connect() as db:
             company = self._get(db, company_ref)
             if not company:
                 raise KeyError(f"no company {company_ref!r}")
             ts = now_iso()
             cur = db.execute(
-                "INSERT INTO emails (company_id, direction, kind, from_addr, to_addr, subject, body,"
-                " in_reply_to, status, created_at) VALUES (?, 'in', 'reply', ?, ?, ?, ?, ?, 'unread', ?)",
-                (company["id"], from_addr, to_addr, subject, body, in_reply_to, ts),
+                "INSERT INTO emails (company_id, direction, kind, from_addr, to_addr, subject, body, in_reply_to,"
+                " status, created_at, handled_at, message_id, refs, cc, from_name, reply_to, headers, attachments)"
+                " VALUES (?, 'in', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (company["id"], kind, from_addr, to_addr, subject, body, in_reply_to, status, ts,
+                 ts if status == "handled" else None, message_id, json.dumps(refs) if refs else None,
+                 json.dumps(cc) if cc else None, from_name, reply_to, headers,
+                 json.dumps(attachments, ensure_ascii=False) if attachments else None),
             )
             email_id = cur.lastrowid
-            self._event(db, company["id"], "email_in", {"email_id": email_id, "subject": subject})
+            self._event(db, company["id"], "email_in" if kind != "bounce" else "bounce",
+                        {"email_id": email_id, "subject": subject})
             return dict(db.execute("SELECT * FROM emails WHERE id = ?", (email_id,)).fetchone())
 
-    def supersede_simulated_reply(self, email_id: int) -> int:
-        """A reply to this outbound email was written by hand: the simulated buyer's own reply,
-        still waiting for its time, is not sent as well. Returns how many were called off."""
+    def email_set_status(self, email_id: int, status: str, error: str | None = None) -> None:
         with self.connect() as db:
-            return db.execute("UPDATE sim_queue SET status = 'superseded' WHERE email_id = ? AND status = 'scheduled'",
-                              (email_id,)).rowcount
+            db.execute("UPDATE emails SET status = ?, error = ? WHERE id = ?", (status, error, email_id))
+
+    def email_by_message_id(self, message_id: str) -> dict[str, Any] | None:
+        if not message_id:
+            return None
+        with self.connect() as db:
+            row = db.execute("SELECT * FROM emails WHERE message_id = ? ORDER BY id LIMIT 1", (message_id,)).fetchone()
+            return dict(row) if row else None
+
+    def last_email(self, company_id: int, direction: str | None = None, delivered: bool = True) -> dict[str, Any] | None:
+        sql, args = "SELECT * FROM emails WHERE company_id = ?", [company_id]
+        if direction:
+            sql += " AND direction = ?"
+            args.append(direction)
+        if delivered:
+            sql += " AND status != 'failed' AND kind != 'bounce'"
+        with self.connect() as db:
+            row = db.execute(sql + " ORDER BY id DESC LIMIT 1", args).fetchone()
+            return dict(row) if row else None
+
+    def company_by_address(self, address: str) -> dict[str, Any] | None:
+        """The company this address belongs to: its contact, or someone she has written to there.
+        Only companies she has emailed count: other mail in the owner's box is none of her business."""
+        address = (address or "").strip().lower()
+        if not address:
+            return None
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT c.* FROM companies c JOIN emails e ON e.company_id = c.id AND e.direction = 'out'"
+                " AND e.status != 'failed' WHERE lower(c.contact_email) = ? OR lower(e.to_addr) = ?"
+                " ORDER BY e.id DESC LIMIT 1", (address, address)).fetchone()
+            return dict(row) if row else None
+
+    def company_by_domain(self, domain: str) -> dict[str, Any] | None:
+        """The company whose own mail domain this is (a colleague of the contact writing back)."""
+        domain = (domain or "").strip().lower()
+        if not domain:
+            return None
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT c.* FROM companies c JOIN emails e ON e.company_id = c.id AND e.direction = 'out'"
+                " AND e.status != 'failed' WHERE lower(c.contact_email) LIKE ? OR lower(e.to_addr) LIKE ?"
+                " OR lower(c.website) LIKE ? OR lower(c.website) LIKE ? ORDER BY e.id DESC LIMIT 1",
+                (f"%@{domain}", f"%@{domain}", f"%://{domain}%", f"%.{domain}%")).fetchone()
+            return dict(row) if row else None
+
+    def first_emails_since(self, since_iso: str) -> int:
+        with self.connect() as db:
+            return db.execute(
+                "SELECT COUNT(*) FROM emails WHERE direction = 'out' AND kind = 'first' AND sent_by != 'owner'"
+                f" AND status IN {OUT_DELIVERED} AND created_at >= ?", (since_iso,)).fetchone()[0]
+
+    def address_bounced(self, address: str) -> bool:
+        with self.connect() as db:
+            return db.execute("SELECT 1 FROM emails WHERE direction = 'out' AND status = 'bounced'"
+                              " AND lower(to_addr) = ? LIMIT 1", ((address or "").strip().lower(),)).fetchone() is not None
 
     def mark_email_handled(self, email_id: int, intent: str | None = None) -> None:
         if intent and intent not in REPLY_INTENTS:
@@ -486,7 +541,8 @@ class Store(OpsMixin):
             if not company:
                 return 0
             return db.execute(
-                "SELECT COUNT(*) FROM emails WHERE company_id = ? AND direction = 'out'", (company["id"],)
+                "SELECT COUNT(*) FROM emails WHERE company_id = ? AND direction = 'out' AND status != 'failed'",
+                (company["id"],)
             ).fetchone()[0]
 
     # ---------- company tasks (kanban cards linked to a company) ----------
@@ -602,10 +658,11 @@ class Store(OpsMixin):
                 "researched": q("SELECT COUNT(DISTINCT company_id) FROM company_events WHERE ts >= ? AND ts < ?"
                                 " AND kind = 'stage' AND json_extract(detail, '$.from') = 'new'"),
                 "emails_first": q("SELECT COUNT(*) FROM emails WHERE created_at >= ? AND created_at < ?"
-                                  " AND direction = 'out' AND kind = 'first'"),
+                                  " AND direction = 'out' AND kind = 'first' AND status != 'failed'"),
                 "emails_follow_up": q("SELECT COUNT(*) FROM emails WHERE created_at >= ? AND created_at < ?"
-                                      " AND direction = 'out' AND kind = 'follow_up'"),
-                "replies": q("SELECT COUNT(*) FROM emails WHERE created_at >= ? AND created_at < ? AND direction = 'in'"),
+                                      " AND direction = 'out' AND kind = 'follow_up' AND status != 'failed'"),
+                "replies": q("SELECT COUNT(*) FROM emails WHERE created_at >= ? AND created_at < ? AND direction = 'in'"
+                             " AND kind = 'reply'"),
                 "demos": q("SELECT COUNT(DISTINCT company_id) FROM company_events WHERE ts >= ? AND ts < ?"
                            " AND kind = 'stage' AND json_extract(detail, '$.to') = 'demo_booked'"),
             }

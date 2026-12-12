@@ -8,6 +8,7 @@ system does once she has handled one. It never talks to Hermes.
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 from datetime import datetime
 from typing import Any
@@ -24,7 +25,9 @@ KINDS: dict[str, tuple[int, str]] = {
     "onboarding":        (5, "接手盘点"),
     "reply":             (10, "客户回信"),
     "worker_problem":    (20, "子 agent 出问题"),
+    "bounce":            (25, "退信"),
     "decision_due":      (30, "请示到期"),
+    "owner_mail":        (35, "老板亲自写了信"),
     "agenda_due":        (40, "日程到点"),
     "missing_next_step": (45, "公司缺下一步"),
     "prospects_low":     (50, "客户不够"),
@@ -76,22 +79,79 @@ def _when(value: str | None) -> str:
 
 # ---------- creating events ----------
 
-def reply_arrived(store: Store, email_id: int) -> dict[str, Any] | None:
-    """A prospect's reply came in: stop chasing them and queue the reply for the employee."""
+def reply_arrived(store: Store, email_id: int, auto: bool = False) -> dict[str, Any] | None:
+    """A prospect's reply came in: stop chasing them and queue the reply for the employee. An
+    automatic reply (out of office) is passed on too, but the chase goes on: nobody answered yet."""
+    from .mail.message import new_text
     email = store.get_email(email_id)
     if not email or email["direction"] != "in":
         return None
     company = store.get_company(email["company_id"])
-    cancelled = store.agenda_cancel_company(company["id"], kind="follow_up", reason="对方已回信")
-    if company["stage"] in ("emailed", "researched", "needs_contact", "new"):
-        store.update_company(company["id"], stage="replied")
-    body = (f"「{company['name']}」回信了（邮件 #{email_id}，公司代号 {company['slug']}）。\n"
-            f"发件人：{email['from_addr']}\n主题：{email['subject']}\n正文：\n{email['body'][:2000]}\n\n"
-            "按 handle-reply 技能处理：先读完整往来（email_thread），判断对方的意图，决定怎么回。"
-            "处理完用 email_mark_handled 记下意图，并给这家公司留好下一步。"
+    cancelled = 0
+    if not auto:
+        cancelled = store.agenda_cancel_company(company["id"], kind="follow_up", reason="对方已回信")
+        if company["stage"] in ("emailed", "researched", "needs_contact", "new"):
+            store.update_company(company["id"], stage="replied")
+    sender = f"{email['from_name']} <{email['from_addr']}>" if email.get("from_name") else email["from_addr"]
+    extra = []
+    if email.get("reply_to") and email["reply_to"] != email["from_addr"]:
+        extra.append(f"回信请寄到：{email['reply_to']}（对方指定的回复地址）")
+    if email.get("cc"):
+        extra.append(f"抄送：{', '.join(json.loads(email['cc']))}")
+    if email.get("attachments"):
+        names = [a.get("filename") for a in json.loads(email["attachments"])]
+        extra.append(f"附件：{'、'.join(n for n in names if n)}（附件内容你看不到；需要的话请老板看）")
+    body_text = new_text(email["body"])[:2000]
+    if auto:
+        guide = ("这是一封自动回复（比如休假、不在办公室），不算对方回复：跟进照常，不要回这封信。"
+                 "里面如果说了别的联系人或回来的日期，记进这家公司的笔记，需要的话调整跟进时间；"
+                 "处理完用 email_mark_handled 记意图 auto_reply（这家公司的阶段不变）。")
+    else:
+        guide = ("按 handle-reply 技能处理：先读完整往来（email_thread），判断对方的意图，决定怎么回。"
+                 "处理完用 email_mark_handled 记下意图，并给这家公司留好下一步。")
+    body = (f"「{company['name']}」{'发来一封自动回复' if auto else '回信了'}（邮件 #{email_id}，公司代号 {company['slug']}）。\n"
+            f"发件人：{sender}\n主题：{email['subject']}\n" + "".join(f"{line}\n" for line in extra)
+            + f"正文（引用的旧信已略去）：\n{body_text}\n\n" + guide
             + (f"\n（系统已取消这家公司 {cancelled} 条还没到点的跟进提醒。）" if cancelled else ""))
-    return add(store, "reply", f"{company['name']} 回信", body, dedupe_key=f"reply:{email_id}",
-               company_id=company["id"], payload={"email_id": email_id})
+    return add(store, "reply", f"{company['name']} {'自动回复' if auto else '回信'}", body,
+               dedupe_key=f"reply:{email_id}", company_id=company["id"], payload={"email_id": email_id})
+
+
+def bounced(store: Store, company: dict[str, Any], email: dict[str, Any], address: str, reason: str) -> dict[str, Any]:
+    """An email of hers came back undelivered: the address does not work. The company goes back to
+    "needs a contact"; she finds another way in."""
+    store.agenda_cancel_company(company["id"], kind="follow_up", reason=f"发给 {address} 的信被退回")
+    fresh = store.get_company(company["id"])
+    updates: dict[str, Any] = {"contact_attempts": int(fresh.get("contact_attempts") or 0) + 1}
+    if (fresh.get("contact_email") or "").strip().lower() == address:
+        updates["contact_email"] = ""
+    if fresh["stage"] in ("new", "researched", "emailed"):
+        updates["stage"] = "needs_contact"
+    updates.update(next_action="找新的联系方式（上一个地址退信了）", next_action_at="")
+    store.update_company(company["id"], **updates)
+    store.add_event(company["id"], "note", {"bounced": address, "email_id": email["id"], "reason": reason})
+    body = (f"发给「{company['name']}」的信被退回了（邮件 #{email['id']}，地址 {address}）。\n"
+            f"退信原因：{reason}\n\n"
+            "这个地址不能用了，以后不要再往这个地址发；系统已取消这家公司的跟进提醒"
+            + ("，把它退回“待补联系方式”" if updates.get("stage") else "") + "。"
+            "按 find-contact 技能找另一个联系方式（换一个人，或公司的公用邮箱），找到后再发；"
+            "实在找不到就结案。给这家公司留好下一步。")
+    return add(store, "bounce", f"{company['name']} 退信", body, dedupe_key=f"bounce:{email['id']}",
+               company_id=company["id"], payload={"email_id": email["id"], "address": address})
+
+
+def owner_mail(store: Store, company: dict[str, Any], email: dict[str, Any]) -> dict[str, Any]:
+    """The owner wrote to a prospect from their own mail program. She did not send it, so she must
+    know: not answer the same thing again, and keep the company's record and next step right."""
+    from .mail.message import new_text
+    cancelled = store.agenda_cancel_company(company["id"], kind="follow_up", reason="老板亲自写了信")
+    body = (f"老板亲自给「{company['name']}」写了一封信（邮件 #{email['id']}，收件人 {email['to_addr']}）。\n"
+            f"主题：{email['subject']}\n正文：\n{new_text(email['body'])[:1500]}\n\n"
+            "以老板这封为准：同一件事不要再另写一封。读一遍往来（email_thread），更新这家公司的笔记，"
+            "给它留好下一步（还要跟进的话，排一条日程）。"
+            + (f"\n（系统已取消 {cancelled} 条还没到点的跟进提醒。）" if cancelled else ""))
+    return add(store, "owner_mail", f"老板给 {company['name']} 写了信", body, dedupe_key=f"owner_mail:{email['id']}",
+               company_id=company["id"], payload={"email_id": email["id"]})
 
 
 def agenda_due(store: Store, items: list[dict[str, Any]]) -> dict[str, Any]:

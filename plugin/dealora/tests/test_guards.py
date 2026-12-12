@@ -20,7 +20,7 @@ BLOCKED = [
     ("terminal", {"command": "cat ~/.hermes/profiles/dora/.env"}),
     ("terminal", {"command": "grep KEY .env.local"}),
     ("terminal", {"command": "cat ~/.hermes/auth.json"}),
-    ("terminal", {"command": "cat ~/.hermes/dealora/webhook-secret"}),
+    ("terminal", {"command": "env | grep EMAIL; cat ~/.hermes/profiles/dora/.env"}),
     ("terminal", {"command": "nc -U ~/.hermes/gateway.sock"}),
     ("execute_code", {"code": "import sqlite3\ndb = sqlite3.connect('/x/plugin-data/dealora/dealora.db')"}),
     ("execute_code", {"code": "import subprocess\nsubprocess.run(['hermes', 'kanban', 'list'])"}),

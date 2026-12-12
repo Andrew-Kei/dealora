@@ -13,7 +13,7 @@ delegation rules; post_tool_call records dispatches and which companies a turn t
 Sub-agents: subagent_start / subagent_stop keep the work order; a sub-agent's first message
 gets the ground rules and its skill.
 
-pre_gateway_dispatch turns the simulator's reply webhook into an inbox event.
+Prospects' replies are read from the owner's mailbox by the mail sync (mailer.py), not here.
 """
 
 from __future__ import annotations
@@ -28,7 +28,6 @@ from .core import store
 
 logger = logging.getLogger(__name__)
 
-REPLY_MARKER = "DEALORA_EMAIL_REPLY"
 _EVENT_HEADER = re.compile(r"^【事件 #(\d+)｜")
 _STEER_CLOSE = "[/OUT-OF-BAND USER MESSAGE]"
 # She put the boss off instead of answering: "稍等", "做完回你"...
@@ -140,7 +139,7 @@ def pre_llm_call(session_id: str = "", user_message: Any = "", conversation_hist
         return {"context": worklog.state_summary(
             s, core.now(), _spend(), max_workers=int(core.number("max_workers")),
             low_water=int(core.number("low_water")), problems=s.meta_get("scheduler_problems") or None,
-            desk=core.desk(), send_window=str(core.setting("send_window", "always")),
+            desk=core.desk(), send_window=str(core.setting("send_window")),
             language=str(core.setting("language")))}
     except Exception:
         logger.exception("dealora: pre_llm_call failed")
@@ -350,24 +349,6 @@ def subagent_stop(**kwargs: Any) -> None:
         logger.exception("dealora: subagent_stop failed")
 
 
-# ---------------------------------------------------------------- prospect replies (webhook)
-
-def pre_gateway_dispatch(event: Any = None, **kwargs: Any) -> dict[str, Any] | None:
-    text = getattr(event, "text", "") or ""
-    if REPLY_MARKER not in text[:200]:
-        return None
-    match = re.search(r"email_id=(\d+)", text)
-    if not match:
-        return {"action": "skip", "reason": "dealora: reply webhook without email_id"}
-    try:
-        queued = inbox.reply_arrived(store(), int(match.group(1)))
-        logger.info("dealora: reply email #%s -> inbox event #%s%s", match.group(1), queued and queued["id"],
-                    " (already queued)" if queued and queued.get("duplicate") else "")
-    except Exception:
-        logger.exception("dealora: could not queue reply email #%s", match.group(1))
-    return {"action": "skip", "reason": "dealora: reply queued in the inbox"}
-
-
 HOOKS = {
     "pre_llm_call": pre_llm_call,
     "post_llm_call": post_llm_call,
@@ -377,5 +358,4 @@ HOOKS = {
     "transform_llm_output": transform_llm_output,
     "subagent_start": subagent_start,
     "subagent_stop": subagent_stop,
-    "pre_gateway_dispatch": pre_gateway_dispatch,
 }

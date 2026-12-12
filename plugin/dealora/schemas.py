@@ -105,19 +105,20 @@ COMPANY_LIST = {
 EMAIL_SEND = {
     "name": "email_send",
     "description": (
-        "给一家公司的联系人发邮件。kind：first 是第一次联系，每家公司只能发一封；follow_up 是对方没回、再跟进；"
-        "reply 是回复对方的来信，每封来信只能回一次（回过以后还要补发，用 follow_up）。发出后系统会自动排一条“到期没回就跟进”的日程，对方回信时"
-        "自动取消，不用自己再排。公司要求过不再联系、或者重复发送时会被拒绝。返回邮件编号（email_id）和自动排的"
-        "跟进日程（follow_up）。"
+        "给一家公司的联系人发邮件：从老板的邮箱、以老板的名义发出，系统在信末加上老板的签名。kind：first 是第一次联系，"
+        "每家公司只能发一封；follow_up 是对方没回、再跟进（接在你上一封信的线程里）；reply 是回复对方最新的来信，每封来信只能回一次"
+        "（回过以后还要补发，用 follow_up）。只在工作日 9:00–18:00（你的时区）发，第一封每天有上限，跟进和回信不算。"
+        "发出后系统会自动排一条“到期没回就跟进”的日程，对方回信时自动取消，不用自己再排。公司要求过不再联系、地址退过信、"
+        "重复发送时会被拒绝；邮件服务器拒收或连不上时也会说明原因，那封不算发过。返回邮件编号（email_id）和自动排的跟进日程（follow_up）。"
     ),
     "parameters": {
         "type": "object",
         "properties": {
             "company": _COMPANY_REF,
             "subject": {"type": "string", "description": "邮件主题。"},
-            "body": {"type": "string", "description": "纯文本正文，落款 Dora。"},
+            "body": {"type": "string", "description": "纯文本正文，用老板的口吻写；不写落款和签名，系统会加上老板的签名。"},
             "kind": {"type": "string", "enum": ["first", "follow_up", "reply"]},
-            "to": {"type": "string", "description": "收件地址；不写就用这家公司的 contact_email。"},
+            "to": {"type": "string", "description": "收件地址，只填一个；不写的话，回信回给对方指定的回复地址或发件人，其他用这家公司的 contact_email。"},
         },
         "required": ["company", "subject", "body", "kind"],
     },

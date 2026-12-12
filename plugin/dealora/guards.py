@@ -30,9 +30,9 @@ _TEXT_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"dealora(-host)?\.db(?!\w)|plugin-data/dealora"), "直接读写业务数据库"),
     (re.compile(r"(?<![\w-])(state|kanban)\.db(?!\w)"), "直接读写 Hermes 的数据库"),
     (re.compile(r"(?<![\w./-])hermes(?![\w./-])"), "调用 Hermes 命令行"),
-    (re.compile(r"(?<![\w-])\.env(?![\w-])|auth\.json|webhook[-_]secret|gateway\.sock"), "读取密钥或凭证文件"),
+    (re.compile(r"(?<![\w-])\.env(?![\w-])|auth\.json|gateway\.sock"), "读取密钥或凭证文件"),
 )
-_PROTECTED_NAMES = re.compile(r"^(dealora(-host)?\.db|state\.db|kanban\.db|\.env|auth\.json|gateway\.sock|webhook[-_]secret)")
+_PROTECTED_NAMES = re.compile(r"^(dealora(-host)?\.db|state\.db|kanban\.db|\.env|auth\.json|gateway\.sock)")
 _TEXT_ARGS = {"terminal": ("command", "workdir"), "execute_code": ("code",), "browser_exec": ("code",),
               "process_manage": ("data",)}
 _PATH_TOOLS = ("read_file", "write_file", "patch", "search_files")
