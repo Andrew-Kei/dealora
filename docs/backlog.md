@@ -318,3 +318,14 @@
     - 暂停（`/pause`、`dealora pause`）在工作台里看不出来，只在 `dealora status`、Telegram 的 `/status` 和她自己的上下文里有。
     - 第一次 `dealora setup` 中途停下、再跑一次时，会把运行时建档时自带的 SOUL.md 当成「你原来的」备份起来并提示一句，其实那不是你写的。放到第 8 步一起看。
     - 照片、语音、文件她都读不了，只回一句「暂时只读得懂文字消息」；带说明文字的图片，只把文字交给她。
+
+55. **WhatsApp 接好之后留下的几件事。**（2026-12-12 做 v0.2 第 7 步「接 WhatsApp」时留下）
+    - 还没有用真的号码扫码跑过。在真的运行时里（一个临时的 profile）核对过的：插件的钩子收到运行时自己的 WhatsApp 消息，老板用手机号、用 LID（靠运行时自己的对照文件）都认得出，陌生人的、群里的被丢掉，`/new` 被拦下，带图片的回复把文字交给她；没有 bridge 时，发送拿到运行时自己的错误（没有 bridge token），第一句问候留着下次再发；`dealora whatsapp` 的提醒、「先不要」、号码写错、Ctrl+C 这几屏，和 `--check`；用它自己的安装步骤，把 bridge 的依赖装进一份复制出来的 bridge（经 npmmirror，7 秒），配对一直走到二维码出来，再 Ctrl+C。
+      没有核对过的：真的扫码、她的网关里跑着的 bridge、两边真的收发、回数字答请示、第一句问候。第 10 步用你的备用号真跑一遍；那时 `dealora whatsapp` 会把 bridge 的依赖装进运行时自己的目录（`~/.hermes/hermes-agent/scripts/whatsapp-bridge`）。
+    - 只做了「她用一个备用号」这一种。运行时还有「自聊」模式（老板自己的号，在「给自己发消息」里和她说话），这一版不提供：老板自己的号被封，代价太大。
+    - `dealora doctor` 看不出她的 WhatsApp 连接是不是被登出、被封了，只有正在跑的 bridge 知道。可以让插件记下最后一次发送失败的原因，在 `dealora doctor`、`/status` 和工作台里显示出来。
+    - WhatsApp 要验证通行密钥（passkey）时：连接那一步可以用 `--passkey-browser` 指一个本机的 Chrome 或 Edge，没有试过；连上以后中途要验证的话，运行时会停掉 WhatsApp，只在日志里说，`dealora doctor` 看不出来。
+    - Docker 里没试过：镜像里有没有 node 和 npm；只读的 bridge 目录复制到数据卷；在 setup 容器里连接时，看不到另一个容器里正在跑的 bridge，所以文档写的是先停她。
+    - 她发的消息里，Markdown 由插件自己换成 WhatsApp 的写法（粗体、斜体、删除线、标题、列表、链接）；表格没有换。
+    - 工作台 `events.ts` 里有一处注释写着「(Telegram)」，其实两种都适用：fork 里的小注释，下次动 fork 时顺手改。
+    - WhatsApp 官方接口（Cloud API）还是以后：要 Meta 企业账户和公网地址，而且你 24 小时没说话，她就发不出汇报。
