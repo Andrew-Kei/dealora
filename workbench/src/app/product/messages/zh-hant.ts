@@ -20,6 +20,8 @@ export const zhHant = {
       blocked: '正在處理受阻的工作',
       dailyReview: '正在做每日總結',
       routine: '正在做例行檢查',
+      bounce: '正在處理退信',
+      ownerMail: '正在看你寫給客戶的信',
       other: '正在工作'
     },
     jobs: '同時進行 {n} 項工作',
@@ -197,7 +199,7 @@ export const zhHant = {
     filterIn: '收到的回信',
     filterOut: '發出的郵件'
   },
-  emailKind: { first: '首封郵件', follow_up: '跟進郵件', reply: '回信' },
+  emailKind: { first: '首封郵件', follow_up: '跟進郵件', reply: '回信', bounce: '退信通知' },
   intent: {
     interested: '有興趣',
     meeting_agreed: '同意會面',
@@ -205,7 +207,9 @@ export const zhHant = {
     timing: '時機未到',
     has_solution: '已有方案',
     unsubscribe: '要求不再聯絡',
-    not_interested: '沒有興趣'
+    not_interested: '沒有興趣',
+    wrong_person: '找錯人',
+    auto_reply: '自動回覆'
   },
   detail: {
     close: '關閉',
@@ -226,7 +230,15 @@ export const zhHant = {
     thread: '與這家客戶的全部往來',
     threadCount: '{n} 封',
     thisOne: '這一封',
-    simulated: '現階段郵箱為模擬環境，郵件沒有真正寄出。'
+    cc: '副本',
+    replyTo: '回覆寄到',
+    status: '狀態',
+    statuses: { sending: '寄送中', sent: '已寄出', failed: '沒有寄出', bounced: '被退回' },
+    error: '原因',
+    byOwner: '你親自寫的',
+    attachments: '附件',
+    attachmentsNote: '她只看得到附件的名稱，不會打開。',
+    headers: '原始信頭'
   },
   customer: {
     record: '檔案',

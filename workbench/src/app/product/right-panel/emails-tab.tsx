@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import { type Email, useEmailList } from '../api'
 import { openDetail } from '../detail/store'
 import { when } from '../format'
-import { useProductText } from '../messages'
+import { label, useProductText } from '../messages'
 import { META_CLASS, PanelRow, Quiet, useNow } from '../parts'
 
 type Filter = 'all' | 'in' | 'out'
@@ -48,9 +48,20 @@ export function EmailRow({
               {text.emails.unhandled}
             </Badge>
           ) : null}
+          {!incoming && (email.status === 'failed' || email.status === 'bounced') ? (
+            <Badge size="xs" variant="warn">
+              {label(text.email.statuses, email.status)}
+            </Badge>
+          ) : null}
         </span>
         <span className={cn('block truncate', META_CLASS)}>
-          {[showCompany ? (email.company_name ?? '') : '', when(text, email.created_at, now)].filter(Boolean).join(' · ')}
+          {[
+            showCompany ? (email.company_name ?? '') : '',
+            email.sent_by === 'owner' ? text.email.byOwner : '',
+            when(text, email.created_at, now)
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </span>
       </span>
     </PanelRow>

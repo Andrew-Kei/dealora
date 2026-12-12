@@ -1,20 +1,17 @@
 /**
  * The right-hand workbench: what the employee is doing, its task list, prospects,
- * mailbox and what it currently knows. Read-only views over the agent plugin's
- * data, except "reply as the buyer" (phase 1's simulated inbox).
+ * mailbox and what it currently knows. Read-only views over the agent plugin's data.
  */
 
-import { Button, cn, Codicon, Tabs, TabsList, TabsTrigger, Textarea, Tip, useQueryClient } from '@hermes/plugin-sdk'
+import { cn, Codicon, Tabs, TabsList, TabsTrigger, Tip } from '@hermes/plugin-sdk'
 import { type ReactNode, useMemo, useState } from 'react'
 
 import {
   ago,
-  call,
   type Card,
   cardStatusLabel,
   type Company,
   type Email,
-  EMPLOYEE_PROFILE,
   epoch,
   localTime,
   openCardSession,
@@ -363,47 +360,14 @@ function EmailItem({ email }: { email: Email }) {
           {email.kind === 'follow_up' ? ' · 跟进' : ''}
           {email.intent ? ` · ${email.intent}` : ''}
           {email.direction === 'in' && email.status === 'unread' ? ' · 未处理' : ''}
+          {email.status === 'failed' ? ' · 没有发出' : email.status === 'bounced' ? ' · 被退回' : ''}
+          {email.sent_by === 'owner' ? ' · 老板亲自写的' : ''}
         </span>
         <span className={cn('mt-0.5 block whitespace-pre-wrap text-[0.75rem]', open ? '' : 'line-clamp-2', muted)}>
           {email.body}
         </span>
       </span>
     </Row>
-  )
-}
-
-function BuyerReply({ company }: { company: string }) {
-  const [body, setBody] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<string | null>(null)
-  const queryClient = useQueryClient()
-
-  const send = async () => {
-    setBusy(true)
-    setNote(null)
-
-    try {
-      await call('buyer_reply', { company, body })
-      setBody('')
-      setNote('已作为买家回信，Dora 会马上处理。')
-      void queryClient.invalidateQueries({ queryKey: ['dealora', EMPLOYEE_PROFILE] })
-    } catch (err) {
-      setNote(`没发出去：${String(err)}`)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <div className="mt-2 flex flex-col gap-1.5 px-1">
-      <Textarea onChange={e => setBody(e.target.value)} placeholder="以这家公司的身份回信（模拟买家）" rows={3} value={body} />
-      <div className="flex items-center gap-2">
-        <Button disabled={busy || !body.trim()} onClick={send} size="sm">
-          以买家身份回复
-        </Button>
-        {note ? <span className={cn('text-[0.6875rem]', muted)}>{note}</span> : null}
-      </div>
-    </div>
   )
 }
 
@@ -440,7 +404,6 @@ function EmailTab() {
         <Section count={entry?.emails.length} title="往来">
           {[...(entry?.emails ?? [])].reverse().map(e => <EmailItem email={e} key={e.id} />)}
         </Section>
-        <BuyerReply company={thread} />
       </div>
     )
   }

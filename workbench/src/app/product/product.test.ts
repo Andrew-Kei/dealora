@@ -146,7 +146,7 @@ describe('labels', () => {
     expect(plainWords(text, null)).toBe('')
   })
 
-  it('folds the ten system events into the seven things the boss is told', () => {
+  it('folds the system events into the things the boss is told', () => {
     const doing = (origin: string, event_kind: null | string = null) =>
       doingLabel(text, { origin, event_kind, since: '2026-12-04T10:00:00+08:00' })
 
@@ -157,6 +157,8 @@ describe('labels', () => {
     expect(doing('event', 'worker_problem')).toBe(text.top.doing.blocked)
     expect(doing('event', 'daily_review')).toBe(text.top.doing.dailyReview)
     expect(doing('event', 'boss_followup')).toBe(text.top.doing.boss)
+    expect(doing('event', 'bounce')).toBe(text.top.doing.bounce)
+    expect(doing('event', 'owner_mail')).toBe(text.top.doing.ownerMail)
 
     for (const kind of ['idle', 'missing_next_step', 'prospects_low', 'onboarding']) {
       expect(doing('event', kind)).toBe(text.top.doing.routine)
@@ -289,5 +291,26 @@ describe('what reaches her without the boss typing it', () => {
 
     expect(bossWords(wrapped)).toBe('順便查一下最後一封來信是哪天\n現在就回')
     expect(bossWords('普通的一句話')).toBe('普通的一句話')
+  })
+})
+
+describe('email records', () => {
+  it('reads the lists stored as text, and writes a name with its address', async () => {
+    const { storedList } = await import('@/plugins/dealora/api')
+    const { addressLine } = await import('./detail/email-detail')
+
+    expect(storedList<string>('["a@x.example", "b@x.example"]')).toEqual(['a@x.example', 'b@x.example'])
+    expect(storedList<string>(null)).toEqual([])
+    expect(storedList<string>('not json')).toEqual([])
+    expect(storedList<string>('{"a": 1}')).toEqual([])
+    expect(addressLine('mary@acme.example', 'Mary Lee')).toBe('Mary Lee <mary@acme.example>')
+    expect(addressLine('mary@acme.example', null)).toBe('mary@acme.example')
+  })
+
+  it('has every sent-mail status in all three languages', () => {
+    for (const lang of [en, zh, zhHant]) {
+      expect(Object.keys(lang.email.statuses).sort()).toEqual(['bounced', 'failed', 'sending', 'sent'])
+      expect(label(lang.emailKind, 'bounce')).not.toBe('bounce')
+    }
   })
 })

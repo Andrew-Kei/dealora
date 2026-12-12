@@ -20,6 +20,8 @@ export const zh: ProductText = {
       blocked: '正在处理受阻的工作',
       dailyReview: '正在做每日总结',
       routine: '正在做例行检查',
+      bounce: '正在处理退信',
+      ownerMail: '正在看你写给客户的信',
       other: '正在工作'
     },
     jobs: '同时进行 {n} 项工作',
@@ -195,7 +197,7 @@ export const zh: ProductText = {
     filterIn: '收到的回信',
     filterOut: '发出的邮件'
   },
-  emailKind: { first: '首封邮件', follow_up: '跟进邮件', reply: '回信' },
+  emailKind: { first: '首封邮件', follow_up: '跟进邮件', reply: '回信', bounce: '退信通知' },
   intent: {
     interested: '有兴趣',
     meeting_agreed: '同意会面',
@@ -203,7 +205,9 @@ export const zh: ProductText = {
     timing: '时机未到',
     has_solution: '已有方案',
     unsubscribe: '要求不再联系',
-    not_interested: '没有兴趣'
+    not_interested: '没有兴趣',
+    wrong_person: '找错人',
+    auto_reply: '自动回复'
   },
   detail: {
     close: '关闭',
@@ -224,7 +228,15 @@ export const zh: ProductText = {
     thread: '与这家客户的全部往来',
     threadCount: '{n} 封',
     thisOne: '这一封',
-    simulated: '现阶段邮箱为模拟环境，邮件没有真正寄出。'
+    cc: '抄送',
+    replyTo: '回复寄到',
+    status: '状态',
+    statuses: { sending: '发送中', sent: '已发出', failed: '没有发出', bounced: '被退回' },
+    error: '原因',
+    byOwner: '你亲自写的',
+    attachments: '附件',
+    attachmentsNote: '她只看得到附件的名字，不会打开。',
+    headers: '原始信头'
   },
   customer: {
     record: '档案',

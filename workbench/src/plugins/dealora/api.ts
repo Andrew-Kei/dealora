@@ -135,15 +135,45 @@ export interface Email {
   company_name?: string
   company_slug?: string
   direction: 'in' | 'out'
-  kind: 'first' | 'follow_up' | 'reply'
+  /** bounce: a delivery failure notice the mail server sent back. */
+  kind: 'bounce' | 'first' | 'follow_up' | 'reply'
   from_addr: string
+  from_name?: string | null
   to_addr: string
+  to_name?: string | null
   subject: string
   body: string
   in_reply_to?: number | null
+  /** Sent: sending, sent, failed (never left), bounced (came back). Received: unread, handled. */
   status: string
+  /** Why it failed or bounced. */
+  error?: string | null
+  /** Who wrote an email that went out: she did, or the owner from their own mail program. */
+  sent_by?: 'dora' | 'owner' | null
   intent?: string | null
+  /** JSON list of addresses. */
+  cc?: string | null
+  reply_to?: string | null
+  /** The header block of a received email, as it arrived. */
+  headers?: string | null
+  /** JSON list of {filename, content_type, size}: names only, she does not open them. */
+  attachments?: string | null
   created_at: string
+}
+
+/** A JSON list stored as text, or [] when there is none or it does not read. */
+export function storedList<T>(value: null | string | undefined): T[] {
+  if (!value) {
+    return []
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(value)
+
+    return Array.isArray(parsed) ? (parsed as T[]) : []
+  } catch {
+    return []
+  }
 }
 
 export interface CompanyEvent {

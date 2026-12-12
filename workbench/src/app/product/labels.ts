@@ -39,9 +39,11 @@ export function jobTitle(text: ProductText, job: JobSummary): string {
   return job.title || skill
 }
 
-// The seven kinds of thing that set her to work, from the ten the system sends.
+// The kinds of thing that set her to work, from the events the system sends.
 const EVENT_DOING: Record<string, keyof ProductText['top']['doing']> = {
   reply: 'reply',
+  bounce: 'bounce',
+  owner_mail: 'ownerMail',
   agenda_due: 'followUp',
   decision_due: 'followUp',
   worker_problem: 'blocked',

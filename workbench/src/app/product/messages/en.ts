@@ -20,6 +20,8 @@ export const en: ProductText = {
       blocked: 'Handling work that got stuck',
       dailyReview: 'Writing the daily summary',
       routine: 'Doing a routine check',
+      bounce: 'Dealing with a bounced email',
+      ownerMail: 'Reading the email you wrote to a customer',
       other: 'Working'
     },
     jobs: '{n} jobs in progress',
@@ -195,7 +197,7 @@ export const en: ProductText = {
     filterIn: 'Replies received',
     filterOut: 'Emails sent'
   },
-  emailKind: { first: 'First email', follow_up: 'Follow-up', reply: 'Reply' },
+  emailKind: { first: 'First email', follow_up: 'Follow-up', reply: 'Reply', bounce: 'Bounce notice' },
   intent: {
     interested: 'Interested',
     meeting_agreed: 'Agreed to meet',
@@ -203,7 +205,9 @@ export const en: ProductText = {
     timing: 'Not the right time',
     has_solution: 'Already has a solution',
     unsubscribe: 'Asked not to be contacted',
-    not_interested: 'Not interested'
+    not_interested: 'Not interested',
+    wrong_person: 'Wrong person',
+    auto_reply: 'Automatic reply'
   },
   detail: {
     close: 'Close',
@@ -224,7 +228,15 @@ export const en: ProductText = {
     thread: 'Everything exchanged with this customer',
     threadCount: '{n} emails',
     thisOne: 'This email',
-    simulated: 'The mailbox is simulated at this stage; emails are not really sent.'
+    cc: 'Cc',
+    replyTo: 'Reply to',
+    status: 'Status',
+    statuses: { sending: 'Sending', sent: 'Sent', failed: 'Not sent', bounced: 'Bounced' },
+    error: 'Why',
+    byOwner: 'Written by you',
+    attachments: 'Attachments',
+    attachmentsNote: 'She sees only the names of attachments; she does not open them.',
+    headers: 'Original headers'
   },
   customer: {
     record: 'Record',
