@@ -67,9 +67,14 @@ export function resultJobId(text: string): null | string {
   return JOB_ID.exec(text)?.[0] ?? null
 }
 
-/** What the boss typed, when the text is a message delivered to her mid-task; otherwise the text itself. */
+// The boss wrote from their phone (Telegram): the backend's header, a retry note and the line telling
+// her where her answer goes surround the words (plugin inbox.render).
+const PHONE =
+  /^\s*【老板(?:在 [^】]+ 上)?说】\n(?:（这条事件上次没处理完[^\n]*\n)?([\s\S]*?)(?:\n（你这一轮最后的回复会原样发到老板的 [^\n]*）)?\s*$/
+
+/** What the boss typed: from a message delivered to her mid-task or from their phone; otherwise the text itself. */
 export function bossWords(text: string): string {
-  return STEER.exec(text)?.[1]?.trim() ?? text
+  return PHONE.exec(text)?.[1]?.trim() ?? STEER.exec(text)?.[1]?.trim() ?? text
 }
 
 export interface EventInfo {

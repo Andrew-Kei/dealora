@@ -291,6 +291,11 @@ describe('what reaches her without the boss typing it', () => {
 
     expect(bossWords(wrapped)).toBe('順便查一下最後一封來信是哪天\n現在就回')
     expect(bossWords('普通的一句話')).toBe('普通的一句話')
+    expect(
+      bossWords('【老板在 Telegram 上说】\n今天有回信嗎？\n第二行\n（你这一轮最后的回复会原样发到老板的 Telegram。）')
+    ).toBe('今天有回信嗎？\n第二行')
+    expect(bossWords('【老板在 Telegram 上说】\n（这条事件上次没处理完：中途中断。先查清……）\n報個價')).toBe('報個價')
+    expect(bossWords('【老板说】\n直接一句')).toBe('直接一句')
   })
 })
 
