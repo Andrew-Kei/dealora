@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from . import clock, inbox
+from . import spend as spend_module
 from .clock import TZ
 from .store import Store
 
@@ -106,10 +107,13 @@ def state_summary(store: Store, now: datetime, spend: dict[str, Any], *, max_wor
             "现在可发" if can_send_now(send_window, now) else "现在不能发（信可以先写好，排到窗口开了再发）"))
     lines.append(f"等老板决定：{len(store.decision_list())}｜还没答复老板的问题：{len(store.boss_questions_open())}")
 
-    spent = f"今日花费：¥{spend.get('spent_cny', 0):.2f} / ¥{spend.get('cap_cny', 0):g}"
-    if spend.get("capped"):
-        spent += "（今日已到上限：只处理客户回信、老板的话和每日复盘，不能再派子 agent，明天 0 点恢复）"
-    lines.append(spent)
+    if spend.get("text"):               # no figure when this process runs no scheduler
+        spent = f"今日花费（估算）：{spend['text']}"
+        if spend.get("cap_tokens"):
+            spent += f"；用量 {spend.get('tokens', 0) / 1e6:.1f} / {spend['cap_tokens'] / 1e6:g} 百万 token"
+        if spend.get("capped"):
+            spent += "（今日已到上限：只处理客户回信、老板的话和每日复盘，不能再派子 agent，明天 0 点恢复）"
+        lines.append(spent)
     if desk:
         # The session's working directory is not the desk, so relative paths would land elsewhere.
         lines.append(f"工作目录：{desk}（文件都写在这里面，用完整路径）")
@@ -152,7 +156,7 @@ def _result_line(order: dict[str, Any]) -> str:
     return _short(order.get("note") or order.get("result_raw"), 120)
 
 
-def render(store: Store, day: str | None = None, usd_cny: float = 7.2) -> str:
+def render(store: Store, day: str | None = None, currency: str = "CNY") -> str:
     """The work log of one day of the employee's calendar (default: today) as markdown."""
     day = day or datetime.now(TZ).strftime("%Y-%m-%d")
     start = datetime.combine(date.fromisoformat(day), time(0, 0), tzinfo=TZ)
@@ -197,7 +201,7 @@ def render(store: Store, day: str | None = None, usd_cny: float = 7.2) -> str:
             f"跟进 {sum(1 for e in sent if e['kind'] == 'follow_up')}，回复 {sum(1 for e in sent if e['kind'] == 'reply')}），"
             f"收到 {len(got)} 封",
             f"- 新增公司 {len(added)} 家，阶段变化 {len(stages)} 次",
-            f"- 花费：¥{(spend['spent_usd'] * usd_cny if spend else 0):.2f}（估算）"
+            f"- 花费：{spend_module.day_text(spend, currency)}（估算）"
             + ("，当天到过上限" if spend and spend.get("capped_at") else ""), ""]
 
     out += ["## 处理的事件", ""]
@@ -281,11 +285,11 @@ def render(store: Store, day: str | None = None, usd_cny: float = 7.2) -> str:
     return "\n".join(out)
 
 
-def write(store: Store, directory: Path, day: str | None = None, usd_cny: float = 7.2) -> Path:
+def write(store: Store, directory: Path, day: str | None = None, currency: str = "CNY") -> Path:
     day = day or datetime.now(TZ).strftime("%Y-%m-%d")
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{day}.md"
     tmp = path.with_suffix(".md.tmp")
-    tmp.write_text(render(store, day, usd_cny), encoding="utf-8")
+    tmp.write_text(render(store, day, currency), encoding="utf-8")
     tmp.replace(path)
     return path

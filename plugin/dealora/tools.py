@@ -627,7 +627,7 @@ def worklog_get(args: dict, **kwargs: Any) -> str:
         day = datetime.strptime(day, "%Y-%m-%d").strftime("%Y-%m-%d") if day else core.now().strftime("%Y-%m-%d")
     except ValueError:
         raise ValueError("date 要写成 YYYY-MM-DD，例如 2026-12-03") from None
-    return json_out(date=day, worklog=worklog.render(core.store(), day, core.number("usd_cny")))
+    return json_out(date=day, worklog=worklog.render(core.store(), day, core.currency()))
 
 
 HANDLERS = {

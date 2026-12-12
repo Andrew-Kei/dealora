@@ -25,7 +25,7 @@ def test_state_summary_says_what_she_needs_each_turn(store, company):
         db.execute("UPDATE inbox SET status = 'failed', finished_at = ?, note = '这一轮没有正常结束（failed）' WHERE id = ?",
                    (iso(now, -5), failed["id"]))
 
-    text = worklog.state_summary(store, now, {"spent_cny": 3.2, "cap_cny": 10, "capped": False}, max_workers=3, low_water=5)
+    text = worklog.state_summary(store, now, {"text": "¥3.20 / ¥10", "capped": False}, max_workers=3, low_water=5)
     lines = text.splitlines()
     assert lines[0] == f"[系统状态 {now:%Y-%m-%d} 周{'一二三四五六日'[now.weekday()]} 14:05 香港时间]"
     assert lines[1].startswith("在跑的子 agent：1/3 ①t_") and "调研 Foo Ltd 的业务" in lines[1]
@@ -33,18 +33,20 @@ def test_state_summary_says_what_she_needs_each_turn(store, company):
     assert lines[3] == "客户：可发首封 1（低于 5，要补）｜待调研 1｜等回复 1｜回信待处理 1"
     assert lines[4] == "发信窗口：随时可发"
     assert lines[5] == "等老板决定：1｜还没答复老板的问题：1"
-    assert lines[6] == "今日花费：¥3.20 / ¥10"
+    assert lines[6] == "今日花费（估算）：¥3.20 / ¥10"
     assert lines[7].startswith(f"处理失败、系统不再重送的事件：#{failed['id']} 2 条日程到点")
     assert len(text) < 500
 
     inbox.add(store, "reply", "Waiting Ltd 回信", "…")
     inbox.add(store, "idle", "现在没有待处理的事", "…")
-    busy = worklog.state_summary(store, now, {"spent_cny": 3.2, "cap_cny": 10, "capped": False}).splitlines()
+    busy = worklog.state_summary(store, now, {"text": "¥3.20 / ¥10", "capped": False}).splitlines()
     assert busy[2] == "收件箱：后面还有 2 条在等（其中客户回信 1 封），这一轮只做手头这一件，做完就收尾"
     assert busy[3].startswith("日程：")
 
-    capped = worklog.state_summary(store, now, {"spent_cny": 10.4, "cap_cny": 10, "capped": True}, problems="会话库读不了")
+    capped = worklog.state_summary(store, now, {"text": "¥10.40 / ¥10", "capped": True}, problems="会话库读不了")
     assert "今日已到上限" in capped and capped.splitlines()[-1] == "系统故障：会话库读不了"
+    tokens = worklog.state_summary(store, now, {"text": "¥0.00", "tokens": 4_200_000, "cap_tokens": 5_000_000})
+    assert "今日花费（估算）：¥0.00；用量 4.2 / 5 百万 token" in tokens
 
 
 def test_state_summary_says_whether_mail_can_go_out_now(store):
@@ -65,7 +67,7 @@ def test_state_summary_names_the_working_directory(store, tmp_path):
 
 def test_state_summary_on_an_empty_database(store):
     text = worklog.state_summary(store, datetime.now(TZ), {})
-    assert "在跑的子 agent：0/3" in text and "日程：已到点 0｜今天还有 0" in text and "今日花费：¥0.00 / ¥0" in text
+    assert "在跑的子 agent：0/3" in text and "日程：已到点 0｜今天还有 0" in text and "今日花费" not in text
 
 
 def test_work_log_covers_the_day(store, company, tmp_path):
@@ -102,7 +104,7 @@ def test_work_log_covers_the_day(store, company, tmp_path):
     store.spend_update(day, 1.0)
     store.spend_update(day, 1.5)
 
-    text = worklog.render(store, day, usd_cny=7.2)
+    text = worklog.render(store, day, currency="CNY")
     assert text.startswith(f"# 工作日志 {day}")
     assert "- 主会话 2 轮：系统事件 1，老板的话 1" in text
     assert "- 处理事件 1 条，还在队列里 0 条，失败 1 条" in text

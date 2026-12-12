@@ -121,6 +121,17 @@ TEXT: dict[str, dict[str, Any]] = {
               "meanwhile are not lost and are read once it connects. If this lasts, check this computer's network "
               "or run dealora doctor.",
     },
+    "spend.unpriced.title": {
+        "zh-hant": "有個模型查不到價格", "zh": "有个模型查不到价格", "en": "A model has no known price",
+    },
+    "spend.unpriced.body": {
+        "zh-hant": "她在用 {models}，查不到它的價格，所以每日花費上限管不住它的花費。"
+                   "請執行 dealora model 填上它的價格，或者改成按 token 數量設上限。",
+        "zh": "她在用 {models}，查不到它的价格，所以每日花费上限管不住它的花费。"
+              "请运行 dealora model 填上它的价格，或者改成按 token 数量设上限。",
+        "en": "She is using {models}, which has no known price, so the daily spending cap cannot hold it. "
+              "Run dealora model to give it a price, or cap her by tokens instead.",
+    },
 }
 
 

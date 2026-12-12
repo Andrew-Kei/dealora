@@ -152,11 +152,14 @@ CREATE TABLE IF NOT EXISTS turns (
 CREATE INDEX IF NOT EXISTS idx_turns_started ON turns(started_at);
 
 CREATE TABLE IF NOT EXISTS spend_days (
-    day          TEXT PRIMARY KEY,      -- the employee's local date
-    baseline_usd REAL NOT NULL,         -- cumulative cost when the day began
-    latest_usd   REAL NOT NULL,
-    capped_at    TEXT,
-    updated_at   TEXT NOT NULL
+    day             TEXT PRIMARY KEY,   -- the employee's local date
+    baseline_usd    REAL NOT NULL,      -- cumulative cost when the day began
+    latest_usd      REAL NOT NULL,
+    capped_at       TEXT,
+    updated_at      TEXT NOT NULL,
+    baseline_tokens INTEGER NOT NULL DEFAULT 0,   -- the same for tokens, for a cap on tokens
+    latest_tokens   INTEGER NOT NULL DEFAULT 0,
+    pricing         TEXT                -- fingerprint of the prices the total was worked out with
 );
 """
 
@@ -171,7 +174,17 @@ ADDED_COLUMNS: dict[str, dict[str, str]] = {
     "emails": {"message_id": "TEXT", "refs": "TEXT", "cc": "TEXT", "from_name": "TEXT", "to_name": "TEXT",
                "reply_to": "TEXT", "headers": "TEXT", "attachments": "TEXT", "error": "TEXT",
                "sent_by": "TEXT NOT NULL DEFAULT 'dora'"},
+    # v0.2, any model: the plugin prices tokens itself, and a model with no price is capped by tokens.
+    "spend_days": {"baseline_tokens": "INTEGER NOT NULL DEFAULT 0", "latest_tokens": "INTEGER NOT NULL DEFAULT 0",
+                   "pricing": "TEXT"},
 }
+
+
+def _spent(row: Any) -> dict[str, Any]:
+    """A spend_days row with what the day has spent: dollars, and tokens for a cap on tokens."""
+    found = dict(row)
+    return {**found, "spent_usd": max(0.0, found["latest_usd"] - found["baseline_usd"]),
+            "spent_tokens": max(0, int(found.get("latest_tokens") or 0) - int(found.get("baseline_tokens") or 0))}
 
 
 def ensure_columns(db: sqlite3.Connection) -> None:
@@ -772,30 +785,44 @@ class OpsMixin:
 
     # ---------- spend ----------
 
-    def spend_update(self, day: str, total_usd: float) -> dict[str, Any]:
-        """Record the cumulative cost; the first reading of a day becomes that day's baseline.
-        A total that went down (sessions pruned) lowers the baseline with it, never the day's spend."""
+    def spend_update(self, day: str, total_usd: float, tokens: int = 0, pricing: str | None = None) -> dict[str, Any]:
+        """Record the cumulative cost and tokens; the first reading of a day becomes that day's
+        baseline. A total that went down (sessions pruned) lowers the baseline with it, never the
+        day's spend. *pricing* fingerprints the prices the total was worked out with: when they
+        change, what the day has spent so far stays as it was and only new calls count at the new
+        prices (a price change is not spending)."""
         ts = _now()
         with self.connect() as db:
             row = db.execute("SELECT * FROM spend_days WHERE day = ?", (day,)).fetchone()
             if row is None:
-                previous = db.execute("SELECT latest_usd FROM spend_days ORDER BY day DESC LIMIT 1").fetchone()
-                baseline = min(previous["latest_usd"], total_usd) if previous else total_usd
-                db.execute("INSERT INTO spend_days (day, baseline_usd, latest_usd, updated_at) VALUES (?, ?, ?, ?)",
-                           (day, baseline, total_usd, ts))
+                previous = db.execute("SELECT latest_usd, latest_tokens, pricing FROM spend_days"
+                                      " ORDER BY day DESC LIMIT 1").fetchone()
+                if previous and (pricing is None or previous["pricing"] in (None, pricing)):
+                    baseline = min(previous["latest_usd"], total_usd)
+                    base_tokens = min(previous["latest_tokens"] or 0, tokens)
+                else:                        # the first reading ever, or the prices changed overnight
+                    baseline, base_tokens = total_usd, tokens
+                db.execute("INSERT INTO spend_days (day, baseline_usd, latest_usd, baseline_tokens, latest_tokens,"
+                           " pricing, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                           (day, baseline, total_usd, base_tokens, tokens, pricing, ts))
             else:
-                baseline = row["baseline_usd"]
-                if total_usd < row["latest_usd"]:
+                baseline, base_tokens = row["baseline_usd"], row["baseline_tokens"] or 0
+                if pricing is not None and row["pricing"] != pricing:
+                    baseline = total_usd - max(0.0, row["latest_usd"] - row["baseline_usd"])
+                elif total_usd < row["latest_usd"]:
                     baseline = max(0.0, baseline - (row["latest_usd"] - total_usd))
-                db.execute("UPDATE spend_days SET baseline_usd = ?, latest_usd = ?, updated_at = ? WHERE day = ?",
-                           (baseline, total_usd, ts, day))
+                if tokens < (row["latest_tokens"] or 0):
+                    base_tokens = max(0, base_tokens - ((row["latest_tokens"] or 0) - tokens))
+                db.execute("UPDATE spend_days SET baseline_usd = ?, latest_usd = ?, baseline_tokens = ?,"
+                           " latest_tokens = ?, pricing = COALESCE(?, pricing), updated_at = ? WHERE day = ?",
+                           (baseline, total_usd, base_tokens, tokens, pricing, ts, day))
             row = db.execute("SELECT * FROM spend_days WHERE day = ?", (day,)).fetchone()
-        return {**dict(row), "spent_usd": max(0.0, row["latest_usd"] - row["baseline_usd"])}
+        return _spent(row)
 
     def spend_day(self, day: str) -> dict[str, Any] | None:
         with self.connect() as db:
             row = db.execute("SELECT * FROM spend_days WHERE day = ?", (day,)).fetchone()
-        return {**dict(row), "spent_usd": max(0.0, row["latest_usd"] - row["baseline_usd"])} if row else None
+        return _spent(row) if row else None
 
     def spend_mark_capped(self, day: str) -> bool:
         with self.connect() as db:

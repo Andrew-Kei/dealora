@@ -334,7 +334,7 @@ def settings_set(params: dict, **kwargs: Any) -> dict[str, Any]:
 
 def worklog(params: dict, **kwargs: Any) -> dict[str, Any]:
     day = str(params.get("day") or core.now().strftime("%Y-%m-%d"))
-    return {"day": day, "markdown": worklog_file.render(store(), day, core.number("usd_cny"))}
+    return {"day": day, "markdown": worklog_file.render(store(), day, core.currency())}
 
 
 def day_log(params: dict, **kwargs: Any) -> dict[str, Any]:

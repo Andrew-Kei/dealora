@@ -42,8 +42,11 @@ DEFAULTS: dict[str, Any] = {
     "follow_up_workdays": 3,       # chase an unanswered email after this many working days
     "send_window": "business_hours",
     "idle_minutes": 60,            # feed an "idle" event after this long with nothing to do
-    "daily_cap_cny": 10,           # daily spend cap; at the cap only buyer replies, the boss and the daily review get through
-    "usd_cny": 7.2,                # Hermes estimates cost in USD
+    # Daily spending on her model. At the cap only replies, the boss and the daily review get through.
+    "currency": "",                # CNY, HKD or USD; empty: by language (简体 CNY, 繁體 HKD, English USD)
+    "daily_cap": "",               # in that currency; empty: 10 (CNY, HKD) or 1.5 (USD); 0: no cap on money
+    "daily_cap_tokens": 0,         # a cap on tokens instead, for a model with no known price; 0: none
+    "model_price": {},             # a price set at setup: {model, currency, input, output, cached} per million tokens
     "low_water": 5,                # fewer ready-to-email companies than this raises a "prospects low" event
     "max_workers": 3,              # sub-agents running at once
     "worker_overdue_minutes": 45,  # a sub-agent running longer than this is reported to the employee
@@ -177,6 +180,12 @@ def number(key: str) -> float:
         return float(setting(key))
     except (TypeError, ValueError):
         return float(DEFAULTS[key])
+
+
+def currency() -> str:
+    """The boss's currency for money she reports: the one set, else by language."""
+    from .llm import pricing
+    return pricing.currency_for(setting("currency"), setting("language"))
 
 
 def owner_name() -> str:

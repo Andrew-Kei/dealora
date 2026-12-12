@@ -32,6 +32,7 @@ class FakeBridge:
     def __init__(self):
         self.delivered, self.admissions, self.open = [], {}, []
         self.cost, self.problems, self.answer, self.session, self.discards = 0.0, [], None, "sess-main", 0
+        self.tokens = 0
 
     def is_gateway_process(self):
         return True
@@ -60,8 +61,10 @@ class FakeBridge:
     def current_main_session(self, home, known):
         return known or self.session
 
-    def total_cost_usd(self, home):
-        return self.cost
+    def usage_rows(self, home):
+        # One model nobody has a price for, so the runtime's own estimate (self.cost) is what counts.
+        return [{"model": "test-model", "provider": "test", "base_url": "", "input": self.tokens, "output": 0,
+                 "cache_read": 0, "cache_write": 0, "runtime_usd": self.cost}]
 
     def lost_turns(self, home, session_id):
         return [{"seq": row["seq"], "admission_id": f"adm-{row['seq']}", "request_id": f"bot:{delivery}"}
@@ -434,6 +437,19 @@ def test_spend_cap_lets_only_replies_and_the_daily_review_through_until_the_next
     engine.tick()
     assert not engine.spend_state()["capped"]              # a new day starts from a new baseline
     assert kinds_fed(bridge) == ["客户回信", "每日复盘", "客户不够"]
+
+
+def test_a_model_nobody_prices_is_reported_once_and_a_token_cap_holds_it(engine, store, bridge, settings, monkeypatch):
+    sent = []
+    monkeypatch.setattr("dealora.notifier.send", lambda s, report: sent.append(report["title"]))
+    engine.refresh_spend()                                 # the day's baseline
+    bridge.tokens = 2_000_000                              # a model with no price, and no estimate from the runtime
+    state = engine.refresh_spend()
+    assert state["unpriced"] == ["test-model"] and not state["capped"] and sent == ["有個模型查不到價格"]
+    engine.refresh_spend()
+    assert sent == ["有個模型查不到價格"]                     # told once
+    settings["daily_cap_tokens"] = 1_000_000
+    assert engine.refresh_spend()["capped"]                # the token cap holds her
 
 
 def test_company_without_next_step_is_raised_twice_then_goes_to_the_boss(engine, store, bridge, company, clock):

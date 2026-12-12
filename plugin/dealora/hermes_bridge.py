@@ -174,14 +174,28 @@ def current_main_session(home: Path, known: str | None) -> str | None:
     return live if row is None or row["archived"] else known
 
 
-def total_cost_usd(home: Path) -> float | None:
-    """Estimated cost of every session of the profile so far: the main session and each sub-agent."""
+_USAGE_COLUMNS = ("SELECT model, billing_provider, billing_base_url, SUM(input_tokens), SUM(output_tokens),"
+                  " SUM(cache_read_tokens), SUM(cache_write_tokens), SUM(estimated_cost_usd) FROM {table}"
+                  " GROUP BY model, billing_provider, billing_base_url")
+
+
+def usage_rows(home: Path) -> list[dict[str, Any]] | None:
+    """Every model call of the profile so far, totalled by model and provider: her own turns, each
+    sub-agent, and the runtime's background calls (compressing the conversation, titles, reviews),
+    which it records per model beside the sessions. The runtime's own cost estimate comes along
+    (runtime_usd) for models the plugin has no price for. None when the store can't be read."""
     try:
         with closing(_state_db(home)) as db:
-            return float(db.execute("SELECT COALESCE(SUM(estimated_cost_usd), 0) FROM sessions").fetchone()[0])
+            try:
+                found = db.execute(_USAGE_COLUMNS.format(table="session_model_usage")).fetchall()
+            except sqlite3.OperationalError:      # a runtime without per-model records: sessions only
+                found = db.execute(_USAGE_COLUMNS.format(table="sessions")).fetchall()
     except sqlite3.Error:
-        logger.debug("dealora: cost read failed", exc_info=True)
+        logger.debug("dealora: usage read failed", exc_info=True)
         return None
+    return [{"model": row[0] or "", "provider": row[1] or "", "base_url": row[2] or "", "input": int(row[3] or 0),
+             "output": int(row[4] or 0), "cache_read": int(row[5] or 0), "cache_write": int(row[6] or 0),
+             "runtime_usd": float(row[7] or 0.0)} for row in found]
 
 
 def session_cost_usd(home: Path, session_id: str) -> float | None:

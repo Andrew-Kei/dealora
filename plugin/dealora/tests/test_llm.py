@@ -1,4 +1,4 @@
-"""The model she thinks with: providers, prices, and the checks the setup makes."""
+"""The model she thinks with: providers, prices, the checks the setup makes, and what a day costs."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+from dealora import spend
 from dealora.llm import LlmError, client, pricing, providers
 
 CATALOG = {
@@ -78,6 +79,47 @@ def test_money_is_in_the_bosss_currency():
 
 
 # ---------------------------------------------------------------- what a day costs
+
+ROWS = [
+    {"model": "deepseek-flash", "provider": "deepseek", "base_url": "https://api.deepseek.com/v1",
+     "input": 1_000_000, "output": 100_000, "cache_read": 10_000_000, "cache_write": 0, "runtime_usd": 0.5},
+    {"model": "mystery", "provider": "custom", "base_url": "http://127.0.0.1:8000/v1",
+     "input": 200_000, "output": 10_000, "cache_read": 0, "cache_write": 0, "runtime_usd": 0.0},
+]
+
+
+def test_totals_price_every_call_and_name_the_models_nobody_prices(catalog):
+    found = spend.totals(ROWS, catalog=catalog)
+    assert found["usd"] == pytest.approx(0.15 + 0.06 + 0.03)        # the catalog's price, not the runtime's 0.5
+    assert found["tokens"] == 1_310_000                              # cache hits are not counted
+    assert found["unpriced"] == ["mystery"]
+    priced = spend.totals(ROWS, catalog=catalog, override={"model": "mystery", "currency": "USD", "input": 1, "output": 2})
+    assert priced["unpriced"] == [] and priced["usd"] == pytest.approx(0.24 + 0.2 + 0.02)
+    assert priced["pricing"] != found["pricing"]
+    assert spend.totals(ROWS, catalog=catalog)["pricing"] == found["pricing"]
+
+
+def test_the_day_counts_against_the_cap_in_the_bosss_currency():
+    settings = {"language": "zh", "currency": "", "daily_cap": "", "daily_cap_tokens": 0}
+    state = spend.state("2026-12-12", {"spent_usd": 1.5, "spent_tokens": 10}, settings.get)
+    assert (state["currency"], state["cap"], state["text"], state["capped"]) == ("CNY", 10.0, "¥10.80 / ¥10", True)
+    settings.update(daily_cap=0, daily_cap_tokens=5_000_000)
+    held = spend.state("2026-12-12", {"spent_usd": 1.5, "spent_tokens": 5_000_000}, settings.get)
+    assert held["text"] == "¥10.80" and held["capped"]                 # no money cap; the token cap holds her
+
+
+def test_a_change_of_price_is_not_spending(store):
+    day = "2026-12-12"
+    store.spend_update(day, 10.0, tokens=1000, pricing="a")
+    store.spend_update(day, 10.4, tokens=1500, pricing="a")
+    assert store.spend_day(day)["spent_usd"] == pytest.approx(0.4) and store.spend_day(day)["spent_tokens"] == 500
+    store.spend_update(day, 20.0, tokens=1500, pricing="b")            # the same history priced anew
+    assert store.spend_day(day)["spent_usd"] == pytest.approx(0.4)
+    store.spend_update(day, 20.5, tokens=1600, pricing="b")
+    assert store.spend_day(day)["spent_usd"] == pytest.approx(0.9)
+    store.spend_update("2026-12-13", 30.0, tokens=1700, pricing="c")    # prices changed overnight: start afresh
+    assert store.spend_day("2026-12-13")["spent_usd"] == 0
+
 
 # ---------------------------------------------------------------- the checks against a provider
 

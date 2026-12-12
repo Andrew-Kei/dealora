@@ -22,6 +22,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "plugin"))
 
 from dealora.core import DEFAULTS  # noqa: E402
+from dealora.llm import pricing  # noqa: E402
 from dealora.clock import TZ, label as zone_label  # noqa: E402
 from dealora.store import Store, profile_home  # noqa: E402
 
@@ -360,7 +361,7 @@ def main() -> int:
     parser.add_argument("--business", type=Path, help="the employee's business database (default: the profile's)")
     parser.add_argument("--state", type=Path, help="Hermes's session database (default: the profile's state.db)")
     parser.add_argument("--idle-minutes", type=float, default=float(DEFAULTS["idle_minutes"]))
-    parser.add_argument("--usd-cny", type=float, default=float(DEFAULTS["usd_cny"]))
+    parser.add_argument("--usd-cny", type=float, default=pricing.RATES["CNY"])
     args = parser.parse_args()
     home = profile_home(args.profile)
     business = args.business or home / "plugin-data" / "dealora" / "dealora.db"

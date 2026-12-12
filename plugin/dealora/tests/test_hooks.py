@@ -86,7 +86,7 @@ def test_event_turn_is_tracked_from_start_to_done(ctx, store):
     event, opening = deliver(store)
     answer = start([opening])
     assert answer["context"].startswith("[系统状态 ") and "香港时间" in answer["context"]
-    assert "在跑的子 agent：0/3" in answer["context"] and "今日花费：¥0.00 / ¥10" in answer["context"]
+    assert "在跑的子 agent：0/3" in answer["context"] and "今日花费（估算）：HK$0.00 / HK$10" in answer["context"]
     assert store.inbox_get(event["id"])["status"] == "running"
     turn = store.turn_get("turn-1")
     assert turn["origin"] == "event" and turn["inbox_id"] == event["id"] and turn["preview"] == "Acme 回信"

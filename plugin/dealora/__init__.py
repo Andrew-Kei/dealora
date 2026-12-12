@@ -22,7 +22,7 @@ TOOLSET = "dealora"
 
 
 def _write_worklog() -> None:
-    worklog.write(core.store(), core.worklog_dir(), usd_cny=core.number("usd_cny"))
+    worklog.write(core.store(), core.worklog_dir(), currency=core.currency())
 
 
 def register(ctx):

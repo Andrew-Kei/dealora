@@ -20,8 +20,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
 
-from . import inbox, messages
+from . import inbox, messages, spend
 from .clock import TZ
+from .llm import pricing
 from .store import Store, parse_iso
 
 logger = logging.getLogger(__name__)
@@ -47,6 +48,7 @@ class Engine:
         self.read_mail = mail          # starts a read of the owner's mailbox when one is due (mailer.kick)
         self._last: dict[str, float] = {}
         self.problems: list[str] = []
+        self._unpriced: list[str] = []  # models in use that nobody has a price for (spend.totals)
 
     # ---------- helpers ----------
 
@@ -198,22 +200,26 @@ class Engine:
     # ---------- spend ----------
 
     def spend_state(self) -> dict[str, Any]:
+        """Today's spend in the boss's currency against the cap (spend.state)."""
         day = self.now().strftime("%Y-%m-%d")
-        row = self.store.spend_day(day) or {"spent_usd": 0.0, "capped_at": None}
-        rate, cap = float(self.setting("usd_cny")), float(self.setting("daily_cap_cny"))
-        spent = row["spent_usd"] * rate
-        # "usd" is what the workbench panel shows; the rest is for the employee's own status line.
-        return {"day": day, "usd": row["spent_usd"], "spent_cny": spent, "cap_cny": cap,
-                "capped": cap > 0 and spent >= cap}
+        return spend.state(day, self.store.spend_day(day), self.setting, self._unpriced)
 
     def refresh_spend(self) -> dict[str, Any]:
-        total = self.bridge.total_cost_usd(self.home)
+        """Price every model call recorded so far and move today's figure on."""
+        rows = self.bridge.usage_rows(self.home)
         day = self.now().strftime("%Y-%m-%d")
-        if total is not None:
-            self.store.spend_update(day, total)
+        if rows is not None:
+            totals = spend.totals(rows, override=self.setting("model_price"), catalog=pricing.load_catalog(self.home))
+            self.store.spend_update(day, totals["usd"], tokens=totals["tokens"], pricing=totals["pricing"])
+            self._unpriced = totals["unpriced"]
         state = self.spend_state()
+        if state["unpriced"] and not state["cap_tokens"]:
+            try:
+                spend.tell_unpriced(self.store, state["unpriced"], self.setting("language"))
+            except Exception:
+                logger.warning("dealora: could not tell the boss about a model with no price", exc_info=True)
         if state["capped"] and self.store.spend_mark_capped(day):
-            logger.warning("dealora: daily spend cap reached (¥%.2f of ¥%.2f)", state["spent_cny"], state["cap_cny"])
+            logger.warning("dealora: daily spend cap reached (%s)", state["text"])
         return state
 
     # ---------- agenda → inbox ----------
