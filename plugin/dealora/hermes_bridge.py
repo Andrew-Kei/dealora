@@ -1,6 +1,6 @@
 """Everything this plugin uses from Hermes that is NOT part of the public plugin API.
 
-Five touches, all read-only or message-sending, checked against Hermes v0.23.5 (see
+Seven touches, all read-only or message-sending, checked against Hermes v0.23.5 (see
 docs/design-notes/backend-rework-plan.md §4.16 and §11). Re-check this one file, and re-run the probe
 plugin, before every Hermes upgrade. (discard_lost_turns() below is not one of them: it runs
 the public ``hermes sessions discard`` command.)
@@ -14,13 +14,22 @@ the public ``hermes sessions discard`` command.)
    (the workbench shows it as the process of a job).
 5. ``hermes_time.get_timezone_name()``: the profile's ``timezone`` setting, which the plugin's
    clock follows (clock.py).
+6. ``gateway.outbound.send.send_message_tool``: what ``hermes send`` calls, for her messages to the
+   boss's WhatsApp (the runtime offers plugins no way to send). It hands the text to the WhatsApp
+   bridge the gateway runs. After sending it tries to copy the text into the runtime's own
+   conversation with that chat, which the boss's chat never has (the plugin takes their messages
+   over), and logs a warning for that: the warning is filtered out, for that chat only.
+7. ``gateway.whatsapp_identity.expand_whatsapp_aliases()``: the ids WhatsApp knows one person by
+   (their number, a "LID"), as the runtime matches them, to know the boss when they write.
 
 Hermes modules are imported inside functions, so the plugin package imports without Hermes.
 """
 
 from __future__ import annotations
 
+import json
 import logging
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -230,6 +239,57 @@ def configured_timezone() -> str:
     except Exception:
         return ""
 
+
+
+# ---------- 6. her messages to the boss's WhatsApp ----------
+
+class _NoMirrorWarning(logging.Filter):
+    """Drops the runtime's "Mirror: no session found" warning for the chats the plugin sends to:
+    the boss's chat has no conversation of the runtime's own, by design."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.chats: set[str] = set()
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args if isinstance(record.args, tuple) else ()
+        return not (str(record.msg).startswith("Mirror: no session found") and len(args) >= 2
+                    and args[0] == "whatsapp" and str(args[1]) in self.chats)
+
+
+_no_mirror_warning = _NoMirrorWarning()
+
+
+def send_whatsapp(chat: str, text: str) -> dict[str, Any]:
+    """Send *text* to a WhatsApp chat (a number with its +): ``{"ok": True, "message_id"}``, or
+    ``{"ok": False, "error"}``. It waits for the bridge: call it from a thread, never from the
+    gateway's event loop."""
+    try:
+        from gateway.outbound.send import send_message_tool
+        mirror = logging.getLogger("gateway.mirror")
+        if _no_mirror_warning not in mirror.filters:
+            mirror.addFilter(_no_mirror_warning)
+        _no_mirror_warning.chats.add(chat)
+        answer = json.loads(send_message_tool({"action": "send", "target": f"whatsapp:{chat}", "message": text}))
+    except Exception as exc:  # the boundary to Hermes: report, never raise
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+    if isinstance(answer, dict) and answer.get("success"):
+        return {"ok": True, "message_id": str(answer.get("message_id") or "")}
+    error = answer.get("error") if isinstance(answer, dict) else None
+    return {"ok": False, "error": str(error or answer)[:300]}
+
+
+# ---------- 7. who is who on WhatsApp ----------
+
+def whatsapp_aliases(identifier: str) -> set[str]:
+    """The bare ids (a number, a LID) one person has on WhatsApp, as the runtime matches them;
+    just the bare id itself where the runtime cannot be asked."""
+    try:
+        from gateway.whatsapp_identity import expand_whatsapp_aliases
+        return set(expand_whatsapp_aliases(identifier))
+    except Exception:
+        bare = re.sub(r"[:@].*$", "", identifier.strip()).lstrip("+")
+        return {bare} if bare else set()
 
 def self_check(home: Path) -> list[str]:
     """Problems that would stop the scheduler from working, as plain sentences. Empty = fine."""

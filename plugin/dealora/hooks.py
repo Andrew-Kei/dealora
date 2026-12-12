@@ -23,8 +23,8 @@ import re
 import time
 from typing import Any
 
-from . import (core, delegation, guards, hermes_bridge, inbox, notifier, pause, purpose, scheduler, schemas, scrub,
-               telegram_bot, worklog)
+from . import (core, delegation, guards, hermes_bridge, inbox, notifier, pause, phone, purpose, scheduler, schemas,
+               scrub, worklog)
 from .core import store
 
 logger = logging.getLogger(__name__)
@@ -364,13 +364,13 @@ def subagent_stop(**kwargs: Any) -> None:
 
 def pre_gateway_dispatch(event: Any = None, **kwargs: Any) -> dict[str, Any] | None:
     """A message from a messaging platform, before the runtime does anything with it: the boss's
-    Telegram is the plugin's (telegram_bot.py). Fails closed for Telegram: a message the plugin
+    Telegram and WhatsApp are the plugin's (phone.py). Fails closed for both: a message the plugin
     could not take in must not reach a conversation of the runtime's own."""
     try:
-        return telegram_bot.on_message(event)
+        return phone.on_message(event)
     except Exception:
         logger.exception("dealora: a message from the boss's phone could not be taken in")
-        if telegram_bot._platform(getattr(event, "source", None)) == "telegram":
+        if phone.platform_of(getattr(event, "source", None)) in notifier.PHONES:
             return {"action": "skip", "reason": "dealora: could not take it in (see the gateway log)"}
         return None
 

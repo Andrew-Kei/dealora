@@ -7,6 +7,7 @@ import types
 import pytest
 
 from dealora import core, hooks, inbox, notifier, pause, telegram, telegram_bot, tools
+from dealora import phone as phone_part
 
 from test_hooks import MAIN, ctx, deliver, end, start  # noqa: F401  (ctx is a fixture)
 
@@ -32,8 +33,8 @@ def phone(ctx, monkeypatch):  # noqa: F811
     fake = FakeTelegram()
     monkeypatch.setattr(telegram, "call", fake.call)
     monkeypatch.setattr(notifier, "_menu_set", True)               # the menu has its own test
-    monkeypatch.setattr(telegram_bot, "_last_busy_note", 0.0)
-    monkeypatch.setattr(telegram_bot, "_later", lambda fn, *args: fn(*args))   # replies at once, not from a thread
+    monkeypatch.setattr(phone_part, "_last_busy_note", {})
+    monkeypatch.setattr(phone_part, "later", lambda fn, *args: fn(*args))     # replies at once, not from a thread
     (core.hermes_home() / ".env").write_text("TELEGRAM_BOT_TOKEN=123:abc\n", encoding="utf-8")
     ctx.config.update(telegram_chat="777", telegram_since="2020-01-01T00:00:00+00:00", language="en")
     core.refresh_settings()
@@ -234,7 +235,7 @@ def test_commands_are_answered_at_once_and_the_runtimes_own_refused(phone, store
 
     dispatch("/pause")
     dispatch("/pause")
-    assert pause.since(store) and "Paused since" in telegram_bot.status(store)
+    assert pause.since(store) and "Paused since" in phone_part.status(store)
     dispatch("/resume")
     dispatch("/resume")
     assert phone.texts()[-4:] == [

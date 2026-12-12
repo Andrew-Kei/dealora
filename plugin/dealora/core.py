@@ -34,9 +34,12 @@ DEFAULTS: dict[str, Any] = {
     "mail_sent_folder": "",
     "mail_poll_seconds": 90,
     "mail_allowlist": [],          # a test setting: when set, mail goes only to these addresses or @domains
-    # The boss's phone (dealora telegram binds it; the bot's token is TELEGRAM_BOT_TOKEN in the .env).
+    # The boss's phone: Telegram (dealora telegram binds it; the bot's token is TELEGRAM_BOT_TOKEN in the
+    # .env), WhatsApp (dealora whatsapp links a spare number to the runtime by QR), or both.
     "telegram_chat": "",           # the boss's chat with the bot: decisions, notices and reports go there
     "telegram_since": "",          # when it was bound: nothing older is pushed
+    "whatsapp_chat": "",           # the boss's own number with its country code, which writes to hers
+    "whatsapp_since": "",          # when it was linked: nothing older is pushed
     # Whose name she writes in: the From name and the signature under every email.
     "owner_name": "",
     "owner_title": "",
