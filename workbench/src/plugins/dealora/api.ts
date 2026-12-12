@@ -100,7 +100,8 @@ export interface Overview {
   }
   unhandled_emails: number
   employee: string
-  spend_today?: { usd: number; spent_cny?: number; cap_cny?: number; capped?: boolean } | null
+  /** Today's spend in the boss's currency, worded by the plugin: "¥3.20 / ¥10". */
+  spend_today?: { text: string; currency: string; spent: number; cap: number; usd: number; capped?: boolean } | null
 }
 
 export interface Company {

@@ -96,7 +96,7 @@ function Header() {
           <span>发信 {today.emails_first + today.emails_follow_up}</span>
           <span>回复 {today.replies}</span>
           <span>会议 {today.demos}</span>
-          {overview?.spend_today ? <span>花费 ${overview.spend_today.usd.toFixed(3)}</span> : null}
+          {overview?.spend_today ? <span>今日花费（估算）{overview.spend_today.text}</span> : null}
         </div>
       ) : null}
     </div>
