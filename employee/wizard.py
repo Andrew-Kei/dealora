@@ -2,11 +2,12 @@
 """The setup wizard: what `dealora setup` asks, in order, on a terminal.
 
     wizard.py <profile home> --profile NAME [--again] [--preset NAME] [--answers FILE]
-              [--set KEY=VALUE ...] [--no-model] [--no-mail] [--no-telegram]
+              [--set KEY=VALUE ...] [--no-model] [--no-mail] [--no-phone]
 
   1. the language she uses with you            6. what she may say about price
   2. her model (as dealora model asks)         7. how much she does a day
-  3. your mailbox (as dealora mail binds it)   8. Telegram, to reach you on your phone (can wait)
+  3. your mailbox (as dealora mail binds it)   8. Telegram or WhatsApp, to reach you on your phone
+                                                 (can wait)
   4. your company                              9. starting by herself with the computer
   5. you: your name, title and signature
 
@@ -37,6 +38,7 @@ import modelbind  # noqa: E402
 import onboard  # noqa: E402
 import service  # noqa: E402
 import telegrambind  # noqa: E402
+import whatsappbind  # noqa: E402
 
 pricing = plugin_part("llm.pricing")
 providers = plugin_part("llm.providers")
@@ -66,7 +68,8 @@ TEXT: dict = {
     "title_owner": {"zh-hant": "你是誰", "zh": "你是谁", "en": "Who you are"},
     "title_price": {"zh-hant": "價格怎麼說", "zh": "价格怎么说", "en": "Price"},
     "title_limits": {"zh-hant": "每天做多少", "zh": "每天做多少", "en": "How much she does a day"},
-    "title_phone": {"zh-hant": "在手機上找你（Telegram）", "zh": "在手机上找你（Telegram）", "en": "Reaching you on your phone (Telegram)"},
+    "title_phone": {"zh-hant": "在手機上找你（Telegram 或 WhatsApp）", "zh": "在手机上找你（Telegram 或 WhatsApp）",
+                    "en": "Reaching you on your phone (Telegram or WhatsApp)"},
     "title_autostart": {"zh-hant": "開機自動開工", "zh": "开机自动开工", "en": "Starting by herself"},
     # model and mailbox already set up
     "model_now": {"zh-hant": "她現在用 {name} 的 {model}", "zh": "她现在用 {name} 的 {model}",
@@ -86,21 +89,28 @@ TEXT: dict = {
         "en": "No mailbox yet: she can research, but sends nothing. Run dealora mail later.",
     },
     "kept": {"zh-hant": "沒有改動。", "zh": "没有改动。", "en": "Nothing changed."},
-    # Telegram
+    # the boss's phone: Telegram or WhatsApp
     "ask_phone": {
-        "zh-hant": "現在連接 Telegram 嗎？有事要你決定時，她在手機上找你。",
-        "zh": "现在连接 Telegram 吗？有事要你决定时，她在手机上找你。",
-        "en": "Connect Telegram now? She reaches you on your phone when something needs you.",
+        "zh-hant": "有事要你決定時，她在哪裏找你？",
+        "zh": "有事要你决定时，她在哪里找你？",
+        "en": "Where should she reach you when something needs you?",
     },
-    "phone_yes": {"zh-hant": "現在連接", "zh": "现在连接", "en": "Connect now"},
-    "phone_later": {"zh-hant": "以後再說（dealora telegram）", "zh": "以后再说（dealora telegram）",
-                    "en": "Later (dealora telegram)"},
+    "phone_telegram": {"zh-hant": "Telegram（官方的 bot，最穩妥）", "zh": "Telegram（官方的 bot，最稳妥）",
+                       "en": "Telegram (an official bot: the safest)"},
+    "phone_whatsapp": {"zh-hant": "WhatsApp（用一個備用號碼，不是官方的連接）", "zh": "WhatsApp（用一个备用号码，不是官方的连接）",
+                       "en": "WhatsApp (a spare number; not an official link)"},
+    "phone_later": {"zh-hant": "以後再說（dealora telegram 或 dealora whatsapp）",
+                    "zh": "以后再说（dealora telegram 或 dealora whatsapp）",
+                    "en": "Later (dealora telegram or dealora whatsapp)"},
     "phone_now": {"zh-hant": "她在 Telegram 上找 {who}", "zh": "她在 Telegram 上找 {who}", "en": "She reaches {who} on Telegram"},
+    "whatsapp_now": {"zh-hant": "她在 WhatsApp 上找 +{number}", "zh": "她在 WhatsApp 上找 +{number}",
+                     "en": "She reaches +{number} on WhatsApp"},
     "change_phone": {"zh-hant": "重新連接", "zh": "重新连接", "en": "Connect again"},
     "no_phone_yet": {
-        "zh-hant": "沒有連接 Telegram：要你決定的事都在工作台裏。想在手機上收，之後執行 dealora telegram。",
-        "zh": "没有连接 Telegram：要你决定的事都在工作台里。想在手机上收，之后运行 dealora telegram。",
-        "en": "Telegram not connected: what needs you waits in the workbench. Run dealora telegram later to get it on your phone.",
+        "zh-hant": "沒有連接手機：要你決定的事都在工作台裏。想在手機上收，之後執行 dealora telegram 或 dealora whatsapp。",
+        "zh": "没有连接手机：要你决定的事都在工作台里。想在手机上收，之后运行 dealora telegram 或 dealora whatsapp。",
+        "en": "No phone connected: what needs you waits in the workbench. Run dealora telegram or dealora whatsapp later "
+              "to get it on your phone.",
     },
     # how much a day
     "ask_first_emails": {
@@ -177,11 +187,12 @@ class Wizard:
                  model_session: Callable[..., Any] = modelbind.Session, bind_mail: Callable[..., bool] = mailbind.bind,
                  bind_telegram: Callable[..., bool] = telegrambind.bind,
                  ensure_telegram: Callable[..., bool] = telegrambind.ensure_runtime,
+                 bind_whatsapp: Callable[..., bool] = whatsappbind.bind,
                  services: Optional[Callable[[], Any]] = None, install_service: Callable[..., Any] = service.install):
         self.home, self.profile, self.config, self.ui, self.answers = home, profile, config, ui, answers
         self.again, self.skip, self.docker, self.hermes = again, set(skip), docker, hermes
         self.model_session, self.bind_mail, self.install_service = model_session, bind_mail, install_service
-        self.bind_telegram, self.ensure_telegram = bind_telegram, ensure_telegram
+        self.bind_telegram, self.ensure_telegram, self.bind_whatsapp = bind_telegram, ensure_telegram, bind_whatsapp
         root = home.parent.parent
         self.services = services or (lambda: service.manager(root, profile))
         self.root = root
@@ -199,7 +210,7 @@ class Wizard:
         settings = self.config.settings()
         return mail.account_from(lambda key: settings.get(key), self.home / ".env") is not None
 
-    def phone_ready(self) -> bool:
+    def telegram_ready(self) -> bool:
         token, chat = telegrambind.current(self.home, self.config)
         return bool(token and chat)
 
@@ -223,7 +234,7 @@ class Wizard:
             wanted.append("price")
         if everything:
             wanted.append("limits")
-        if everything and "telegram" not in self.skip:
+        if everything and "phone" not in self.skip:
             wanted.append("phone")              # it can wait: asked on a first setup and with --again only
         if everything and not self.docker:
             found = self.services()
@@ -273,20 +284,32 @@ class Wizard:
             self.ui.warn(say("no_mail_yet", self.lang))
 
     def step_phone(self) -> None:
-        if self.phone_ready():
-            picked = self.ui.choose(say("phone_now", self.lang, who=telegrambind.saved_who(self.home)),
+        telegram, number = self.telegram_ready(), whatsappbind.current(self.config)
+        if telegram or number:
+            where = ([say("phone_now", self.lang, who=telegrambind.saved_who(self.home))] if telegram else []) + (
+                [say("whatsapp_now", self.lang, number=number)] if number else [])
+            picked = self.ui.choose(("；" if self.lang.startswith("zh") else ". ").join(where),
                                     [say("keep", self.lang), say("change_phone", self.lang)], 0)
-            if picked == 1 and not self.bind_telegram(self.home, self.config, self.lang, self.ui):
-                self.ui.say("  " + say("kept", self.lang))
-            elif not self.docker:
+            if picked == 1:
+                if not self.connect_phone():
+                    self.ui.say("  " + say("kept", self.lang))
+            elif telegram and not self.docker:
                 self.ensure_telegram(self.hermes, self.lang, self.ui)
             return
-        if self.ui.choose(say("ask_phone", self.lang), [say("phone_yes", self.lang), say("phone_later", self.lang)], 0) == 0:
-            if self.bind_telegram(self.home, self.config, self.lang, self.ui):
-                if not self.docker:                 # the Docker image has it already
-                    self.ensure_telegram(self.hermes, self.lang, self.ui)
-                return
-        self.ui.say("  " + say("no_phone_yet", self.lang))
+        if not self.connect_phone():
+            self.ui.say("  " + say("no_phone_yet", self.lang))
+
+    def connect_phone(self) -> bool:
+        """Telegram or WhatsApp, as the boss picks; False when neither was connected."""
+        picked = self.ui.choose(say("ask_phone", self.lang), [say("phone_telegram", self.lang),
+                                                               say("phone_whatsapp", self.lang), say("phone_later", self.lang)], 0)
+        if picked == 0 and self.bind_telegram(self.home, self.config, self.lang, self.ui):
+            if not self.docker:                     # the Docker image has it already
+                self.ensure_telegram(self.hermes, self.lang, self.ui)
+            return True
+        if picked == 1:
+            return bool(self.bind_whatsapp(self.home, self.config, self.lang, self.ui, self.hermes))
+        return False
 
     def _interview(self, part: str, keys: tuple) -> None:
         self.ui.say("  " + onboard.INTRO[part].get(self.lang, onboard.INTRO[part]["en"]))
@@ -379,7 +402,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="one answer")
     parser.add_argument("--no-model", action="store_true", help="leave her model for later (dealora model)")
     parser.add_argument("--no-mail", action="store_true", help="leave the mailbox for later (dealora mail)")
-    parser.add_argument("--no-telegram", action="store_true", help="leave Telegram for later (dealora telegram)")
+    parser.add_argument("--no-phone", action="store_true",
+                        help="leave the phone for later (dealora telegram or dealora whatsapp)")
     args = parser.parse_args(argv)
     hermes = os.environ.get("HERMES") or ""
     if not hermes:
@@ -391,7 +415,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     except onboard.OnboardError as exc:
         print(f"wizard: {exc}", file=sys.stderr)
         return 1
-    skip = tuple(name for name, off in (("model", args.no_model), ("mail", args.no_mail), ("telegram", args.no_telegram))
+    skip = tuple(name for name, off in (("model", args.no_model), ("mail", args.no_mail), ("phone", args.no_phone))
                  if off)
     wizard = Wizard(home, args.profile, Config(hermes, args.profile), make_terminal(hermes), answers, again=args.again,
                     skip=skip, docker=bool(os.environ.get("DEALORA_DOCKER")), hermes=hermes)

@@ -92,6 +92,11 @@ class Fakes:
         wizard.modelbind.envfile.write_env_value(home / ".env", "EMAIL_PASSWORD", "abcdabcdabcdabcd")
         return True
 
+    def bind_whatsapp(self, home, config, lang, ui, hermes):
+        self.calls.append(("whatsapp", lang))
+        config.set(S + "whatsapp_chat", "+85291234567")
+        return True
+
     def bind_telegram(self, home, config, lang, ui):
         self.calls.append(("telegram", lang))
         wizard.telegrambind.envfile.write_env_value(home / ".env", "TELEGRAM_BOT_TOKEN", "123456789:" + "x" * 35)
@@ -120,7 +125,7 @@ def setup(tmp_path, monkeypatch):
     def make(ui, again=False, answers=None, docker=False):
         return wizard.Wizard(home, "dora", config, ui, answers if answers is not None else onboard.load_answers(home),
                              again=again, docker=docker, model_session=fakes.model_session,
-                             bind_mail=fakes.bind_mail, bind_telegram=fakes.bind_telegram,
+                             bind_mail=fakes.bind_mail, bind_telegram=fakes.bind_telegram, bind_whatsapp=fakes.bind_whatsapp,
                              ensure_telegram=lambda hermes, lang, ui: fakes.calls.append(("telegram part", lang)) or True,
                              services=lambda: fakes.manager,
                              install_service=fakes.install_service)
@@ -137,7 +142,7 @@ def test_the_first_setup_asks_everything_in_order_in_the_language_chosen(setup):
                 answers=[*COMPANY, "Mei Tan", "Founder", None, "", "20", "15"])
     assert make(ui).run()
     assert [title for _, _, title in ui.steps] == ["Language · 語言 · 语言", "她用的模型", "你的邮箱", "你的公司", "你是谁",
-                                                   "价格怎么说", "每天做多少", "在手机上找你（Telegram）", "开机自动开工"]
+                                                   "价格怎么说", "每天做多少", "在手机上找你（Telegram 或 WhatsApp）", "开机自动开工"]
     assert {total for _, total, _ in ui.steps} == {9}
     assert fakes.calls == [("model", "zh"), ("mail", "zh"), ("telegram", "zh"), ("telegram part", "zh")]
     answers = json.loads((home / "employee" / "company.json").read_text())
@@ -152,7 +157,7 @@ def test_the_first_setup_asks_everything_in_order_in_the_language_chosen(setup):
 
 def test_a_later_setup_asks_only_what_is_missing(setup):
     home, config, fakes, make = setup
-    make(Script(choices=[2, 2, 1, 1], answers=[*COMPANY, "Mei Tan", "", None, "", "30", "1.5"])).run()
+    make(Script(choices=[2, 2, 2, 1], answers=[*COMPANY, "Mei Tan", "", None, "", "30", "1.5"])).run()
     (home / "employee" / "rendered.json").write_text("{}")             # setup finished once
     config.unset(S + "mail_address")                                    # the mailbox went
     ui = Script()
@@ -184,11 +189,11 @@ def test_again_offers_to_keep_what_works_and_every_answer_for_editing(setup):
 def test_a_preset_speaks_for_the_company_and_docker_has_no_autostart(setup):
     home, config, fakes, make = setup
     answers = onboard.prepare(home, preset="dealora")
-    ui = Script(choices=[2, 2, 1], answers=["Leo Wong", "", None, "30", "1.5"])
+    ui = Script(choices=[2, 2, 2], answers=["Leo Wong", "", None, "30", "1.5"])
     assert make(ui, answers=answers, docker=True).run()
     assert [title for _, _, title in ui.steps] == ["語言 · 语言 · Language", "Her model", "Your mailbox", "Who you are",
-                                                   "How much she does a day", "Reaching you on your phone (Telegram)"]
-    assert "Telegram not connected: what needs you waits in the workbench." in "\n".join(ui.lines)
+                                                   "How much she does a day", "Reaching you on your phone (Telegram or WhatsApp)"]
+    assert "No phone connected: what needs you waits in the workbench." in "\n".join(ui.lines)
     saved = onboard.load_answers(home)
     assert saved["preset"] == "dealora" and saved["owner"]["name"] == "Leo Wong" and fakes.installed == []
 
@@ -209,5 +214,18 @@ def test_leaving_half_way_keeps_what_was_answered(setup):
     saved = onboard.load_answers(home)
     assert saved == {"boss_language": "zh-hant"}                        # the language, and her model and mailbox
     assert config.settings()["mail_address"] == "boss@gmail.com"
-    again = Script(choices=[None, 0, 0, None, 1, None], answers=[*COMPANY, "Mei Tan", "", None, "", "30", "10"])
+    again = Script(choices=[None, 0, 0, None, 2, None], answers=[*COMPANY, "Mei Tan", "", None, "", "30", "10"])
     assert make(again).run() and again.steps[0] == (1, 9, "語言 · 语言 · Language")   # still a first setup
+
+
+def test_whatsapp_can_be_her_way_to_the_boss_and_both_are_shown_when_both_are_there(setup):
+    home, config, fakes, make = setup
+    make(Script(choices=[2, 2, 1, 1], answers=[*COMPANY, "Mei Tan", "", None, "", "30", "1.5"])).run()   # WhatsApp
+    assert fakes.calls[-1] == ("whatsapp", "en") and config.settings()["whatsapp_chat"] == "+85291234567"
+    (home / "employee" / "rendered.json").write_text("{}")
+    fakes.bind_telegram(home, config, "en", Script())
+    fakes.calls.clear()
+    ui = Script(choices=[None, 0, 0, None, 0, 1], answers=[None] * 12 + ["", "30", "1.5"])
+    assert make(ui, again=True).run()
+    assert "? She reaches Mei Tan (@mei) on Telegram. She reaches +85291234567 on WhatsApp: Keep it | Connect again" in ui.lines
+    assert fakes.calls == [("telegram part", "en")]

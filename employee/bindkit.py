@@ -100,8 +100,9 @@ class Config:
         self._run("unset", key)
 
 
-def runtime_site(hermes: str) -> List[str]:
-    """The agent runtime's package folders, as its own Python reports them (--print-runtime-command)."""
+def runtime_path(hermes: str) -> List[str]:
+    """The folders the agent runtime's own Python imports from, its own code first, as that Python
+    reports them (--print-runtime-command)."""
     try:
         command = json.loads(subprocess.run([hermes, "--print-runtime-command", "--module", "site"], cwd="/tmp",
                                             capture_output=True, text=True, timeout=60).stdout)
@@ -111,10 +112,14 @@ def runtime_site(hermes: str) -> List[str]:
     folders = []
     for line in report.splitlines():
         match = re.match(r"^\s+'(.+)',$", line)
-        folder = match.group(1) if match else ""
-        if folder.endswith(("site-packages", "dist-packages")):
-            folders.append(folder)
+        if match:
+            folders.append(match.group(1))
     return folders
+
+
+def runtime_site(hermes: str) -> List[str]:
+    """The agent runtime's package folders."""
+    return [folder for folder in runtime_path(hermes) if folder.endswith(("site-packages", "dist-packages"))]
 
 
 def runtime_has(hermes: str, package: str) -> bool:

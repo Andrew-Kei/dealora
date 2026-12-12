@@ -6,6 +6,7 @@
 #   dealora model                                    choose the model she thinks with (provider, key, model)
 #   dealora mail                                     bind your mailbox (she writes from it, in your name)
 #   dealora telegram [--check|--remove]              connect Telegram: she reaches you on your phone, you write to her
+#   dealora whatsapp [--check|--remove]              connect WhatsApp instead (or as well), from a spare number
 #   dealora start                                    start her (in the background) and open the workbench
 #   dealora open [--print]                           open the workbench (a one-use sign-in link)
 #   dealora status                                   what she did today, what she spent, what waits for you
@@ -137,6 +138,11 @@ telegram_bound() {
   grep -q '^TELEGRAM_BOT_TOKEN=.\+' "$PROFILE_HOME/.env" 2>/dev/null
 }
 
+# WhatsApp is connected: switched on in her .env.
+whatsapp_bound() {
+  grep -q '^WHATSAPP_ENABLED=true' "$PROFILE_HOME/.env" 2>/dev/null
+}
+
 cmd_setup() {
   need_hermes
   local asked=0 arg
@@ -199,6 +205,17 @@ cmd_telegram() {
   "$py" "$REPO/employee/telegrambind.py" "$PROFILE_HOME" --profile "$PROFILE" ${lang:+--lang "$lang"} "$@"
   case " $* " in *" --check "*) return 0 ;; esac
   if running; then say "she is running: dealora restart, for the change to Telegram to take effect"; fi
+}
+
+cmd_whatsapp() {
+  need_hermes
+  [ -d "$PROFILE_HOME" ] || die "no employee yet: run dealora setup first"
+  local py lang
+  py="$(find_python)" || die "Python 3.9 or newer is needed"
+  lang="$("$py" "$REPO/employee/onboard.py" get "$PROFILE_HOME" boss_language 2>/dev/null || true)"
+  "$py" "$REPO/employee/whatsappbind.py" "$PROFILE_HOME" --profile "$PROFILE" ${lang:+--lang "$lang"} "$@"
+  case " $* " in *" --check "*) return 0 ;; esac
+  if running; then say "she is running: dealora restart, for the change to WhatsApp to take effect"; fi
 }
 
 cmd_pause() {
@@ -367,8 +384,12 @@ cmd_doctor() {
     "$py" "$REPO/employee/mailbind.py" "$PROFILE_HOME" --profile "$PROFILE" --lang en --check || PROBLEMS=$((PROBLEMS + 1))
     if telegram_bound; then
       "$py" "$REPO/employee/telegrambind.py" "$PROFILE_HOME" --profile "$PROFILE" --lang en --check || PROBLEMS=$((PROBLEMS + 1))
-    else
-      info "Telegram not connected: what needs you waits in the workbench (dealora telegram: on your phone too)"
+    fi
+    if whatsapp_bound; then
+      "$py" "$REPO/employee/whatsappbind.py" "$PROFILE_HOME" --profile "$PROFILE" --lang en --check || PROBLEMS=$((PROBLEMS + 1))
+    fi
+    if ! telegram_bound && ! whatsapp_bound; then
+      info "no phone connected: what needs you waits in the workbench (dealora telegram or dealora whatsapp: on your phone too)"
     fi
   fi
 
@@ -433,6 +454,7 @@ case "$COMMAND" in
   model) cmd_model "$@" ;;
   mail) cmd_mail "$@" ;;
   telegram) cmd_telegram "$@" ;;
+  whatsapp) cmd_whatsapp "$@" ;;
   pause) cmd_pause --pause ;;
   resume) cmd_pause --resume ;;
   hermes) need_hermes; exec "$HERMES" "$@" ;;

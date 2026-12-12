@@ -15,7 +15,7 @@
 #   --version TAG        the Dealora release to install (default: the latest release)
 #   --build-workbench    build the workbench from source instead of downloading it
 #   --no-start           install and set up, but do not start her
-#   --yes, --set KEY=VALUE, --answers FILE, --preset NAME, --no-model, --no-mail, --no-telegram
+#   --yes, --set KEY=VALUE, --answers FILE, --preset NAME, --no-model, --no-mail, --no-phone
 #                        passed to `dealora setup` (--yes: no questions)
 #
 # Environment: DEALORA_HOME (default ~/.dealora), WEBAPP_PORT, her model without questions
@@ -38,7 +38,7 @@ while [ $# -gt 0 ]; do
     --build-workbench) BUILD_WORKBENCH=1 ;;
     --no-start) START=0 ;;
     --set|--answers|--preset) SETUP_ARGS+=("$1" "$2"); shift ;;
-    --set=*|--answers=*|--preset=*|--yes|--no-model|--no-key|--no-mail|--no-telegram) SETUP_ARGS+=("$1") ;;
+    --set=*|--answers=*|--preset=*|--yes|--no-model|--no-key|--no-mail|--no-phone) SETUP_ARGS+=("$1") ;;
     -h|--help) sed -n '2,25p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac

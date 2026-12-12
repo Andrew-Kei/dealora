@@ -11,7 +11,7 @@
 # Options: --preset NAME | --answers FILE | --set KEY=VALUE | --yes (no questions) | --again   (the
 # company profile, see employee/onboard.py), --force (replace employee files you edited), --no-model (choose her
 # model later, with dealora model; --no-key is the same), --no-mail (bind the mailbox later, with
-# dealora mail), --no-telegram (connect Telegram later, with dealora telegram).
+# dealora mail), --no-phone (connect Telegram or WhatsApp later, with dealora telegram or dealora whatsapp).
 #
 # Environment: PROFILE (default dora), HERMES_HOME (the Hermes installation, default ~/.hermes),
 # WEBAPP_PORT (the workbench; default: the one already set up, else 9120), WEBAPP_HOST and
@@ -52,7 +52,7 @@ while [ $# -gt 0 ]; do
     --preset=*|--answers=*|--set=*|--again) ASK_ARGS+=("$1") ;;
     --yes) ASK_ARGS+=("$1"); ASK=0 ;;
     --no-mail) WIZARD_ARGS+=(--no-mail) ;;
-    --no-telegram) WIZARD_ARGS+=(--no-telegram) ;;
+    --no-phone) WIZARD_ARGS+=(--no-phone) ;;
     --force) RENDER_ARGS+=(--force) ;;
     --no-model|--no-key) NEED_MODEL=0; WIZARD_ARGS+=(--no-model) ;;
     -h|--help) awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;   # the header

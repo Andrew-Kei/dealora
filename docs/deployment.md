@@ -34,7 +34,7 @@ install` again.
 
 Install options: `--version v0.1.0`, `--no-start`, `--build-workbench` (build the workbench from source:
 needs Node.js 26 and pnpm), and the setup options (`--yes --set company.name=…`, `--no-model`,
-`--no-mail`, `--no-telegram`).
+`--no-mail`, `--no-phone`).
 
 From a clone instead of curl:
 
