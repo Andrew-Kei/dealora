@@ -135,12 +135,12 @@ provider's bill can differ.
 
 ## Her mailbox
 
-She writes from your own mailbox, in your name, and reads the replies in it. `dealora setup` asks for it at
-the end, and `dealora mail` binds it again or binds another. It works out which service runs the mailbox,
-says how to get the password that service gives mail programs (an app password, or an authorisation code
-such as QQ Mail's 授权码), and checks it: it signs in, sends a test email to the mailbox itself and finds it
-there. The password goes into the profile's `.env` as `EMAIL_PASSWORD`, which the runtime keeps out of
-her terminal; the address and the servers go into the settings below (`mail_*`).
+She writes from your own mailbox, in your name, and reads the replies in it. `dealora setup` asks for it
+right after her model, and `dealora mail` binds it again or binds another. It works out which service runs
+the mailbox, says how to get the password that service gives mail programs (an app password, or an
+authorisation code such as QQ Mail's 授权码), and checks it: it signs in, sends a test email to the mailbox
+itself and finds it there. The password goes into the profile's `.env` as `EMAIL_PASSWORD`, which the
+runtime keeps out of her terminal; the address and the servers go into the settings below (`mail_*`).
 
 ## Your phone: Telegram
 

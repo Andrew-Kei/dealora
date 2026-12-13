@@ -17,8 +17,8 @@ It installs everything under `~/.dealora`:
 | `~/.dealora/hermes/profiles/dora` | your employee: company profile, job description, skills, notes, records |
 | `~/.local/bin/dealora` | the `dealora` command |
 
-An existing `~/.hermes` and its `hermes` command are not touched. Next to one, Dealora takes ports 9130
-and 8654 instead of 9120 and 8644.
+An existing `~/.hermes` and its `hermes` command are not touched. Next to one, Dealora takes port 9130
+instead of 9120.
 
 The installer then asks its questions (the setup wizard, see [configuration](configuration.md)), starts
 her and opens her workbench. Later, `dealora start` and `dealora stop` start and stop her; while she
@@ -32,7 +32,7 @@ stop` then go through the service, and `dealora service remove` undoes it. The s
 proxy and language settings of the shell that installed it: after changing those, run `dealora service
 install` again.
 
-Install options: `--version v0.1.0`, `--no-start`, `--build-workbench` (build the workbench from source:
+Install options: `--version v0.2.0`, `--no-start`, `--build-workbench` (build the workbench from source:
 needs Node.js 26 and pnpm), and the setup options (`--yes --set company.name=…`, `--no-model`,
 `--no-mail`, `--no-phone`).
 
@@ -57,16 +57,17 @@ bin/dealora --hermes-home ~/.hermes start
 ```
 
 Her profile is `~/.hermes/profiles/dora` (`--profile` for another name). Outside her profile, setup
-changes the host config in three places: a webhook route for her replies (`platforms.webhook`), the
-webapp turned on (`webapp.enabled`), and, only if it is not set, `kanban.dispatch_profiles` limited to
-the host profile so the shared task board never starts workers for her.
+changes the host config in two places: the webapp turned on (`webapp.enabled`), and, only if it is not
+set, `kanban.dispatch_profiles` limited to the host profile so the shared task board never starts workers
+for her. (Setup for v0.1 also added a webhook route for the simulated buyers' replies; setup for v0.2
+removes it, and turns the host's webhook listener off if nothing else uses it.)
 
 ## Docker (Linux servers, Windows)
 
 ```bash
 git clone https://github.com/Leonxu6/dealora && cd dealora
-cp .env.example .env              # fill in DEEPSEEK_API_KEY and DEALORA_PASSWORD
-docker compose run --rm setup     # tell her about your company (asks in the terminal)
+cp .env.example .env              # fill in DEALORA_PASSWORD
+docker compose run --rm setup     # the setup wizard: her model, your mailbox, your company (in the terminal)
 docker compose up -d dealora
 ```
 
@@ -103,6 +104,11 @@ curl -fsSL https://raw.githubusercontent.com/Leonxu6/dealora/main/install.sh | b
 It moves to the latest release (`--version` for another), and the agent runtime and the workbench with
 it, then restarts her. Her company profile, your settings and any file you or she edited are kept; a
 new version of an edited file waits in `employee/pending/`.
+
+From v0.1, stop her first (`dealora stop`; with Docker, `docker compose stop dealora`), then update.
+v0.1 worked a simulated market, and v0.2 writes from your real mailbox, so setup moves her v0.1 records
+(prospects, emails, agenda, notes) to `archive/practice-market-<date>` in her profile and she starts
+afresh; then the wizard asks for what v0.1 did not need: your mailbox, and your name for her emails.
 
 Do not run `hermes update` on `~/.dealora/hermes`: Dealora is tested against the pinned runtime, and
 each Dealora release moves the pin.
