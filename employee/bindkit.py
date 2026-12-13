@@ -151,9 +151,34 @@ def _have_ui() -> bool:
     return True
 
 
+def watchable_stdin() -> bool:
+    """Can the answers on stdin be waited for (as prompt_toolkit does)? macOS's kqueue refuses /dev/tty
+    itself, and that is where they come from when the installer is piped from curl: there, stdin is
+    opened again from the terminal's own device (/dev/ttys003), named by stdout or stderr."""
+    import selectors
+    try:
+        with selectors.DefaultSelector() as selector:
+            selector.register(sys.stdin.fileno(), selectors.EVENT_READ)
+        return True
+    except (OSError, ValueError):
+        pass
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            name = os.ttyname(stream.fileno())
+        except (OSError, ValueError):
+            continue
+        if name != "/dev/tty":
+            device = os.open(name, os.O_RDONLY)
+            os.dup2(device, sys.stdin.fileno())
+            os.close(device)
+            return True
+    return False
+
+
 def make_terminal(hermes: str = "") -> "Terminal":
     """Arrow keys and colour on a terminal that has them within reach; plain questions otherwise."""
-    if sys.stdin.isatty() and sys.stdout.isatty() and os.environ.get("TERM") != "dumb" and runtime_packages(hermes):
+    if (sys.stdin.isatty() and sys.stdout.isatty() and os.environ.get("TERM") != "dumb" and watchable_stdin()
+            and runtime_packages(hermes)):
         try:
             return RichTerminal()
         except Exception:

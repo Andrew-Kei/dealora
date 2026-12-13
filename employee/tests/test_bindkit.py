@@ -40,3 +40,34 @@ def test_the_menus_do_not_ask_the_terminal_where_the_cursor_is(monkeypatch):
     monkeypatch.delenv("PROMPT_TOOLKIT_NO_CPR")     # unset now; put back as it was after the test
     bindkit.RichTerminal()
     assert os.environ["PROMPT_TOOLKIT_NO_CPR"] == "1"
+
+
+def test_answers_on_dev_tty_are_read_from_the_terminals_own_device(tmp_path, monkeypatch):
+    # curl ... | bash on a Mac: the wizard's stdin is /dev/tty, which macOS's kqueue refuses to watch.
+    import selectors
+
+    class Refusing:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def register(self, fd, events):
+            raise OSError(22, "Invalid argument")
+
+    device = tmp_path / "ttys003"
+    device.write_text("Kopi Lane\n")
+    stdin = os.open(tmp_path / "devtty", os.O_RDONLY | os.O_CREAT)
+    monkeypatch.setattr(selectors, "DefaultSelector", Refusing)
+    monkeypatch.setattr(sys, "stdin", type("In", (), {"fileno": lambda self: stdin})())
+    monkeypatch.setattr(sys, "stdout", type("Out", (), {"fileno": lambda self: 1})())
+    monkeypatch.setattr(bindkit.os, "ttyname", lambda fd: str(device))
+    assert bindkit.watchable_stdin()
+    assert os.read(stdin, 100) == b"Kopi Lane\n"
+    os.close(stdin)
+    monkeypatch.setattr(bindkit.os, "ttyname", lambda fd: "/dev/tty")
+    stdin = os.open(tmp_path / "devtty", os.O_RDONLY)
+    monkeypatch.setattr(sys, "stdin", type("In", (), {"fileno": lambda self: stdin})())
+    assert not bindkit.watchable_stdin()          # nothing better: the plain questions, which need no watching
+    os.close(stdin)
