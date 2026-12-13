@@ -25,8 +25,8 @@ jobs:
         run: uv run --no-project --python 3.11 --with pytest --with pyyaml python -m pytest -q -p no:cacheprovider dealora/tests
       - name: Onboarding (Python 3.9, the oldest system Python it supports)
         run: uv run --no-project --python 3.9 --with pytest python -m pytest -q -p no:cacheprovider employee/tests
-      - name: Onboarding (Python 3.13)
-        run: uv run --no-project --python 3.13 --with pytest python -m pytest -q -p no:cacheprovider employee/tests
+      - name: Onboarding (Python 3.13, with rich: the wizards' terminal with colour)
+        run: uv run --no-project --python 3.13 --with pytest --with rich python -m pytest -q -p no:cacheprovider employee/tests
 
   shell:
     name: Shell scripts

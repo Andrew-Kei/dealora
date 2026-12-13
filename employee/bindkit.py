@@ -226,6 +226,9 @@ class RichTerminal(Terminal):
 
     def __init__(self) -> None:
         from rich.console import Console
+        # prompt_toolkit asks the terminal where the cursor is. One that does not answer (some app and
+        # web terminals) gets a warning and a menu whose question is drawn twice; ours need no answer.
+        os.environ.setdefault("PROMPT_TOOLKIT_NO_CPR", "1")
         self.console = Console(highlight=False)
 
     def _print(self, text: Any, indent: int = 0) -> None:
@@ -237,7 +240,7 @@ class RichTerminal(Terminal):
         from rich.text import Text
         grid = Table.grid(padding=(0, 1))
         grid.add_column(no_wrap=True)
-        grid.add_column()
+        grid.add_column(overflow="fold")     # Chinese has no spaces to wrap at: fold it, never cut it with "…"
         grid.add_row(Text(mark, style=style), Text(text))
         self._print(grid, 2)
 
