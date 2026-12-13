@@ -50,7 +50,7 @@ She does not wait for you to log in, and she does not go home.
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/night-shift-still.png">
-    <img src="docs/images/night-shift.gif" alt="A pixel-art office through one night: Dora finds companies and researches one, writes to it and to six others, reads a reply at 2 a.m. and prepares her answer, leaves one decision for the boss, and when working hours start sends everything she prepared" width="666">
+    <img src="docs/images/night-shift.gif" alt="A pixel-art office through one night: Dora finds companies and researches one, writes to it and to five others, reads a reply at 2 a.m. and prepares her answer, leaves one decision for the boss, and when working hours start sends everything she prepared" width="666">
   </picture><br>
   <sub>One night in her office, as an illustration, sped up; the company in it is made up.<br>What she writes at night waits for working hours: nothing goes out before 9:00.</sub>
 </p>

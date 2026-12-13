@@ -48,7 +48,7 @@ Dora 是一名员工：有岗位说明，有自己的办公桌和作息，也有
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/night-shift-still.zh-CN.png">
-    <img src="docs/images/night-shift.zh-CN.gif" alt="像素风的办公室里的一个夜晚：Dora 找公司、调研其中一家、给它和另外六家写好信，凌晨两点读到一封回信并写好回复，给老板留一件要定的事，上班时间一到，把准备好的信一起发出" width="666">
+    <img src="docs/images/night-shift.zh-CN.gif" alt="像素风的办公室里的一个夜晚：Dora 找公司、调研其中一家、给它和另外五家写好信，凌晨两点读到一封回信并写好回复，给老板留一件要定的事，上班时间一到，把准备好的信一起发出" width="666">
   </picture><br>
   <sub>示意动画：她办公室里被加速的一个夜晚，里面的公司是虚构的。<br>她夜里写好的信等到上班时间再发：9:00 之前一封都不发。</sub>
 </p>
