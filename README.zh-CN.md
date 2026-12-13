@@ -13,6 +13,7 @@
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
   <a href="https://github.com/Leonxu6/dealora/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Leonxu6/dealora?include_prereleases"></a>
   <img alt="macOS · Linux · Docker" src="https://img.shields.io/badge/runs%20on-macOS%20·%20Linux%20·%20Docker-555">
+  <a href="https://dealora-ai.xyz"><img alt="官网：dealora-ai.xyz" src="https://img.shields.io/badge/website-dealora--ai.xyz-4f46e5"></a>
 </p>
 
 <p align="center">
@@ -20,8 +21,19 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/workbench.gif" alt="工作台：和 Dora 的对话、她手上的活、客户、邮件和请示" width="900"><br>
-  <sub>用 v0.1 录的，那时她的信发给模拟买家。</sub>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/telegram-still.zh-CN.png">
+    <img src="docs/images/telegram.zh-CN.gif" alt="手机上的 Telegram：老板问青砖巷那边现在怎么样了，Dora 根据她的记录回答；老板再发 /decisions，她列出一个等你决定的事，附三个选项和她的建议，老板点了第三个" width="420">
+  </picture><br>
+  <sub>在手机上随时问她；要你决定的事，每个选项一个按钮。<br>Telegram 上真实的一次测试运行：等待的部分剪掉了，公司名都换过了。</sub>
+</p>
+
+<p align="center">
+  <a href="#快速开始"><b>快速开始</b></a> ·
+  <a href="#看她干活"><b>看她干活</b></a> ·
+  <a href="#工作原理"><b>工作原理</b></a> ·
+  <a href="#工程亮点"><b>工程亮点</b></a> ·
+  <a href="https://dealora-ai.xyz"><b>官网</b></a>
 </p>
 
 ## 是员工，不是工具
@@ -34,8 +46,11 @@ Dora 是一名员工：有岗位说明，有自己的办公桌和作息，也有
 她不用等你上线，也不下班。
 
 <p align="center">
-  <img src="docs/images/night-shift.zh-CN.gif" alt="像素风的办公室里的一个夜晚：Dora 找公司、调研其中一家、给它写信、回复一封回信，把一件要老板定的事放在老板桌上，留到早上" width="666"><br>
-  <sub>示意动画：v0.1 里被加速的一个夜晚，里面的公司是虚构的。从 v0.2 起，她夜里写好的信要到 9:00 才发出。</sub>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/night-shift-still.zh-CN.png">
+    <img src="docs/images/night-shift.zh-CN.gif" alt="像素风的办公室里的一个夜晚：Dora 找公司、调研其中一家、给它和另外六家写好信，凌晨两点读到一封回信并写好回复，给老板留一件要定的事，上班时间一到，把准备好的信一起发出" width="666">
+  </picture><br>
+  <sub>示意动画：她办公室里被加速的一个夜晚，里面的公司是虚构的。<br>她夜里写好的信等到上班时间再发：9:00 之前一封都不发。</sub>
 </p>
 
 ## Dora 的一天
@@ -53,6 +68,29 @@ Dora 是一名员工：有岗位说明，有自己的办公桌和作息，也有
 > **她用你自己的邮箱写信。** Gmail、Google Workspace、QQ 邮箱、163、126、腾讯企业邮、阿里企业邮、iCloud、Yahoo，
 > 或者你公司自己的邮件服务器都行，不需要自己的域名。她发出第一封信之前，安装向导会把邮箱从头到尾验一遍。微软的邮箱
 > （Outlook、Hotmail、Microsoft 365）这一版还接不上：它们已经不接受邮件程序用密码登录。
+
+## 看她干活
+
+<table>
+  <tr>
+    <td width="58%" valign="top">
+      <a href="docs/images/workbench.zh-CN.png"><img src="docs/images/workbench.zh-CN.png" alt="工作台：你问青砖巷那边怎么样了，Dora 说明进展和缺的东西；你选了一个请示的选项，她排好后面的事；右边是等你决定的事和她排好的任务" width="100%"></a><br>
+      <b>和她的一个对话。</b>她的汇报、她的问题、她派出去的活都在这里。右边是等你决定的事，和她给自己排好的下一步。
+    </td>
+    <td width="42%" valign="top">
+      <a href="docs/images/telegram-decision.zh-CN.png"><img src="docs/images/telegram-decision.zh-CN.png" alt="Telegram 上的一个请示：问题、她的建议、期限、到时没人回答她会怎么做，下面每个选项一个按钮" width="100%"></a><br>
+      <b>手机上的请示。</b>选项、她的建议、期限，以及你不回复时她会怎么做；点一下就是你的回答。选项太长、按钮放不下时，所有选项会编号、完整列在消息里。
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2">
+      <a href="docs/images/workbench-panels.zh-CN.png"><img src="docs/images/workbench-panels.zh-CN.png" alt="工作台的三个标签页：按阶段排好的客户、每一封来往邮件、她今天的日志" width="100%"></a><br>
+      <b>她的记录。</b>按阶段排好的客户；每一封来往邮件，包括退信和你自己回的信；她一天里的每一步。
+    </td>
+  </tr>
+</table>
+
+<sub>截图来自一次真实的测试运行，公司名都换过了。这次测试关掉了她的发信时间限制，所以夜里也有信发出。</sub>
 
 ## 你能得到什么
 
@@ -74,16 +112,6 @@ Dora 是一名员工：有岗位说明，有自己的办公桌和作息，也有
 - **每日预算**，按人民币、港币或美元算。每一次模型调用都按模型逐个计价：她自己的、她助手的，还有运行时自己的后台工作。
   过了上限不再派新助手，只有客户回信、你的消息和每日复盘还能进来。
 - **一条命令安装**，支持 macOS 和 Linux，安装向导有三种语言；服务器和 Windows 用 Docker。可以设成你登录电脑时她自己开工。
-
-<p align="center">
-  <img src="docs/images/workbench-desk.png" alt="老板桌上的一条请示：Dora 的问题、三个选项、她的建议、期限，以及没人回复时她会怎么做" width="900"><br>
-  <sub>你桌上的一条请示：她的问题、几个选项、她的建议、期限，以及你不回复时她会怎么做。用 v0.1 录的。</sub>
-</p>
-
-<p align="center">
-  <img src="docs/images/workbench-panels.png" alt="工作台的客户、邮件和日志三个标签页" width="900"><br>
-  <sub>按阶段排好的客户、每一封来往邮件、她一天里的每一步。用 v0.1 录的，那时她的信发给模拟买家；公司名都换过了。</sub>
-</p>
 
 ## 快速开始
 
@@ -255,7 +283,7 @@ Telegram 机器人等你发来第一句话。[`onboard.py`](employee/onboard.py)
 测试），另外对它的 47 个文件打了补丁（+687/−191 行），几乎全部挂在同一个开关后面。上游迭代很快；升级到它的下一个版本，
 只是把一个补丁重新套一遍。→ [`workbench/`](workbench)
 
-**数字：** 20 个工具 · 9 个生命周期 hook · 2 个中间件 · 23 个工作台 RPC · 533 个测试（Python 439 个，TypeScript 94 个）。
+**数字：** 20 个工具 · 9 个生命周期 hook · 2 个中间件 · 23 个工作台 RPC · 594 个测试（Python 487 个，TypeScript 94 个，JavaScript 13 个）。
 
 ## 成本与安全
 

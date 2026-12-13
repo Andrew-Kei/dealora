@@ -13,6 +13,7 @@
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
   <a href="https://github.com/Leonxu6/dealora/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Leonxu6/dealora?include_prereleases"></a>
   <img alt="macOS · Linux · Docker" src="https://img.shields.io/badge/runs%20on-macOS%20·%20Linux%20·%20Docker-555">
+  <a href="https://dealora-ai.xyz"><img alt="Website: dealora-ai.xyz" src="https://img.shields.io/badge/website-dealora--ai.xyz-4f46e5"></a>
 </p>
 
 <p align="center">
@@ -20,8 +21,19 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/workbench.gif" alt="The workbench: one conversation with Dora, her jobs, prospects, emails and decisions" width="900"><br>
-  <sub>Recorded with v0.1, when her emails went to simulated buyers.</sub>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/telegram-still.png">
+    <img src="docs/images/telegram.gif" alt="Telegram on a phone: the boss asks Dora which lead is the hottest and she answers from her records; then the boss sends /decisions, she lays out a decision with three options and her recommendation, and the boss taps the first option" width="420">
+  </picture><br>
+  <sub>Ask her anything from your phone; a decision comes with a button per option.<br>A real test run on Telegram: the waits are cut, and the businesses' names are changed.</sub>
+</p>
+
+<p align="center">
+  <a href="#quick-start"><b>Quick start</b></a> ·
+  <a href="#see-her-work"><b>See her work</b></a> ·
+  <a href="#how-it-works"><b>How it works</b></a> ·
+  <a href="#engineering-highlights"><b>Engineering</b></a> ·
+  <a href="https://dealora-ai.xyz"><b>Website</b></a>
 </p>
 
 ## An employee, not a tool
@@ -36,8 +48,11 @@ what needs you: a report, or a decision with her recommendation attached, in her
 She does not wait for you to log in, and she does not go home.
 
 <p align="center">
-  <img src="docs/images/night-shift.gif" alt="A pixel-art office through one night: Dora searches for companies, researches one, writes to it, answers a reply, and leaves one decision on the boss's desk for the morning" width="666"><br>
-  <sub>An illustration of one night with v0.1, sped up; the company in it is made up. Since v0.2, what she writes at night goes out at 9:00.</sub>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/night-shift-still.png">
+    <img src="docs/images/night-shift.gif" alt="A pixel-art office through one night: Dora finds companies and researches one, writes to it and to six others, reads a reply at 2 a.m. and prepares her answer, leaves one decision for the boss, and when working hours start sends everything she prepared" width="666">
+  </picture><br>
+  <sub>One night in her office, as an illustration, sped up; the company in it is made up.<br>What she writes at night waits for working hours: nothing goes out before 9:00.</sub>
 </p>
 
 ## A day with Dora
@@ -56,6 +71,30 @@ She does not wait for you to log in, and she does not go home.
 > business mail, iCloud, Yahoo, or your company's own mail server: no domain of your own is needed. Setup
 > checks the mailbox end to end before she sends anything. Microsoft mailboxes (Outlook, Hotmail, Microsoft
 > 365) cannot be connected yet: they no longer accept a password from a mail program.
+
+## See her work
+
+<table>
+  <tr>
+    <td width="58%" valign="top">
+      <a href="docs/images/workbench.png"><img src="docs/images/workbench.png" alt="The workbench: Dora lays out a decision about shipping samples, with three options, her recommendation, a deadline and her default; the boss picks one and she sets the steps that follow" width="100%"></a><br>
+      <b>One conversation with her.</b> Her reports, her questions and the work she sets in motion. A question comes with options, her recommendation, a deadline and what she will do if you say nothing.
+    </td>
+    <td width="42%" valign="top">
+      <a href="docs/images/telegram-decision.png"><img src="docs/images/telegram-decision.png" alt="The same decision on Telegram: the question in full, her recommendation and deadline, and one numbered button per option" width="100%"></a><br>
+      <b>The same decision on your phone.</b> One tap answers it. When an option is too long for its button, every option is listed in full and numbered.
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2">
+      <a href="docs/images/workbench-panels.png"><img src="docs/images/workbench-panels.png" alt="Three tabs of the workbench: customers by stage, every email in and out, and her log for the day" width="100%"></a><br>
+      <b>Her records.</b> Prospects by stage; every email in and out, with the bounces and the replies you wrote yourself; her day, step by step.
+    </td>
+  </tr>
+</table>
+
+<sub>Screens from a real test run, with the businesses' names changed. The test company and its buyers are Chinese, so most
+of her records are in Chinese, and the test had her sending hours switched off, so mail went out at night.</sub>
 
 ## What you get
 
@@ -86,16 +125,6 @@ She does not wait for you to log in, and she does not go home.
   buyers, you and her daily review still get through.
 - **One command to install**, on macOS and Linux, with a setup wizard in three languages; Docker for servers
   and Windows. She can start by herself when you log in.
-
-<p align="center">
-  <img src="docs/images/workbench-desk.png" alt="A decision on the boss's desk: Dora's question, three options, her recommendation, a deadline and what she will do if nobody answers" width="900"><br>
-  <sub>A decision on your desk: her question, the options, her recommendation, a deadline, and what she does if you say nothing. Recorded with v0.1.</sub>
-</p>
-
-<p align="center">
-  <img src="docs/images/workbench-panels.png" alt="The customers, emails and log tabs of the workbench" width="900"><br>
-  <sub>Prospects by stage, every email in and out, and her day step by step. Recorded with v0.1, when her emails went to simulated buyers; the businesses' names are changed.</sub>
-</p>
 
 ## Quick start
 
@@ -305,7 +334,7 @@ behind one switch. The app upstream moves fast; moving to its next release is a 
 [`workbench/`](workbench)
 
 **By the numbers:** 20 tools · 9 lifecycle hooks · 2 middlewares · 23 workbench RPC methods ·
-533 tests (439 Python, 94 TypeScript).
+594 tests (487 Python, 94 TypeScript, 13 JavaScript).
 
 ## Cost and safety
 
