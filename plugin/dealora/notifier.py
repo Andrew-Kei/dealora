@@ -190,14 +190,14 @@ def _decision_on(store: Any, name: str, decision: dict[str, Any]) -> bool:
 # ---------------------------------------------------------------- her answer, and what did not go out
 
 def answer(store: Any, event: dict[str, Any], text: str) -> bool:
-    """Her answer to what the boss wrote from a phone, back to the same app and chat. One that
-    cannot go out now is kept and tried again (retry)."""
-    from . import core, messages
+    """Her answer to what the boss wrote from a phone, back to the same app and chat, without the
+    workbench's cards. One that cannot go out now is kept and tried again (retry)."""
+    from . import core, messages, scrub
     payload = event.get("payload") or {}
     name = str(payload.get("channel") or "")
     if name not in PHONES or not PHONES[name].bound():
         return False
-    text = text.strip() or messages.text("phone.no_words", str(core.setting("language")))
+    text = scrub.without_cards(text) or messages.text("phone.no_words", str(core.setting("language")))
     return _send_answer(store, name, str(payload.get("chat") or ""), text, core.now().isoformat(timespec="seconds"))
 
 

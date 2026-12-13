@@ -133,6 +133,17 @@ def test_the_bosss_words_reach_her_as_the_bosss_and_her_answer_goes_back(phone, 
                                  "parse_mode": "HTML", "disable_web_page_preview": True}
 
 
+def test_the_workbenchs_cards_stay_off_the_phone(phone, store):
+    # What the runtime hands back at the end of a turn carries a card for each job sent out, report
+    # made and question asked (hooks.transform_llm_output): the workbench draws them, a phone cannot.
+    event = inbox.boss_message(store, "Anything for me?", channel="telegram", chat="777", message_id=7)
+    assert notifier.answer(store, event, 'Two things.\n\n::task{id="t_0123abcd"}\n\n::decision{id="4"}\n\n'
+                                         'And a report ::report{id="9"} for you.')
+    assert phone.texts()[-1] == "Two things.\n\nAnd a report for you."
+    assert notifier.answer(store, event, '::task{id="t_0123abcd"}')
+    assert phone.texts()[-1] == "(Done; she left no words this time.)"
+
+
 def test_an_answer_that_could_not_go_out_waits_and_goes_in_order(phone, store):
     event = inbox.boss_message(store, "status?", channel="telegram", chat="777", message_id=1)
     phone.down = True

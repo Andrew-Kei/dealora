@@ -25,6 +25,7 @@ _HELPER = re.compile(r"子\s*(?:agent|Agent|AGENT|代理)(?:\s*[们們])?[ \t]*"
 _EMPTY = re.compile(r"[（(]\s*[，,、；;]?\s*[)）]|[【\[]\s*[】\]]")
 _OPENING = re.compile(r"([（(])\s*[，,、；;]\s*")
 _CLOSING = re.compile(r"\s*[，,、；;]\s*([)）])")
+_CARD = re.compile(r"[ \t]*::(?:task|report|decision)\{[^}\n]*\}")
 
 
 def _plain(store: Any, text: str) -> str:
@@ -57,6 +58,13 @@ def for_boss(store: Any, text: str) -> str:
         return text
     parts = _KEEP.split(text)
     return "".join(part if index % 2 else _plain(store, part) for index, part in enumerate(parts))
+
+
+def without_cards(text: str) -> str:
+    """Her reply without the workbench's cards (::task{…}, ::report{…}, ::decision{…}), for where
+    they cannot be shown: the boss's phone, which gets each decision with its own buttons."""
+    lines = [_CARD.sub("", line).rstrip() for line in (text or "").split("\n")]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
 def card_for(tool_name: str, result: Any) -> str | None:
