@@ -287,6 +287,14 @@ cmd_start() {
   cmd_open "$@"
 }
 
+open_args() {   # start, restart and open take --print and nothing else: anything else lists the commands, and opens nothing
+  case "${1:-}" in
+    ''|--print) ;;
+    -h|--help) cmd_help; exit 0 ;;
+    *) cmd_help; exit 2 ;;
+  esac
+}
+
 cmd_open() {
   need_hermes
   local link dist print=0
@@ -538,10 +546,10 @@ case "$COMMAND" in
   home) cmd_home ;;
   help) cmd_help ;;
   setup) cmd_setup "$@" ;;
-  start) cmd_start "$@" ;;
-  open) cmd_open "$@" ;;
+  start) open_args "$@"; cmd_start "$@" ;;
+  open) open_args "$@"; cmd_open "$@" ;;
   stop) cmd_stop ;;
-  restart) cmd_stop; cmd_start "$@" ;;
+  restart) open_args "$@"; cmd_stop; cmd_start "$@" ;;
   service) cmd_service "$@" ;;
   is-running) running ;;                              # for install.sh: exit status only
   line) tell echo "$@" ;;                             # for install.sh: one of its lines in the boss's language
