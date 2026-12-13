@@ -126,11 +126,15 @@ fi
 FIRST=0
 [ -f "$HOME_DIR/employee/rendered.json" ] || FIRST=1
 
-CREATED=0
+# A new profile holds the runtime's own starter SOUL.md, nobody's work, so her first job
+# description replaces it without a backup. Its fingerprint is noted when the profile is made: a
+# first setup that stopped half way still knows it the next time.
+STARTER="$HOME_DIR/employee/starter-soul"
+soul_print() { cksum < "$HOME_DIR/SOUL.md" 2>/dev/null || true; }
 if [ ! -d "$HOME_DIR" ]; then
   say "creating profile $PROFILE"
   run_hermes profile create "$PROFILE" --description "AI sales employee: finds customers, researches them, writes to them and follows up, around the clock" >/dev/null
-  CREATED=1
+  mkdir -p "$HOME_DIR/employee" && soul_print > "$STARTER"
 fi
 
 # Her model from the environment, while she has none that works (scripts, Docker).
@@ -154,9 +158,11 @@ else
 fi
 
 say "job description, skills and company notes for $(answer company.name)"
-# A profile made just now holds the runtime's own starter SOUL.md, nobody's work: no backup of it.
-if [ "$CREATED" = 1 ]; then rm -f -- "$HOME_DIR/SOUL.md"; fi
+if [ "$FIRST" = 1 ] && [ -s "$STARTER" ] && [ "$(soul_print)" = "$(cat "$STARTER")" ]; then
+  rm -f -- "$HOME_DIR/SOUL.md"
+fi
 onboard render "$HOME_DIR" ${RENDER_ARGS[@]+"${RENDER_ARGS[@]}"}
+rm -f -- "$STARTER"
 
 # From the practice market (releases before 0.2) to real mail. Her records were made with simulated
 # buyers: they move to the archive, and her conversation with them is archived too, so she starts
