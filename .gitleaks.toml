@@ -1,0 +1,10 @@
+# gitleaks, run on every push and pull request (.github/workflows/ci.yml): its default rules, and
+# the one value below, which only looks like a secret.
+title = "Dealora"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The made-up workbench password CI signs in with (an early ci.yml)"
+regexes = ['''^boss:ci-password$''']
