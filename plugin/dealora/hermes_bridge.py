@@ -9,7 +9,9 @@ the public ``hermes sessions discard`` command.)
    employee's main session as its own turn. It creates the Bot Chat when missing, wakes it
    after a restart, refuses to run the same delivery id twice, and keeps a receipt.
 2. ``session_admissions`` in the profile's state.db: the main session's queue, read-only.
-3. ``sessions`` in the profile's state.db: cumulative estimated cost and the Bot Chat's id.
+3. ``session_model_usage`` and ``sessions`` in the profile's state.db: the tokens of every model
+   call per model, with the runtime's own cost estimate (what the spend is priced from; ``sessions``
+   alone on a runtime without per-model records), a session's estimated cost, and the Bot Chat's id.
 4. ``messages`` in the profile's state.db: what a sub-agent did, step by step, read-only
    (the workbench shows it as the process of a job).
 5. ``hermes_time.get_timezone_name()``: the profile's ``timezone`` setting, which the plugin's
