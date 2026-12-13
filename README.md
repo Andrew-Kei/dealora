@@ -1,51 +1,126 @@
+<div align="center">
+  <h1><sub><img src="docs/images/logo.svg" alt="" width="36" height="36"></sub> Dealora</h1>
+  <h2>A sales employee who works 24 hours a day.</h2>
+  <h3>She finds the companies that need what you sell, researches them and writes to them,<br>books the meeting and brings it to you. Then she goes after the next one.</h3>
+  <p>Open source. She runs on your computer, writes from your mailbox and thinks with the model you choose.</p>
+  <p>
+    <a href="https://dealora-ai.xyz">Website</a> ·
+    <a href="#what-she-does">What she does</a> ·
+    <a href="#her-workbench">Her workbench</a> ·
+    <a href="#quick-start">Quick start</a> ·
+    <a href="#how-it-works">How it works</a> ·
+    <a href="#engineering-highlights">Engineering</a>
+  </p>
+  <p><sub><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></sub></p>
+  <p>
+    <a href="https://github.com/Leonxu6/dealora/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Leonxu6/dealora/actions/workflows/ci.yml/badge.svg"></a>
+    <a href="https://github.com/Leonxu6/dealora/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Leonxu6/dealora?include_prereleases&labelColor=27272a&color=4f46e5"></a>
+    <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-52525b?labelColor=27272a"></a>
+    <img alt="Runs on macOS, Linux and Docker" src="https://img.shields.io/badge/runs%20on-macOS%20·%20Linux%20·%20Docker-52525b?labelColor=27272a">
+  </p>
+  <br>
+</div>
+
 <p align="center">
-  <img src="docs/images/banner.svg" alt="Dealora: an AI sales employee who works around the clock" width="100%">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/tour-still.png">
+    <img src="docs/images/tour.gif" alt="Her workbench in a real test run, seven screens: at 23:39 the customer list is empty and she sends three helpers to find companies; her research notes on a hotel; at 23:43 a buyer agrees to meet and she asks the boss to confirm and send the invite; the bakery's record, marked meeting booked; the buyer's email; at 06:09 she checks the next three hotels and schedules seventeen emails; her log for the day" width="100%">
+  </picture><br>
+  <sub>Her workbench through one night of a real test run, from an empty customer list at 23:39 to the next morning's work.<br>The businesses' names and details are changed, and her records are translated from Chinese. The test had her sending hours switched off.</sub>
 </p>
 
 <p align="center">
-  <b>An AI sales employee who works around the clock.</b><br>
-  She finds the companies that need what you sell, researches them, writes to each one from your own mailbox,<br>
-  follows up, handles the replies, and reports to you. You talk to her the way you would talk to a new hire.
+  <a href="#quick-start"><img src="https://img.shields.io/badge/Quick%20start-4f46e5?style=for-the-badge" alt="Quick start" height="28"></a>
+  <a href="https://dealora-ai.xyz"><img src="https://img.shields.io/badge/Website-27272a?style=for-the-badge" alt="Website" height="28"></a>
+  <a href="https://github.com/Leonxu6/dealora/releases/latest"><img src="https://img.shields.io/badge/What's%20new%20in%20v0.2-27272a?style=for-the-badge" alt="What's new in v0.2" height="28"></a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/Leonxu6/dealora/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Leonxu6/dealora/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
-  <a href="https://github.com/Leonxu6/dealora/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Leonxu6/dealora?include_prereleases"></a>
-  <img alt="macOS · Linux · Docker" src="https://img.shields.io/badge/runs%20on-macOS%20·%20Linux%20·%20Docker-555">
-  <a href="https://dealora-ai.xyz"><img alt="Website: dealora-ai.xyz" src="https://img.shields.io/badge/website-dealora--ai.xyz-4f46e5"></a>
-</p>
+## A digital employee, not an agent you operate
+
+An agent waits for your prompt, does what it is told and stops. Dora has a job instead: bring you meetings
+with buyers. She plans her own work toward it and keeps at it day and night, whether or not you are at your
+desk.
+
+- **She works while you are away.** She keeps her own agenda, and when an hour passes with nothing on it, she
+  looks for useful work herself. Replies are read as they arrive, day or night; what she writes at night
+  waits for working hours.
+- **She finishes the job.** When a buyer agrees to a time, she records it, tells you, and asks you to confirm
+  and send the invite from your calendar (she cannot see your calendar).
+- **Then she goes after the next one.** A booked meeting does not end her day: she goes back to her list and
+  moves every other company a step forward.
+- **When the list runs low, she goes looking.** With fewer than five companies ready for a first email, she
+  sends helpers out, up to three at a time, to research the ones waiting or to find new ones. She looks for
+  companies with a reason to buy now: a new branch, a job ad for a buyer, a new product line.
+- **She comes to you only with what is yours to decide.** Price, samples, anything she cannot do herself: a
+  question with her recommendation, in the workbench and on your phone.
+
+## What she does
+
+Five moments from the run above.
+
+### She finds customers, even from an empty list
+
+The customer list was empty, so she split the market three ways (independent cafés, bakeries and dessert
+shops, hotels and restaurants) and sent a helper after each. Every helper was back within two minutes.
 
 <p align="center">
-  English · <a href="README.zh-CN.md">简体中文</a>
+  <img src="docs/images/feature-finds.png" alt="Her conversation at 23:39: the customer list is empty, so she sends one helper after independent cafés, one after bakeries and dessert shops and one after hotels and restaurants; each comes back done in two minutes" width="720">
 </p>
+
+### She researches what each one needs
+
+Before she writes, she studies the company: who decides the buying, what they use now, how much they need.
+Each finding carries its evidence; what she inferred is marked as inferred, and what she could not find, she
+says.
+
+<p align="center">
+  <img src="docs/images/feature-research.png" alt="Her research notes on a hotel: where the buying is decided, with the evidence and her judgement, marked as an inference; what beans they use now, which she could not find, and the spending habit she found instead" width="600">
+</p>
+
+### She writes from your mailbox and reads every reply
+
+Each first email is written for one company, in your name, from your own mailbox: Gmail, QQ Mail, 163, your
+company's mail server and most others ([which ones](#faq)). Here a buyer answers hers: samples, a price, and a
+time to meet.
+
+<p align="center">
+  <img src="docs/images/feature-email.png" alt="A buyer's reply as she sees it: three shops, about 15 kg of beans a week, a supplier who has been late twice; could she send samples, what are the price range and the minimum order; next Wednesday at 3 pm works for a call. Her first email is quoted below" width="600">
+</p>
+
+### She books the meeting and brings it to you
+
+The buyer offered Wednesday at 3 pm. She noted the time, marked the bakery "meeting booked", scheduled her
+preparation, and brought it to you: confirm, and send the invite from your calendar. Samples and price are
+yours to decide, so they came as a separate question.
+
+<p align="center">
+  <img src="docs/images/feature-booked.png" alt="She reports that the buyer agreed to meet and that samples and the quote are with the boss; she has scheduled the preparation; a decision card asks the boss to confirm Wednesday 16 December at 15:00 and send the calendar invite, with three options and her recommendation" width="720">
+</p>
+
+### Then she goes after the next one
+
+At 06:09 nobody had asked her anything. Before the buyers' working day she checked the three hotels due the
+day after tomorrow, found that two of them share an owner, changed the order she will write to them in, and
+scheduled next week's emails: seventeen of them.
+
+<p align="center">
+  <img src="docs/images/feature-next.png" alt="At 06:09 she checks three hotels ahead of time, finds that two share an owner and one purchasing system, moves one hotel's email after the other's, and schedules seventeen emails for next week" width="720">
+</p>
+
+## On your phone
+
+Ask her anything on Telegram, or on WhatsApp from a spare number. Every decision comes with a button per
+option; a notice comes when a buyer is interested or something breaks, and so do her daily and weekly reports.
 
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/telegram-still.png">
     <img src="docs/images/telegram.gif" alt="Telegram on a phone: the boss asks Dora which lead is the hottest and she answers from her records; then the boss sends /decisions, she lays out a decision with three options and her recommendation, and the boss taps the first option" width="420">
   </picture><br>
-  <sub>Ask her anything from your phone; a decision comes with a button per option.<br>A real test run on Telegram: the waits are cut, and the businesses' names are changed.</sub>
+  <sub>A real test run on Telegram: the waits are cut, and the businesses' names are changed.</sub>
 </p>
 
-<p align="center">
-  <a href="#quick-start"><b>Quick start</b></a> ·
-  <a href="#see-her-work"><b>See her work</b></a> ·
-  <a href="#how-it-works"><b>How it works</b></a> ·
-  <a href="#engineering-highlights"><b>Engineering</b></a> ·
-  <a href="https://dealora-ai.xyz"><b>Website</b></a>
-</p>
-
-## An employee, not a tool
-
-Sales software hands you a database and a sequence builder, and the work is still yours. Dealora hands you
-someone who does the work.
-
-Dora is one employee with a job description, a desk, a daily routine and a boss: you. Tell her about your
-company once. From then on she plans her own work, sends helpers out in parallel to research companies and
-write first emails, answers every reply herself, keeps every prospect moving, and comes back to you only with
-what needs you: a report, or a decision with her recommendation attached, in her workbench or on your phone.
-She does not wait for you to log in, and she does not go home.
+## Through the night
 
 <p align="center">
   <picture>
@@ -55,46 +130,49 @@ She does not wait for you to log in, and she does not go home.
   <sub>One night in her office, as an illustration, sped up; the company in it is made up.<br>What she writes at night waits for working hours: nothing goes out before 9:00.</sub>
 </p>
 
-## A day with Dora
+## Her workbench
 
-| | |
-|---|---|
-| **09:00** | The plan she wrote at last night's review comes due on her agenda: a market to study, companies to research, the emails she prepared overnight, a follow-up to send. |
-| **09:20** | Three helpers research companies in parallel, looking for evidence of need (a second branch, a job ad for a buyer, a new product line), not just evidence that the company exists. |
-| **11:00** | First emails go out from your mailbox, in your name. Each is written for one company, in that company's language, with one clear ask. |
-| **14:30** | A buyer replies: *"What does it cost?"* She finds it in your inbox within a couple of minutes, answers as soon as the task in hand is done (unless you have already answered it yourself), and updates the prospect. |
-| **16:00** | A decision for you, in the workbench and on your phone: *"Two cafés want a tasting on Saturday. Accept both? I recommend yes. If I hear nothing by 18:00, I'll offer Monday instead."* One tap answers it. |
-| **18:00** | Her daily review: what she did, what it cost, what she learned (with the evidence), and tomorrow's plan, already on her agenda. |
-| **at night** | She keeps researching, reads replies as they arrive and prepares her answers. Nothing goes out before 9:00 on a working day, and whatever needs you is on your desk by morning. |
-
-> **She writes from your own mailbox.** Gmail, Google Workspace, QQ Mail, 163, 126, Tencent or Alibaba
-> business mail, iCloud, Yahoo, or your company's own mail server: no domain of your own is needed. Setup
-> checks the mailbox end to end before she sends anything. Microsoft mailboxes (Outlook, Hotmail, Microsoft
-> 365) cannot be connected yet: they no longer accept a password from a mail program.
-
-## See her work
+One conversation with her on the left; on the right, everything she is doing, panel by panel.
 
 <table>
   <tr>
-    <td width="58%" valign="top">
-      <a href="docs/images/workbench.png"><img src="docs/images/workbench.png" alt="The workbench: Dora lays out a decision about shipping samples, with three options, her recommendation, a deadline and her default; the boss picks one and she sets the steps that follow" width="100%"></a><br>
-      <b>One conversation with her.</b> Her reports, her questions and the work she sets in motion. A question comes with options, her recommendation, a deadline and what she will do if you say nothing.
+    <td width="50%" valign="top">
+      <a href="docs/images/panel-decisions.png"><img src="docs/images/panel-decisions.png" alt="Waiting for your decision: one question, the deadline, her recommendation and three options" width="100%"></a><br>
+      <b>Waiting for your decision.</b> What only you can decide, with her recommendation, the deadline and what she will do if you say nothing.
     </td>
-    <td width="42%" valign="top">
-      <a href="docs/images/telegram-decision.png"><img src="docs/images/telegram-decision.png" alt="The same decision on Telegram: the question in full, her recommendation and deadline, and one numbered button per option" width="100%"></a><br>
-      <b>The same decision on your phone.</b> One tap answers it. When an option is too long for its button, every option is listed in full and numbered.
+    <td width="50%" valign="top">
+      <a href="docs/images/panel-tasks.png"><img src="docs/images/panel-tasks.png" alt="Tasks: nothing in progress, 44 coming up, each with its time and what it is for" width="100%"></a><br>
+      <b>Tasks.</b> Her agenda, which she keeps herself: what is running, what comes next and when, what is done.
     </td>
   </tr>
   <tr>
-    <td colspan="2">
-      <a href="docs/images/workbench-panels.png"><img src="docs/images/workbench-panels.png" alt="Three tabs of the workbench: customers by stage, every email in and out, and her log for the day" width="100%"></a><br>
-      <b>Her records.</b> Prospects by stage; every email in and out, with the bounces and the replies you wrote yourself; her day, step by step.
+    <td width="50%" valign="top">
+      <a href="docs/images/panel-customers.png"><img src="docs/images/panel-customers.png" alt="Customers: 58 companies, filtered by stage: researched, contact needed, meeting booked, on hold, closed" width="100%"></a><br>
+      <b>Customers.</b> Every company she has found, by stage, from "researched" to "meeting booked".
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/images/panel-emails.png"><img src="docs/images/panel-emails.png" alt="Emails: every email in and out with the bakery, newest first: the quote and the replies" width="100%"></a><br>
+      <b>Emails.</b> Every email in and out, with the bounces and the replies you wrote yourself.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/images/panel-record.png"><img src="docs/images/panel-record.png" alt="The bakery's record: meeting booked; industry, location, fit, need, evidence, contact and source; her next steps, each with its time" width="100%"></a><br>
+      <b>A customer's record.</b> What she knows about one company and how she knows it, her next steps for it, her research notes, the emails and the history.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/images/panel-log.png"><img src="docs/images/panel-log.png" alt="Log: today's numbers (new customers, researched, emails sent, replies, meetings booked, jobs done) and every step of her day" width="100%"></a><br>
+      <b>Log.</b> Her day in numbers, and every step of it.
     </td>
   </tr>
 </table>
 
-<sub>Screens from a real test run, with the businesses' names changed. The test company and its buyers are Chinese, so most
-of her records are in Chinese, and the test had her sending hours switched off, so mail went out at night.</sub>
+## The website
+
+<p align="center">
+  <a href="https://dealora-ai.xyz"><img src="docs/images/website.png" alt="The home page of dealora-ai.xyz: You clocked out. She's just getting started." width="100%"></a><br>
+  <sub><a href="https://dealora-ai.xyz">dealora-ai.xyz</a>: her day, her phone, a recording of her at work and your controls, for anyone who would rather not read a README.</sub>
+</p>
 
 ## What you get
 

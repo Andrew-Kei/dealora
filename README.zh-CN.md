@@ -1,49 +1,115 @@
+<div align="center">
+  <h1><sub><img src="docs/images/logo.svg" alt="" width="36" height="36"></sub> Dealora</h1>
+  <h2>一名 24 小时工作的销售员工。</h2>
+  <h3>她自己找出需要你产品的公司，调研、写信，把会约好带到你面前；<br>约好一家，接着去找下一家。</h3>
+  <p>开源。她跑在你自己的电脑上，用你的邮箱写信，用你选的模型思考。</p>
+  <p>
+    <a href="https://dealora-ai.xyz">官网</a> ·
+    <a href="#她做什么">她做什么</a> ·
+    <a href="#她的工作台">她的工作台</a> ·
+    <a href="#快速开始">快速开始</a> ·
+    <a href="#工作原理">工作原理</a> ·
+    <a href="#工程亮点">工程亮点</a>
+  </p>
+  <p><sub><a href="README.md">English</a> · <strong>简体中文</strong></sub></p>
+  <p>
+    <a href="https://github.com/Leonxu6/dealora/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Leonxu6/dealora/actions/workflows/ci.yml/badge.svg"></a>
+    <a href="https://github.com/Leonxu6/dealora/releases"><img alt="版本" src="https://img.shields.io/github/v/release/Leonxu6/dealora?include_prereleases&labelColor=27272a&color=4f46e5"></a>
+    <a href="LICENSE"><img alt="许可证：Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-52525b?labelColor=27272a"></a>
+    <img alt="可以在 macOS、Linux 和 Docker 上运行" src="https://img.shields.io/badge/runs%20on-macOS%20·%20Linux%20·%20Docker-52525b?labelColor=27272a">
+  </p>
+  <br>
+</div>
+
 <p align="center">
-  <img src="docs/images/banner.svg" alt="Dealora：24 小时工作的 AI 销售员工" width="100%">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/tour-still.zh-CN.png">
+    <img src="docs/images/tour.zh-CN.gif" alt="一次真实测试运行里她的工作台，七个画面：23:39 客户库是空的，她派三个助手去找公司；她对一家酒店的调研笔记；23:43 客户同意见面，她请老板确认时间、发日历邀请；这家烘焙店的档案，状态是已约会议；客户的回信；06:09 她提前查完下一批三家酒店，排好十七封信；她这一天的日志" width="100%">
+  </picture><br>
+  <sub>一次真实测试运行里她的工作台：从 23:39 客户库空空如也，到第二天早上接着干活。<br>公司名和能认出这些公司的细节都换过了。这次测试关掉了她的发信时间限制。</sub>
 </p>
 
 <p align="center">
-  <b>一名 24 小时工作的 AI 销售员工。</b><br>
-  她自己找出需要你产品的公司，调研、从你自己的邮箱逐家写信、跟进、处理回信，再向你汇报。<br>
-  你跟她说话，就像跟一位新同事说话。
+  <a href="#快速开始"><img src="https://img.shields.io/badge/%E5%BF%AB%E9%80%9F%E5%BC%80%E5%A7%8B-4f46e5?style=for-the-badge" alt="快速开始" height="28"></a>
+  <a href="https://dealora-ai.xyz"><img src="https://img.shields.io/badge/%E5%AE%98%E7%BD%91-27272a?style=for-the-badge" alt="官网" height="28"></a>
+  <a href="https://github.com/Leonxu6/dealora/releases/latest"><img src="https://img.shields.io/badge/v0.2%20%E6%96%B0%E5%8A%9F%E8%83%BD-27272a?style=for-the-badge" alt="v0.2 新功能" height="28"></a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/Leonxu6/dealora/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Leonxu6/dealora/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
-  <a href="https://github.com/Leonxu6/dealora/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Leonxu6/dealora?include_prereleases"></a>
-  <img alt="macOS · Linux · Docker" src="https://img.shields.io/badge/runs%20on-macOS%20·%20Linux%20·%20Docker-555">
-  <a href="https://dealora-ai.xyz"><img alt="官网：dealora-ai.xyz" src="https://img.shields.io/badge/website-dealora--ai.xyz-4f46e5"></a>
-</p>
+## 是数字员工，不是要你操控的 agent
+
+一般的 agent 等你下指令：你说一句，它做一件，做完就停。Dora 不等。她有一份工作：给你约到客户的会。怎么做，她自己
+安排；白天黑夜都在做，你在不在电脑前都一样。
+
+- **你不在，她也在干。** 她有自己的日程；一个小时没事可做，她会自己找有用的事做。回信一到她就读，白天夜里都一样；
+  夜里写好的信，等上班时间再发。
+- **她把事办完。** 客户答应了时间，她记下来、告诉你，请你确认，并从你的日历发出邀请（她看不到你的日历）。
+- **约好一家，接着找下一家。** 约到会议不是她一天的结束：她回到客户名单，把其他每一家都往前推一步。
+- **客户不够了，她自己去找。** 能发第一封信的公司少于 5 家时，她派助手出去（最多三个同时），调研排着队的公司，或者
+  找新的公司。她找的是现在就有理由买的公司：开了第二家店、在招采购、上了新产品线。
+- **只有该你定的事才来找你。** 价格、样品、她自己做不了的事：一个附带她建议的请示，工作台里有，手机上也有。
+
+## 她做什么
+
+上面那次运行里的五个时刻。
+
+### 客户库是空的，她自己去找
+
+客户库里一家都没有，她把市场分成三路（独立咖啡馆、烘焙甜品店、酒店和餐厅），每路派一个助手去找。三个助手都在两分钟内
+交了差。
 
 <p align="center">
-  <a href="README.md">English</a> · 简体中文
+  <img src="docs/images/feature-finds.zh-CN.png" alt="23:39 她的对话：客户库是空的，她派一个助手去找独立咖啡馆，一个去找烘焙甜品店，一个去找酒店和餐厅；三个都在两分钟内完成" width="720">
 </p>
+
+### 逐家调研：对方需要什么
+
+写信之前，她先把这家公司查清楚：采购谁拍板、现在用什么、用量多大。每条结论都附证据；推测的标明是推测，查不到的也直说。
+
+<p align="center">
+  <img src="docs/images/feature-research.zh-CN.png" alt="她对一家酒店的调研笔记：采购权在哪一层，附证据和她的判断，标明是推测；现在用什么豆，没查到，但查到了这家的一个花钱习惯；出杯量的算法" width="600">
+</p>
+
+### 用你的邮箱写信，每封回信都读
+
+每封第一封信只写给一家公司，以你的名义，从你自己的邮箱发出：Gmail、QQ 邮箱、163、公司自己的邮件服务器等大多数邮箱
+都行（[哪些邮箱](#常见问题)）。这是一位客户回她的信：要样品、问价格，还给了一个见面时间。
+
+<p align="center">
+  <img src="docs/images/feature-email.zh-CN.png" alt="她看到的一封客户回信：三家店每周大概用 15 公斤豆子，现在的供应商最近两次都晚到；能不能先寄样品，价格区间和起订量是多少；下周三下午三点可以线上聊。下面引着她写的第一封信" width="600">
+</p>
+
+### 把会约好，带到你面前
+
+客户给的时间是周三下午三点。她记下时间，把这家烘焙店标成"已约会议"，排好会前准备，再把事情带到你面前：确认时间，
+从你的日历发出邀请。样品和价格只有你能定，她另外请示。
+
+<p align="center">
+  <img src="docs/images/feature-booked.zh-CN.png" alt="她汇报客户同意了会谈、样品和报价已经请示老板，并排好了会前准备；一张请示卡片请老板确认 12 月 16 日周三 15:00、发日历邀请，附三个选项和她的建议" width="720">
+</p>
+
+### 约好一家，接着找下一家
+
+早上 06:09，没有人找她。趁客户还没上班，她提前查完排在后天的三家酒店，发现其中两家是同一个业主，调整了写信的先后，
+把下周的信排好：一共十七封。
+
+<p align="center">
+  <img src="docs/images/feature-next.zh-CN.png" alt="06:09 她提前查三家酒店，发现两家是同一个业主、同一套采购制度，把其中一家的信推到另一家之后，排好下周的十七封信" width="720">
+</p>
+
+## 在手机上
+
+在 Telegram 上随时问她，或者用一个备用号码连 WhatsApp。每个请示都带选项按钮；客户有意向、或者出了问题时通知你，每日
+和每周的汇报也发到这里。
 
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/telegram-still.zh-CN.png">
     <img src="docs/images/telegram.zh-CN.gif" alt="手机上的 Telegram：老板问青砖巷那边现在怎么样了，Dora 根据她的记录回答；老板再发 /decisions，她列出一个等你决定的事，附三个选项和她的建议，老板点了第三个" width="420">
   </picture><br>
-  <sub>在手机上随时问她；要你决定的事，每个选项一个按钮。<br>Telegram 上真实的一次测试运行：等待的部分剪掉了，公司名都换过了。</sub>
+  <sub>Telegram 上真实的一次测试运行：等待的部分剪掉了，公司名都换过了。</sub>
 </p>
 
-<p align="center">
-  <a href="#快速开始"><b>快速开始</b></a> ·
-  <a href="#看她干活"><b>看她干活</b></a> ·
-  <a href="#工作原理"><b>工作原理</b></a> ·
-  <a href="#工程亮点"><b>工程亮点</b></a> ·
-  <a href="https://dealora-ai.xyz"><b>官网</b></a>
-</p>
-
-## 是员工，不是工具
-
-销售软件给你一个客户库、一套群发流程，活还是你自己干。Dealora 给你的是一个替你干活的人。
-
-Dora 是一名员工：有岗位说明，有自己的办公桌和作息，也有老板，就是你。你把公司的情况告诉她一次，之后她自己安排工作，
-派助手并行去调研公司、写第一封信，每封回信都亲自回，让每个客户都有下一步；只有需要你的时候才来找你：一份汇报，或者
-一个附带她建议的请示，在工作台里，也在你的手机上。
-她不用等你上线，也不下班。
+## 一整夜
 
 <p align="center">
   <picture>
@@ -53,44 +119,49 @@ Dora 是一名员工：有岗位说明，有自己的办公桌和作息，也有
   <sub>示意动画：她办公室里被加速的一个夜晚，里面的公司是虚构的。<br>她夜里写好的信等到上班时间再发：9:00 之前一封都不发。</sub>
 </p>
 
-## Dora 的一天
+## 她的工作台
 
-| | |
-|---|---|
-| **09:00** | 昨晚复盘时排好的计划在日程上到点了：研究一个市场、调研几家公司、夜里准备好的信、一封跟进。 |
-| **09:20** | 三个助手并行调研公司，找的是"需要"的证据（开了第二家店、在招采购、上了新产品线），而不只是"这家公司存在"。 |
-| **11:00** | 第一封信从你的邮箱、以你的名义发出去。每封只写给一家公司，用对方的语言，只提一个请求。 |
-| **14:30** | 客户回信问"多少钱"。她一两分钟内就在你的收件箱里看到，手头这件事一做完就回复（你自己已经回过的，她不再回），并更新客户资料。 |
-| **16:00** | 给你一个请示，工作台里有，手机上也有："两家咖啡馆想周六来试喝，都接吗？我建议都接；18:00 前没收到你的答复，我就改约周一。"点一下就答了。 |
-| **18:00** | 每日复盘：做了什么、花了多少、学到什么（附依据），明天的计划已经排进她的日程。 |
-| **夜里** | 她接着调研，回信一到就读，把要回的话准备好。工作日 9:00 之前什么都不发；要你定的事，早上已经放在你桌上。 |
-
-> **她用你自己的邮箱写信。** Gmail、Google Workspace、QQ 邮箱、163、126、腾讯企业邮、阿里企业邮、iCloud、Yahoo，
-> 或者你公司自己的邮件服务器都行，不需要自己的域名。她发出第一封信之前，安装向导会把邮箱从头到尾验一遍。微软的邮箱
-> （Outlook、Hotmail、Microsoft 365）这一版还接不上：它们已经不接受邮件程序用密码登录。
-
-## 看她干活
+左边是和她的一个对话；右边是她手上的一切，一个面板一个面板地看。
 
 <table>
   <tr>
-    <td width="58%" valign="top">
-      <a href="docs/images/workbench.zh-CN.png"><img src="docs/images/workbench.zh-CN.png" alt="工作台：你问青砖巷那边怎么样了，Dora 说明进展和缺的东西；你选了一个请示的选项，她排好后面的事；右边是等你决定的事和她排好的任务" width="100%"></a><br>
-      <b>和她的一个对话。</b>她的汇报、她的问题、她派出去的活都在这里。右边是等你决定的事，和她给自己排好的下一步。
+    <td width="50%" valign="top">
+      <a href="docs/images/panel-decisions.zh-CN.png"><img src="docs/images/panel-decisions.zh-CN.png" alt="待你决定：一个请示、期限、她的建议和三个选项" width="100%"></a><br>
+      <b>待你决定。</b>只有你能定的事，附她的建议、期限，以及你不回复时她会怎么做。
     </td>
-    <td width="42%" valign="top">
-      <a href="docs/images/telegram-decision.zh-CN.png"><img src="docs/images/telegram-decision.zh-CN.png" alt="Telegram 上的一个请示：问题、她的建议、期限、到时没人回答她会怎么做，下面每个选项一个按钮" width="100%"></a><br>
-      <b>手机上的请示。</b>选项、她的建议、期限，以及你不回复时她会怎么做；点一下就是你的回答。选项太长、按钮放不下时，所有选项会编号、完整列在消息里。
+    <td width="50%" valign="top">
+      <a href="docs/images/panel-tasks.zh-CN.png"><img src="docs/images/panel-tasks.zh-CN.png" alt="任务：目前没有进行中的工作，接下来 44 项，每项都有时间和用途" width="100%"></a><br>
+      <b>任务。</b>她自己排的日程：正在做什么、接下来做什么、什么时候做、做完了什么。
     </td>
   </tr>
   <tr>
-    <td colspan="2">
-      <a href="docs/images/workbench-panels.zh-CN.png"><img src="docs/images/workbench-panels.zh-CN.png" alt="工作台的三个标签页：按阶段排好的客户、每一封来往邮件、她今天的日志" width="100%"></a><br>
-      <b>她的记录。</b>按阶段排好的客户；每一封来往邮件，包括退信和你自己回的信；她一天里的每一步。
+    <td width="50%" valign="top">
+      <a href="docs/images/panel-customers.zh-CN.png"><img src="docs/images/panel-customers.zh-CN.png" alt="客户：58 家公司，按阶段筛选：已调研、待补联系方式、已约会议、暂时搁置、已结案" width="100%"></a><br>
+      <b>客户。</b>她找到的每一家公司，按阶段排好，从"已调研"到"已约会议"。
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/images/panel-emails.zh-CN.png"><img src="docs/images/panel-emails.zh-CN.png" alt="邮件：和这家烘焙店的每一封来往邮件，新的在上面：报价单、回信，还有一封是老板自己写的" width="100%"></a><br>
+      <b>邮件。</b>每一封来往邮件，包括退信和你自己回的信。
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/images/panel-record.zh-CN.png"><img src="docs/images/panel-record.zh-CN.png" alt="这家烘焙店的档案：已约会议；行业、地点、是否合适、需求、依据、联系人和来源；她的下一步，每一步都有时间" width="100%"></a><br>
+      <b>客户档案。</b>她对一家公司知道什么、凭什么知道、对它的下一步，还有调研笔记、来往邮件和历史。
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/images/panel-log.zh-CN.png"><img src="docs/images/panel-log.zh-CN.png" alt="日志：今天的数字（新客户、调研、发信、回复、约到会议、完成工作）和她这一天的每一步" width="100%"></a><br>
+      <b>日志。</b>她这一天的数字，和其中的每一步。
     </td>
   </tr>
 </table>
 
-<sub>截图来自一次真实的测试运行，公司名都换过了。这次测试关掉了她的发信时间限制，所以夜里也有信发出。</sub>
+## 官网
+
+<p align="center">
+  <a href="https://dealora-ai.xyz"><img src="docs/images/website.zh-CN.png" alt="dealora-ai.xyz 的首页：你下班了，她才刚开始。" width="100%"></a><br>
+  <sub><a href="https://dealora-ai.xyz">dealora-ai.xyz</a>：她的一天、在手机上找她、她干活的录像、哪些事由你说了算。不想读 README 的话，看这里就够了。</sub>
+</p>
 
 ## 你能得到什么
 
