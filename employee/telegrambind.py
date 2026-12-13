@@ -39,6 +39,7 @@ TelegramError = telegram.TelegramError
 ALLOWED_ENV = "TELEGRAM_ALLOWED_USERS"
 WAIT_SECONDS = 300            # how long to wait for the boss to press Start
 POLL_SECONDS = 25             # one long poll
+NUDGE_SECONDS = 45            # nothing by then: say a message gets through where a Start may not
 TOKEN = re.compile(r"\d{5,}:[A-Za-z0-9_-]{30,}")
 
 TEXT: Dict[str, Dict[str, str]] = {
@@ -91,6 +92,12 @@ TEXT: Dict[str, Dict[str, str]] = {
         "zh": "现在在你要收她消息的手机上打开 https://t.me/{username} ，点「开始」（或给它发一句话）。等你 {minutes} 分钟……",
         "en": "Now, on the phone you want her messages on, open https://t.me/{username} and press Start (or send it "
               "anything). Waiting up to {minutes} min…",
+    },
+    "nudge": {
+        "zh-hant": "還沒收到。已經點過「開始」的話，再給它發一句話（比如「你好」）：在你輸入 token 之前點的「開始」，可能不會傳到這裡。",
+        "zh": "还没收到。已经点过「开始」的话，再给它发一句话（比如「你好」）：在你输入 token 之前点的「开始」，可能不会传到这里。",
+        "en": "Nothing yet. If you already pressed Start, send it a message too (\"hi\" will do): a Start pressed before "
+              "you gave the token may not reach this step.",
     },
     "in_use": {
         "zh-hant": "這個機器人正被另一個程式使用（她自己，或另一個 Hermes）。先停下它（dealora stop），再執行 dealora telegram。",
@@ -201,8 +208,12 @@ def wait_for_boss(token: str, lang: str, ui: Any, call: Callable[..., Any], wait
     except TelegramError as exc:
         if exc.kind in ("auth", "connect", "timeout"):
             raise
-    deadline, offset = clock() + wait, 0
+    began = clock()
+    deadline, offset, nudged = began + wait, 0, False
     while clock() < deadline:
+        if not nudged and clock() - began >= NUDGE_SECONDS:
+            nudged = True                   # seen in acceptance: a Start pressed early never came, a message did
+            ui.say("  " + say("nudge", lang))
         poll = max(1, min(POLL_SECONDS, int(deadline - clock())))
         try:
             updates = call(token, "getUpdates", {"offset": offset, "timeout": poll, "allowed_updates": ["message"]},

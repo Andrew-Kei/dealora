@@ -83,6 +83,26 @@ def test_the_boss_is_found_by_the_start_they_press_and_everything_is_saved(tmp_p
     assert telegrambind.saved_who(tmp_path) == "Leon Xu (@leonx)"
 
 
+def test_when_nothing_comes_the_boss_is_told_once_to_send_a_message(tmp_path):
+    # In acceptance a Start pressed before the token was given never reached the wizard; a message did.
+    now = [0.0]
+
+    class Quiet(FakeTelegram):
+        def __call__(self, token, method, params=None, timeout=20):
+            if method == "getUpdates" and params.get("timeout"):
+                now[0] += params["timeout"]
+                if now[0] < 100:
+                    return []
+            return super().__call__(token, method, params, timeout)
+
+    ui = Script(choices=[0])
+    user, chat = telegrambind.wait_for_boss(TOKEN, "en", ui, Quiet([private(12, BOSS, "hi")]), 300, clock=lambda: now[0])
+    assert user["id"] == 501 and chat["id"] == 501
+    assert [line for line in ui.lines if "If you already pressed Start" in line] == [
+        '  Nothing yet. If you already pressed Start, send it a message too ("hi" will do): a Start pressed before '
+        "you gave the token may not reach this step."]
+
+
 def test_a_refused_token_is_asked_again_and_nothing_is_saved_without_the_boss(tmp_path):
     fake = FakeTelegram([])
     config, ui = FakeConfig(), Script()
