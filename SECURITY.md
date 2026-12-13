@@ -12,8 +12,14 @@ How Dealora is meant to be run, so you can judge an issue against it:
 
 - The workbench listens on 127.0.0.1 and signs you in with one-use links. In Docker it listens on all
   interfaces behind a password; put it behind HTTPS before exposing it.
-- The webhook for buyer replies listens on 127.0.0.1 only, and every request must carry an HMAC signature.
-- Her API key lives in her profile's `.env` (with Docker, also in the `.env` you start it from).
+- Her model key, the mailbox password and the Telegram bot token live in her profile's `.env`, readable by
+  its owner only, and the runtime keeps them out of the commands she runs. (With Docker, the `.env` you
+  start it from holds the workbench password, and whatever else you put there.)
+- Her emails go out from the owner's mailbox without anyone approving them: plain text, one recipient each,
+  only on working days 9:00–18:00 and at most 30 first emails a day unless the owner changes that. Reading,
+  she keeps only mail that answers hers or comes from the companies on her list, and marks nothing read.
+- On Telegram she answers only the owner's account, and on WhatsApp only the owner's number; messages from
+  anyone else are dropped. Her WhatsApp bridge listens on 127.0.0.1 only.
 - A check at the tool boundary refuses shell commands, code and file paths that touch the databases, the
   runtime's command line or secret files, and refuses the call if the check itself fails. It is a pattern
   check, not a sandbox: she runs with your user's rights on the machine.
