@@ -106,13 +106,13 @@ function Record({ data, now }: { data: CustomerData; now: Date }) {
           <ul className="space-y-1.5 text-[0.8125rem]">
             {agenda.length === 0 && company.next_action ? (
               <li>
-                <div className="text-(--ui-text-primary)">{company.next_action}</div>
+                <div className="whitespace-pre-wrap break-words text-(--ui-text-primary)">{company.next_action}</div>
                 <div className={META_CLASS}>{when(text, company.next_action_at, now)}</div>
               </li>
             ) : null}
             {agenda.map(item => (
               <li key={item.id}>
-                <div className="text-(--ui-text-primary)">{item.title}</div>
+                <div className="whitespace-pre-wrap break-words text-(--ui-text-primary)">{item.title}</div>
                 <div className={META_CLASS}>
                   {[when(text, item.due_at, now), label(text.agendaKind, item.kind)].filter(Boolean).join(' · ')}
                 </div>
