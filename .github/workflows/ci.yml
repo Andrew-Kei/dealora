@@ -83,7 +83,7 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH"
           dealora start --print
           dealora status
-          link="$(dealora open --print | sed -n 's/^ *workbench: //p')"
+          link="$(dealora open --print | grep -Eo 'https?://[^[:space:]]+' | head -n 1)"
           case "$link" in *'/webapp/launch#ticket='*) ;; *) echo "no sign-in link: $link"; exit 1 ;; esac
           # The link itself opens the runtime's hand-off page; the workbench is the bundle at the root.
           curl -fsSL --noproxy '*' "${link%%/webapp/*}/" | grep -q '<title>Dealora'
@@ -129,7 +129,7 @@ jobs:
             --set "company.customers=Independent cafés and bakeries" \
             --set company.region=Singapore --set boss_language=en 2>&1 | tee setup.txt
           # It names the compose step that starts her, and the image's missing-pnpm notice stays out.
-          grep -q 'next: docker compose up -d dealora' setup.txt
+          grep -q 'docker compose up -d dealora' setup.txt
           test "$(grep -c 'install out of sync' setup.txt || true)" = 0
       - name: She starts, and the workbench opens after signing in
         run: |
