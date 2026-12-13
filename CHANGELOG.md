@@ -1,5 +1,56 @@
 # Changelog
 
+## v0.2.0 (2026-12)
+
+She works for real: she writes from your own mailbox, in your name, and reaches you on your phone. The
+simulated market is gone.
+
+- **Your mailbox.** `dealora mail` binds the mailbox you already have, over SMTP and IMAP: Gmail and
+  Google Workspace, QQ Mail, 163, 126, Tencent and Alibaba business mail, iCloud, Yahoo, or your own mail
+  server, found from the address (and its MX records). It says how to get the password that service gives
+  mail programs and checks it end to end: it signs in, sends the mailbox a test email and finds it there.
+  Microsoft mailboxes are recognised and refused, with the reason: they no longer accept a password.
+- **Emails as yours.** Plain text, from your address, with your name, title and signature, and no mention of
+  her; threaded with Message-ID, In-Reply-To and References. They go out Monday to Friday, 9:00 to 18:00 on
+  her clock, at most 30 first emails a day (follow-ups and replies are not counted), and an unanswered email
+  is chased after three working days. A send that fails is recorded with its reason and never counted as
+  sent; a refused password stops all mail and tells you once. For testing, `mail_allowlist` limits who her
+  emails may go to (see CONTRIBUTING.md).
+- **Replies read from your mailbox,** every 90 seconds, without marking anything read: replies to her
+  emails and mail from the companies on her list become events for her; other mail is passed over. A
+  bounce sends the company back to "find a contact"; when you answer a prospect yourself (she reads your
+  Sent folder), she does not answer again.
+- **Your phone.** `dealora telegram` connects a bot of yours and pairs it with your account; `dealora
+  whatsapp` links a spare number by its QR code, through the runtime's own bridge (not WhatsApp's official
+  interface: the number can be banned, so never use your own). Decisions arrive with a button (or a
+  number) per option, notices when a buyer is interested or something breaks, and the daily and weekly
+  report. What you write there joins her one conversation; `/status`, `/today`, `/decisions`, `/pause`,
+  `/resume` answer at once.
+- **Any model.** DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenAI, Anthropic, Gemini, OpenRouter, or any other
+  OpenAI-compatible API, chosen with `dealora model`, which checks the key and the model with one call.
+- **Spending, counted by the plugin.** Every model call is priced model by model, from the runtime's copy of
+  the models.dev prices (or a price you give), the runtime's own background calls included. The cap is in
+  yuan, Hong Kong dollars or US dollars; a model with no known price gets a cap on tokens instead.
+- **A setup wizard,** in 繁體中文, 简体中文 or English: language, model, mailbox, company, you, what she says
+  about price, how much she does a day, your phone, starting at login. Each step is checked on the spot and
+  saved as it is answered. One part at a time: `dealora model`, `dealora mail`, `dealora telegram`,
+  `dealora whatsapp`. Also new: `dealora pause` and `resume`, `dealora restart`, `dealora service install`
+  (launchd on macOS, systemd on Linux), and a `dealora doctor` that checks her model, the mailbox and your
+  phone. After the wizard, what setup and the everyday commands print follows your language; `doctor` and
+  `logs` stay in English.
+- **The workbench.** Emails with their headers, copies and attachment names, the ones that did not go out
+  and the ones you wrote yourself; today's spending in your currency; your phone messages shown as your
+  words. Work her helpers hand back shows as one line, never as your words; the status line speaks your
+  language while she condenses, waits or drafts; the changed-files card is gone; each event says when it
+  reached her; her next steps keep their line breaks; today's numbers wrap in a narrow window; the browser
+  tab counts what she said while you were away.
+- **Line breaks** that a model escaped twice become real ones before anything is stored or sent.
+- **A secret scan** with gitleaks over every commit, in CI.
+- **Removed:** the simulated market (the buyer simulator, its webhook and its workbench button).
+- **Upgrading from v0.1:** stop her first (`dealora stop`), then run the installer. Setup moves her v0.1
+  records to `archive/practice-market-<date>` in her profile, and she starts afresh with real mail.
+- Runs on Hermes Agent v0.23.5, unmodified, as before.
+
 ## v0.1.0 (2026-12)
 
 The first public release: one AI sales employee, working a simulated market, set up for your company.
