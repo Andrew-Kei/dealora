@@ -308,7 +308,8 @@ the `[派工单 t_…]` prefix, or else claims the newest running order without 
 whose brief named no company gets the one company its calls touched, if exactly one. When the runtime delivers helper
 results into her conversation, those orders are marked as seen and their companies join the turn's next-step check.
 Results that finish together come as one message, a block per dispatch under a line saying how many; each block
-counts, and the workbench shows the message as one notice.
+counts, and the workbench shows the message as one notice. A helper the restart cut off comes back "interrupted while
+waiting for model response"; the turn's context names it as cut off by the restart, so she does not blame the model.
 
 ## 6. Purpose Channel
 

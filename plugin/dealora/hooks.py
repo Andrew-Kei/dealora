@@ -125,6 +125,7 @@ def pre_llm_call(session_id: str = "", user_message: Any = "", conversation_hist
                                                         language=str(core.setting("language")))}
         s = store()
         core.refresh_settings()            # a settings change takes effect from the next turn
+        notes = []
         if turn_id and _is_main(session_id):
             origin, event = _classify(conversation_history or [], text)
             if event is not None:
@@ -133,9 +134,10 @@ def pre_llm_call(session_id: str = "", user_message: Any = "", conversation_hist
             if spoken:
                 origin = "boss"
             arrived = delegation.results_arrived(s, text) if origin == "worker_result" else []
-            results = " ".join(delegation.result_ids(text)) if origin == "worker_result" else ""  # for a cut turn
+            dispatches = delegation.result_ids(text) if origin == "worker_result" else []
             s.turn_start(turn_id, session_id=session_id, origin=origin, inbox_id=event["id"] if event else None,
-                         preview=event["body"] if spoken else event["title"] if event else results or text)
+                         preview=event["body"] if spoken else event["title"] if event else " ".join(dispatches) or text)
+            notes.append(delegation.restart_note(s, dispatches) if dispatches else "")
             for company_id in arrived:     # a sub-agent worked on these: she must leave each a next step this turn
                 s.turn_touch_company(turn_id, company_id)
             if len(_turns) > 50:
@@ -146,8 +148,8 @@ def pre_llm_call(session_id: str = "", user_message: Any = "", conversation_hist
             low_water=int(core.number("low_water")), problems=s.meta_get("scheduler_problems") or None,
             desk=core.desk(), send_window=str(core.setting("send_window")),
             language=str(core.setting("language")))
-        paused = pause.note(s)
-        return {"context": f"{context}\n{paused}" if paused else context}
+        notes.append(pause.note(s))
+        return {"context": "\n".join([context, *(note for note in notes if note)])}
     except Exception:
         logger.exception("dealora: pre_llm_call failed")
         return None

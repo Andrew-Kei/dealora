@@ -149,6 +149,20 @@ def test_results_that_finish_together_all_reach_her_in_one_turn(ctx, store, comp
     assert sorted(turn["companies"]) == sorted([company["id"], other["id"]])
 
 
+def test_results_cut_off_by_a_restart_are_named_as_such(ctx, store):
+    """The runtime says "interrupted while waiting for model response"; she is told it was the restart."""
+    cut = store.work_order_add("调研 Acme 的业务", "调研 Acme", title="调研 Acme")
+    store.work_order_update(cut["id"], delegation_id="deleg_aa11", status="failed", reason="restart",
+                            note="网关重启时它还在跑，已中断")
+    done = store.work_order_add("调研 Beta 的业务", "调研 Beta", title="调研 Beta")
+    store.work_order_update(done["id"], delegation_id="deleg_bb22", status="done")
+    context = start([user(FOLDED, display_kind="internal_notification")], "t-cut")["context"]
+    assert "（「调研 Acme」是网关重启时被打断的，不是模型或任务本身出了问题；还需要就重新派。）" in context
+    assert "调研 Beta" not in context
+    plain = start([user("[ASYNC DELEGATION BATCH COMPLETE — deleg_bb22]\n…", display_kind="internal_notification")], "t-ok")
+    assert "网关重启" not in plain["context"]
+
+
 def test_event_is_recognised_by_its_header_when_delivered_through_the_public_door(ctx, store):
     event = inbox.add(store, "idle", "空闲", "没事")
     store.inbox_mark_delivered(event["id"], "e" * 32)

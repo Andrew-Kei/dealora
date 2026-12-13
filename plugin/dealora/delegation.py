@@ -224,6 +224,17 @@ def result_ids(text: str) -> list[str]:
     return list(dict.fromkeys(_RESULT_HEADER.findall(text or "")))
 
 
+def restart_note(store: Store, dispatches: list[str]) -> str:
+    """Helpers cut off by the gateway's restart come back as "interrupted while waiting for model
+    response", which reads like a model that stopped answering: say what happened."""
+    cut = [o for o in store.work_order_list(limit=50)
+           if o["delegation_id"] in dispatches and o.get("reason") == "restart"]
+    if not cut:
+        return ""
+    names = "、".join(f"「{o.get('title') or o['id']}」" for o in cut)
+    return f"（{names}是网关重启时被打断的，不是模型或任务本身出了问题；还需要就重新派。）"
+
+
 def results_arrived(store: Store, user_message: str) -> list[int]:
     """A turn opened with sub-agent results: those orders are now in the employee's hands.
     Returns the companies they were about."""
