@@ -147,7 +147,7 @@ fi
 # Her model from the environment, while she has none that works (scripts, Docker).
 if [ -n "$MODEL_PROVIDER" ] && ! model_ready; then
   say "her model"
-  modelbind --lang "$(answer boss_language 2>/dev/null || true)" --provider "$MODEL_PROVIDER" \
+  modelbind --lang "$("$PY" "$REPO/employee/lines.py" "$HOME_DIR" language 2>/dev/null || echo en)" --provider "$MODEL_PROVIDER" \
     ${DEALORA_MODEL:+--model "$DEALORA_MODEL"} || {
     echo "her model is not set up: fix DEALORA_MODEL_PROVIDER or its key and run setup again, or run dealora model" >&2
     exit 1

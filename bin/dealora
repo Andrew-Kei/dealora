@@ -190,7 +190,7 @@ cmd_model() {
   [ -d "$PROFILE_HOME" ] || tell die no_employee
   local py lang
   py="$(find_python)" || die "Python 3.9 or newer is needed"
-  lang="$("$py" "$REPO/employee/onboard.py" get "$PROFILE_HOME" boss_language 2>/dev/null || true)"
+  lang="$("$py" "$REPO/employee/lines.py" "$PROFILE_HOME" language 2>/dev/null || true)"
   "$py" "$REPO/employee/modelbind.py" "$PROFILE_HOME" --profile "$PROFILE" ${lang:+--lang "$lang"} "$@"
   case " $* " in *" --check "*) return 0 ;; esac
   if running; then tell say restart; fi
@@ -201,7 +201,7 @@ cmd_mail() {
   [ -d "$PROFILE_HOME" ] || tell die no_employee
   local py lang
   py="$(find_python)" || die "Python 3.9 or newer is needed"
-  lang="$("$py" "$REPO/employee/onboard.py" get "$PROFILE_HOME" boss_language 2>/dev/null || true)"
+  lang="$("$py" "$REPO/employee/lines.py" "$PROFILE_HOME" language 2>/dev/null || true)"
   "$py" "$REPO/employee/mailbind.py" "$PROFILE_HOME" --profile "$PROFILE" ${lang:+--lang "$lang"} "$@"
   if running; then tell say restart; fi
 }
@@ -211,7 +211,7 @@ cmd_telegram() {
   [ -d "$PROFILE_HOME" ] || tell die no_employee
   local py lang
   py="$(find_python)" || die "Python 3.9 or newer is needed"
-  lang="$("$py" "$REPO/employee/onboard.py" get "$PROFILE_HOME" boss_language 2>/dev/null || true)"
+  lang="$("$py" "$REPO/employee/lines.py" "$PROFILE_HOME" language 2>/dev/null || true)"
   "$py" "$REPO/employee/telegrambind.py" "$PROFILE_HOME" --profile "$PROFILE" ${lang:+--lang "$lang"} "$@"
   case " $* " in *" --check "*) return 0 ;; esac
   if running; then tell say restart; fi
@@ -222,7 +222,7 @@ cmd_whatsapp() {
   [ -d "$PROFILE_HOME" ] || tell die no_employee
   local py lang
   py="$(find_python)" || die "Python 3.9 or newer is needed"
-  lang="$("$py" "$REPO/employee/onboard.py" get "$PROFILE_HOME" boss_language 2>/dev/null || true)"
+  lang="$("$py" "$REPO/employee/lines.py" "$PROFILE_HOME" language 2>/dev/null || true)"
   "$py" "$REPO/employee/whatsappbind.py" "$PROFILE_HOME" --profile "$PROFILE" ${lang:+--lang "$lang"} "$@"
   case " $* " in *" --check "*) return 0 ;; esac
   if running; then tell say restart; fi

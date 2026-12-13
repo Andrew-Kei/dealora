@@ -2,12 +2,14 @@
 """The lines `dealora`, its setup and its installer print, in the boss's language.
 
     lines.py <profile home> KEY [NAME=VALUE ...] [--lang zh-hant|zh|en]
+    lines.py <profile home> language
 
-prints one line (or, for "installed", the closing block) with its {NAME}s filled in. Her
-language is the one the boss chose: in the workbench (kept in her records), else in the setup
-wizard (her company profile); before either, the terminal's. The setup wizard and the binders
-(dealora model, mail, telegram, whatsapp) carry their own texts. `dealora doctor` and the
-maintenance commands (logs, service files, uninstall) speak English.
+prints one line (or, for "installed", the closing block) with its {NAME}s filled in; "language"
+prints only her language. Her language is the one the boss chose: in the workbench (kept in her
+records), else in the setup wizard (her company profile); before either, the terminal's. The setup
+wizard and the binders (dealora model, mail, telegram, whatsapp) carry their own texts, and are
+told this language. `dealora doctor` and the maintenance commands (logs, service files, uninstall)
+speak English.
 
 Standard library only (Python 3.9+), like the rest of the setup tools.
 """
@@ -484,12 +486,16 @@ def stage(name: str, lang: str) -> str:
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("home", type=Path, help="her profile home")
-    parser.add_argument("key", choices=sorted(TEXT))
+    parser.add_argument("key", choices=sorted([*TEXT, "language"]))
     parser.add_argument("values", nargs="*", metavar="NAME=VALUE")
     parser.add_argument("--lang", choices=LANGUAGES, help="this language, not hers")
     args = parser.parse_args(argv)
+    lang = args.lang or boss_language(args.home.expanduser())
+    if args.key == "language":
+        print(lang)
+        return 0
     values = dict(item.split("=", 1) for item in args.values if "=" in item)
-    print(line(args.key, args.lang or boss_language(args.home.expanduser()), **values))
+    print(line(args.key, lang, **values))
     return 0
 
 

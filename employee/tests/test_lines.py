@@ -58,6 +58,26 @@ def test_a_line_from_the_command_line(tmp_path, capsys):
     assert "dealora open" in capsys.readouterr().out
 
 
+def test_her_language_alone_from_the_command_line(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("LC_ALL", raising=False)
+    monkeypatch.setenv("LANG", "en_US.UTF-8")
+    assert lines.main([str(tmp_path), "language"]) == 0
+    assert capsys.readouterr().out == "en\n"          # nothing chosen yet: the terminal's, not a default
+    (tmp_path / "employee").mkdir()
+    (tmp_path / "employee" / "company.json").write_text('{"boss_language": "zh-hant"}', encoding="utf-8")
+    lines.main([str(tmp_path), "language"])
+    assert capsys.readouterr().out == "zh-hant\n"
+
+
+def test_the_binders_are_told_her_language_as_the_lines_find_it():
+    # Her answers file alone would say "zh" before anything was chosen, and miss a language chosen
+    # in the workbench.
+    for script in ("bin/dealora", "employee/setup.sh"):
+        text = (REPO / script).read_text(encoding="utf-8")
+        assert "boss_language 2>/dev/null" not in text, script
+        assert 'lines.py" "$' in text and '" language 2>/dev/null' in text, script
+
+
 def test_customer_stages_have_the_workbenchs_names():
     sys.path.insert(0, str(HERE / "scripts"))
     import status
