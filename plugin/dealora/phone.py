@@ -12,8 +12,8 @@ sees it, and the plugin takes every one over:
 - any other command (the runtime's /new, /model, /stop…) is refused: the boss has one Dora with
   one conversation, and no runtime switches;
 - a decision is answered with a button on Telegram (telegram_bot.py) and with its number on
-  WhatsApp (whatsapp.py); either becomes the boss's words "About X, my decision is: Y", as the
-  workbench's decision card sends;
+  WhatsApp (whatsapp.py); either becomes the boss's words "About X, I pick the option you gave:
+  "Y"", as the workbench's decision card sends;
 - a message from anyone else, or from another chat, is dropped.
 
 The hook runs on the gateway's event loop: it reads and writes the database only, and whatever

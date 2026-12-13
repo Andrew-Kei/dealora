@@ -347,9 +347,10 @@ Of her and her helpers, only she talks to the boss ([`tools.py`](../plugin/dealo
   default action, and exactly one of `deadline_at` or `deadline_in_hours`, not in the past (5 minutes of grace). A
   pending decision with the same title and company is not stored twice. Past its deadline it raises `decision_due`,
   which tells her to act on the default, close it with `decision_resolve` and send a notice. The boss answers in the
-  workbench panel, which sends a message into her conversation (`About "<title>", my decision is: <option>`), or on a
-  phone: each new decision goes to every connected one, with a button per option on Telegram and numbered options on
-  WhatsApp, and the choice reaches her as the same sentence, once per app.
+  workbench panel, which sends a message into her conversation (`About "<title>", I pick the option you gave:
+  "<option>"`; the option is quoted, since she wrote it and its "you" is the boss), or on a phone: each new decision
+  goes to every connected one, with a button per option on Telegram and numbered options on WhatsApp, and the choice
+  reaches her as the same sentence, once per app.
 - **The phone.** What the boss writes on Telegram or WhatsApp reaches her as a `boss_message` event, and her last
   reply of that turn goes back to the same chat, without the cards: a decision reaches the phone on its own, with its
   options. Commands are answered by the plugin without her (section 12).

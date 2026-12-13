@@ -267,10 +267,10 @@ def test_a_tapped_option_is_the_bosss_decision_for_her_once(phone, store):
     data = f"dealora:d:{asked['decision_id']}:1"
     assert telegram_bot.choose(data) == ("Passed to Dora", "No discount")
     event = store.inbox_last("boss_message")
-    assert event["body"] == 'About "Offer Acme 10% off?", my decision is: No discount'
+    assert event["body"] == 'About "Offer Acme 10% off?", I pick the option you gave: "No discount"'
     assert inbox.render(event).splitlines()[0] == "【老板在 Telegram 上说】"
     assert telegram_bot.choose(f"dealora:d:{asked['decision_id']}:0") == (
-        'Already decided: About "Offer Acme 10% off?", my decision is: No discount', None)    # a second tap
+        'Already decided: About "Offer Acme 10% off?", I pick the option you gave: "No discount"', None)    # a second tap
     assert tool("decision_resolve", id=asked["decision_id"], answer="No discount")["resolved"]
     assert telegram_bot.choose(data)[0] == "Already decided: No discount"
     assert telegram_bot.choose("dealora:d:999:0") == ("This decision is no longer there", None)

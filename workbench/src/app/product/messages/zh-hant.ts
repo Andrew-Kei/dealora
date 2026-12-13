@@ -50,7 +50,7 @@ export const zhHant = {
     write: '自行回覆',
     more: '顯示詳情',
     less: '收起詳情',
-    answerWithOption: '關於「{title}」，我的決定是：{option}',
+    answerWithOption: '關於「{title}」，我選你給的這一條：「{option}」',
     answerPrefix: '關於「{title}」：',
     recommendation: 'Dora 的建議',
     deadline: '期限：{time}',

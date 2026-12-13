@@ -50,7 +50,7 @@ export const en: ProductText = {
     write: 'Write my own reply',
     more: 'Show details',
     less: 'Hide details',
-    answerWithOption: 'About "{title}", my decision is: {option}',
+    answerWithOption: 'About "{title}", I pick the option you gave: "{option}"',
     answerPrefix: 'About "{title}": ',
     recommendation: 'Dora recommends',
     deadline: 'Reply by {time}',

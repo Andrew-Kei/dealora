@@ -135,9 +135,9 @@ TEXT: dict[str, dict[str, Any]] = {
         "en": "Tap an option to answer, or write to her.",
     },
     "phone.chosen": {
-        "zh-hant": "關於「{title}」，我的決定是：{option}",
-        "zh": "关于「{title}」，我的决定是：{option}",
-        "en": 'About "{title}", my decision is: {option}',
+        "zh-hant": "關於「{title}」，我選你給的這一條：「{option}」",
+        "zh": "关于「{title}」，我选你给的这一条：「{option}」",
+        "en": 'About "{title}", I pick the option you gave: "{option}"',
     },
     "telegram.picked": {"zh-hant": "✓ 你選了：{option}", "zh": "✓ 你选了：{option}", "en": "✓ You chose: {option}"},
     "telegram.button_ok": {"zh-hant": "已交給 Dora", "zh": "已交给 Dora", "en": "Passed to Dora"},

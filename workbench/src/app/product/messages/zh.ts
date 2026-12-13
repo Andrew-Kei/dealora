@@ -50,7 +50,7 @@ export const zh: ProductText = {
     write: '自行回复',
     more: '显示详情',
     less: '收起详情',
-    answerWithOption: '关于「{title}」，我的决定是：{option}',
+    answerWithOption: '关于「{title}」，我选你给的这一条：「{option}」',
     answerPrefix: '关于「{title}」：',
     recommendation: 'Dora 的建议',
     deadline: '期限：{time}',

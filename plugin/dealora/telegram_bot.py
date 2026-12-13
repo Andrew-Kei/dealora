@@ -2,8 +2,8 @@
 
 A decision reaches the boss's Telegram with a button per option (notifier). A tap reaches the
 handler registered with register_telegram_handler, ahead of the runtime's own, and becomes the
-boss's choice (phone.choose): their words "About X, my decision is: Y", as the workbench's decision
-card sends. What the boss writes on Telegram is taken in with WhatsApp's, in phone.py.
+boss's choice (phone.choose): their words "About X, I pick the option you gave: "Y"", as the
+workbench's decision card sends. What the boss writes on Telegram is taken in with WhatsApp's, in phone.py.
 
 The handler runs on the gateway's event loop: it reads and writes the database only, and the
 answer to the tap is sent from a thread.

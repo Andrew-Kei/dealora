@@ -102,11 +102,11 @@ def test_a_bare_number_answers_the_decision_she_asked_last(wa, store):
     asked = ask("Offer Acme 10% off?", ("Yes, 10%", "No discount"))
     assert dispatch("2", message_id="w5")["action"] == "skip"
     event = store.inbox_last("boss_message")
-    assert event["body"] == 'About "Offer Acme 10% off?", my decision is: No discount'
+    assert event["body"] == 'About "Offer Acme 10% off?", I pick the option you gave: "No discount"'
     assert event["payload"]["channel"] == "whatsapp" and inbox.render(event).splitlines()[0] == "【老板在 WhatsApp 上说】"
     assert wa.texts()[-1] == "✓ You chose: No discount. Passed to Dora."
     dispatch(" ２。", message_id="w6")                       # again, full-width: once is enough
-    assert wa.texts()[-1] == 'Already decided: About "Offer Acme 10% off?", my decision is: No discount'
+    assert wa.texts()[-1] == 'Already decided: About "Offer Acme 10% off?", I pick the option you gave: "No discount"'
     assert [e["id"] for e in store.inbox_list() if e["kind"] == "boss_message"] == [event["id"]]
     assert tool("decision_resolve", id=asked["decision_id"], answer="No discount")["resolved"]
     dispatch("1", message_id="w7")
@@ -127,7 +127,7 @@ def test_a_reply_to_a_decisions_own_message_answers_that_one(wa, store):
     ask("Try Brightway again?", ("Yes", "Drop them"))
     assert [message_id for message_id, _ in json.loads(store.meta_get(whatsapp.ASKED))] == ["m1", "m2"]
     dispatch("2", reply_to="m1", message_id="w3")
-    assert store.inbox_last("boss_message")["body"] == 'About "Send Acme the price list?", my decision is: Not yet'
+    assert store.inbox_last("boss_message")["body"] == 'About "Send Acme the price list?", I pick the option you gave: "Not yet"'
     dispatch("Wait until Monday", reply_to="m2", message_id="w4")
     assert store.inbox_last("boss_message")["body"] == 'About "Try Brightway again?": Wait until Monday'
     dispatch("7", message_id="w5")                           # no such option: words for her
@@ -143,7 +143,7 @@ def test_commands_answer_at_once_and_leave_the_open_decision_open(wa, store, com
     assert "Waiting for you: 1 (/decisions)" in status_text.splitlines()
     assert help_text.startswith("Write to talk to Dora.") and refused.startswith("That command does not work here.")
     dispatch("1", message_id="w9")                           # the commands' answers did not end the decision
-    assert store.inbox_last("boss_message")["body"].endswith("my decision is: Yes")
+    assert store.inbox_last("boss_message")["body"].endswith('I pick the option you gave: "Yes"')
 
 
 def test_decisions_shown_again_are_answered_by_number_too(wa, store):
@@ -153,7 +153,7 @@ def test_decisions_shown_again_are_answered_by_number_too(wa, store):
     dispatch("/decisions")
     assert wa.texts()[-1].startswith("*Your call: Send Acme the price list?*")
     dispatch("2", message_id="w2")
-    assert store.inbox_last("boss_message")["body"].endswith("my decision is: Not yet")
+    assert store.inbox_last("boss_message")["body"].endswith('I pick the option you gave: "Not yet"')
 
 
 # ---------- who may write ----------
