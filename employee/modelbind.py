@@ -485,7 +485,7 @@ class Session:
         """For setup scripts and Docker: the key from the provider's variable in the environment."""
         base_url = (base_url or (provider.base_url if provider.key != "custom" else "")).rstrip("/")
         if provider.key == "custom" and not base_url:
-            self.ui.bad("--base-url is needed for another OpenAI-compatible API")
+            self.ui.bad("another OpenAI-compatible API needs its address: --base-url, or DEALORA_MODEL_BASE_URL")
             return False
         key = (os.environ.get(provider.env) or "").strip()
         if not key and not provider.key_optional:
@@ -495,7 +495,7 @@ class Session:
                 return False
         model = model or (provider.suggested[0] if provider.suggested else "")
         if not model:
-            self.ui.bad("--model is needed for another OpenAI-compatible API")
+            self.ui.bad("another OpenAI-compatible API needs the name of its model: --model, or DEALORA_MODEL")
             return False
         api = base_url or provider.api
         if test:

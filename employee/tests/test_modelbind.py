@@ -186,6 +186,11 @@ def test_without_a_terminal_the_key_comes_from_the_environment(tmp_path, monkeyp
     assert "no OpenAI API key" in ui.text
     # a model nobody prices gets a cap on tokens; a priced one keeps it, and says so
     monkeypatch.setenv("HERMES_MODEL_API_KEY", "good")
+    # another OpenAI-compatible API needs its address and its model's name, by flag or by variable
+    assert not session.run_without_terminal(providers.find("custom"), "chat-1", "", test=False)
+    assert "--base-url, or DEALORA_MODEL_BASE_URL" in ui.text
+    assert not session.run_without_terminal(providers.find("custom"), "", "http://127.0.0.1:8000/v1", test=False)
+    assert "--model, or DEALORA_MODEL" in ui.text
     assert session.run_without_terminal(providers.find("custom"), "chat-1", "http://127.0.0.1:8000/v1", test=False)
     assert config.settings() == {"daily_cap_tokens": "5000000"} and "At most 5 million tokens a day." in ui.text
     session = modelbind.Session(tmp_path, config, "en", ui, lister=fake.lister, tester=fake.tester, catalog={})
