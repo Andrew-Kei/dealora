@@ -205,7 +205,8 @@ if [ -e "$DATA_DIR/webhook.json" ] || [ -n "$(job_id "dealora-simulator (test)")
   if ! host_get platforms.webhook.extra.routes 2>/dev/null | grep -q '^[A-Za-z0-9_-]*:'; then
     host_cfg platforms.webhook.enabled false
   fi
-  # Tuned for simulated buyers who answer within minutes.
+  # v0.1 sent at any hour ("always") to simulated buyers who answered within minutes. Real mail
+  # waits for working hours: set here, because `tune` below keeps a value already there.
   cfg plugins.entries.dealora.settings.send_window business_hours
 fi
 mkdir -p "$HOME_DIR/desk/companies" "$HOME_DIR/desk/market" "$HOME_DIR/desk/reviews" "$HOME_DIR/desk/worklog"
