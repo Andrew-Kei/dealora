@@ -79,8 +79,10 @@ class Telegram:
     def decision(decision: dict[str, Any]) -> None:
         from . import telegram
         title, detail, notes, footer = _decision_text(decision, "telegram")
-        telegram.send(*_telegram(), telegram.text_of(title, "\n\n".join(p for p in (detail, notes) if p), footer),
-                      telegram.decision_buttons(decision["id"], decision.get("options") or []), timeout=TIMEOUT)
+        options = decision.get("options") or []
+        body = "\n\n".join(p for p in (detail, telegram.options_in_full(options), notes) if p)
+        telegram.send(*_telegram(), telegram.text_of(title, body, footer),
+                      telegram.decision_buttons(decision["id"], options), timeout=TIMEOUT)
 
     @staticmethod
     def answer(chat: str, text: str) -> None:

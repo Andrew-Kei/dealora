@@ -74,6 +74,15 @@ def test_a_decisions_buttons_say_which_decision_and_option():
     assert telegram.parse_decision_button("dealora:d:x:1") is None and telegram.parse_decision_button("other") is None
 
 
+def test_a_button_shows_a_long_text_cut_at_a_word():
+    assert telegram.label("Hold  the\nprice") == "Hold the price"
+    assert telegram.label("Ship Monday 12-21 instead, and say it plainly: address in hand means it ships") == (
+        "Ship Monday 12-21 instead, and say it plainly: address in…")
+    chinese = telegram.label("周三会谈时当面定，邮件里只说「会谈时谈」" * 4)
+    assert len(chinese) == telegram.BUTTON and chinese.endswith("谈…")
+    assert telegram.options_in_full(["Offer 10% off", "Hold the price"]) == ""
+
+
 def test_each_failure_says_what_kind_it_is(api):
     assert telegram.call("good", "getMe")["username"] == "dora_bot"
     with pytest.raises(telegram.TelegramError) as refused:

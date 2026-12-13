@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 API = "https://api.telegram.org"
 TOKEN_ENV = "TELEGRAM_BOT_TOKEN"
 LIMIT = 4096                       # Telegram's limit for one message
+BUTTON = 60                        # what one button shows; a longer text is cut (label)
 TIMEOUT = 20
 DECISION_PREFIX = "dealora:d:"     # callback data of a decision's button: dealora:d:<decision id>:<option>
 PROXY_ENV = "TELEGRAM_PROXY"
@@ -149,9 +150,36 @@ def keyboard(rows: Sequence[Sequence[Dict[str, str]]]) -> Dict[str, Any]:
     return {"inline_keyboard": [list(row) for row in rows]}
 
 
+def label(text: str, room: int = BUTTON) -> str:
+    """*text* on one line for a button: whole when it fits, else cut (with …) at the last word
+    that fits; text without spaces, such as Chinese, is cut where the room ends."""
+    text = " ".join(str(text).split())
+    if len(text) <= room:
+        return text
+    cut = text[:room - 1]
+    if text[room - 1] != " " and " " in cut[room // 2:]:
+        cut = cut[:cut.rindex(" ")]
+    return cut.rstrip(" ,;:—–-") + "…"
+
+
+def _too_long(options: Sequence[str]) -> bool:
+    return any(len(" ".join(str(option).split())) > BUTTON for option in options)
+
+
+def options_in_full(options: Sequence[str]) -> str:
+    """The options numbered, for a decision's message, when one is too long for its button
+    (decision_buttons numbers the buttons then); "" when every option fits."""
+    if not _too_long(options):
+        return ""
+    return "\n".join(f"{n}. {' '.join(str(option).split())}" for n, option in enumerate(options, 1))
+
+
 def decision_buttons(decision_id: int, options: Sequence[str]) -> Dict[str, Any]:
-    """One button per option, one per row (long options stay readable)."""
-    return keyboard([[{"text": option[:60], "callback_data": f"{DECISION_PREFIX}{decision_id}:{index}"}]
+    """One button per option, one per row (long options stay readable). When an option is too long
+    for its button, the buttons are numbered, to match the options listed in the message."""
+    numbered = _too_long(options)
+    return keyboard([[{"text": label(f"{index + 1}. {option}" if numbered else option),
+                       "callback_data": f"{DECISION_PREFIX}{decision_id}:{index}"}]
                      for index, option in enumerate(options)])
 
 

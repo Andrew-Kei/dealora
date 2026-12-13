@@ -88,6 +88,15 @@ def test_a_decision_arrives_with_a_button_per_option(phone, store):
     assert len(phone.sent) == 1                         # asked twice, pushed once
 
 
+def test_an_option_too_long_for_its_button_is_listed_in_full_and_the_buttons_numbered(phone, store):
+    long = "Ship Monday 12-21 instead, and say it plainly: address in hand means it ships the same day"
+    ask("No address by Thursday", (long, "Hold the samples"), detail="They have not sent it.")
+    _, _, params = phone.sent[-1]
+    assert f"They have not sent it.\n\n1. {long}\n2. Hold the samples\n\nDora suggests: " in params["text"]
+    assert [row[0]["text"] for row in params["reply_markup"]["inline_keyboard"]] == [
+        "1. Ship Monday 12-21 instead, and say it plainly: address…", "2. Hold the samples"]
+
+
 def test_what_did_not_go_out_is_sent_again_when_the_network_is_back(phone, store):
     phone.down = True
     tool("report_to_boss", kind="notice", title="Acme replied", body="Interested.")

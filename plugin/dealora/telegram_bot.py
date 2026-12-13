@@ -61,7 +61,7 @@ def _tapped(query_id: str, shown: str, chat: str | None, message_id: Any, option
         return
     telegram.answer_button(target[0], query_id, shown)
     if option is not None and chat and message_id is not None:
-        picked = telegram.keyboard([[{"text": _say("picked", option=option)[:60], "callback_data": "dealora:picked"}]])
+        picked = telegram.keyboard([[{"text": telegram.label(_say("picked", option=option)), "callback_data": "dealora:picked"}]])
         try:
             telegram.call(target[0], "editMessageReplyMarkup", {"chat_id": chat, "message_id": message_id,
                                                                  "reply_markup": picked}, timeout=notifier.TIMEOUT)
