@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { Board, JobSummary } from './api'
-import { bossWords, eventLabel, resultJobId, systemEventId } from './conversation/events'
+import { bossWords, eventLabel, isRuntimeNotice, resultJobId, systemEventId } from './conversation/events'
 import { boundedLinks, employeeDay, isPast, pageLabel, setEmployeeTimeZone, since, span, when, zoneName } from './format'
 import {
   byUrgency,
@@ -282,6 +282,15 @@ describe('what reaches her without the boss typing it', () => {
   it('finds the job a returned result belongs to', () => {
     expect(resultJobId('Subagent Task Completed: [派工单 t_c473f6d0] 给 Blue Heron 写第一封信')).toBe('t_c473f6d0')
     expect(resultJobId('[ASYNC DELEGATION BATCH COMPLETE — deleg_45f752e8]')).toBeNull()
+  })
+
+  it("knows the runtime's notice that handed-out work came back, which the boss never wrote", () => {
+    expect(isRuntimeNotice('[ASYNC DELEGATION BATCH COMPLETE — deleg_45f752e8]\nA background fan-out unit …')).toBe(true)
+    expect(isRuntimeNotice('[ASYNC DELEGATION COMPLETE — deleg_45f752e8]\nTask …')).toBe(true)
+    expect(isRuntimeNotice('  [ASYNC DELEGATION TASK FAILED — deleg_45f752e8, task 2/3]')).toBe(true)
+    expect(isRuntimeNotice('A background fan-out unit you dispatched earlier — 3 subagent(s) — has finished')).toBe(true)
+    expect(isRuntimeNotice('我在想 [ASYNC DELEGATION BATCH COMPLETE] 是甚麼意思')).toBe(false)
+    expect(isRuntimeNotice('現在進度如何？')).toBe(false)
   })
 
   it('shows only what the boss typed for a message slipped in while she was busy', () => {

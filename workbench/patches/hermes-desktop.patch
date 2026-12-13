@@ -1287,6 +1287,43 @@ index 4d56c0e9f7..d4cdc47dfc 100644
        timerKey={`reasoning:${messageId}:${startIndex}`}
        timestamp={timestamp}
      >
+diff --git a/apps/desktop/src/components/assistant-ui/thread/response-group.tsx b/apps/desktop/src/components/assistant-ui/thread/response-group.tsx
+index c058ced6d7..66d17a3afe 100644
+--- a/apps/desktop/src/components/assistant-ui/thread/response-group.tsx
++++ b/apps/desktop/src/components/assistant-ui/thread/response-group.tsx
+@@ -1,6 +1,9 @@
+ import { ThreadPrimitive, useAuiState } from '@assistant-ui/react'
+ import { type ComponentProps, createContext, useMemo } from 'react'
+ 
++import { isRuntimeNotice } from '@/app/product/conversation/events'
++import { isProductShell } from '@/store/windows'
++
+ import { contentHasVisibleText, messageContentText, PROCESS_NOTIFICATION_RE } from './content'
+ 
+ interface GroupMessage {
+@@ -9,14 +12,20 @@ interface GroupMessage {
+   metadata?: { custom?: Record<string, unknown> }
+ }
+ 
+-/** Background deliveries continue the response without becoming human prompts. */
++/**
++ * Background deliveries continue the response without becoming human prompts.
++ * The product shell also knows the runtime's work-came-back notice when it
++ * arrives untyped on the user's side (after a compaction).
++ */
+ export function responseMessageRole(message: GroupMessage): string {
+   const custom = message.metadata?.custom
++  const text = message.role === 'user' ? messageContentText(message.content) : ''
+ 
+   const background =
+     message.role === 'system'
+       ? Boolean(custom?.asyncResult || custom?.asyncResultKind)
+-      : message.role === 'user' && PROCESS_NOTIFICATION_RE.test(messageContentText(message.content))
++      : message.role === 'user' &&
++        (PROCESS_NOTIFICATION_RE.test(text) || (isProductShell() && isRuntimeNotice(text)))
+ 
+   return background ? 'background' : message.role
+ }
 diff --git a/apps/desktop/src/components/assistant-ui/thread/status.tsx b/apps/desktop/src/components/assistant-ui/thread/status.tsx
 index d9ebf1575f..bfa060062d 100644
 --- a/apps/desktop/src/components/assistant-ui/thread/status.tsx
@@ -1396,15 +1433,15 @@ index 07dbfd3581..dc9385a18a 100644
  
  const ActiveThreadTimeline: FC = () => {
 diff --git a/apps/desktop/src/components/assistant-ui/thread/user-message.tsx b/apps/desktop/src/components/assistant-ui/thread/user-message.tsx
-index 212dc273dd..b70f6b6482 100644
+index 212dc273dd..1fa491a36a 100644
 --- a/apps/desktop/src/components/assistant-ui/thread/user-message.tsx
 +++ b/apps/desktop/src/components/assistant-ui/thread/user-message.tsx
 @@ -2,6 +2,8 @@ import { ActionBarPrimitive, BranchPickerPrimitive, MessagePrimitive, useAuiStat
  import { useStore } from '@nanostores/react'
  import { type FC, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
  
-+import { bossWords, systemEventId } from '@/app/product/conversation/events'
-+import { EventNotice } from '@/app/product/conversation/notices'
++import { bossWords, isRuntimeNotice, systemEventId } from '@/app/product/conversation/events'
++import { EventNotice, ResultNotice } from '@/app/product/conversation/notices'
  import { DirectiveContent } from '@/components/assistant-ui/directive-text'
  import { isAttachmentRef } from '@/components/assistant-ui/reference-kinds'
  import {
@@ -1430,7 +1467,7 @@ index 212dc273dd..b70f6b6482 100644
    const threadRunning = useAuiState(s => s.thread.isRunning)
  
    const latestUserId = useAuiState(s => {
-@@ -502,9 +508,25 @@ export const UserMessage: FC<{
+@@ -502,9 +508,40 @@ export const UserMessage: FC<{
    // Watch windows spectate a subagent run driven elsewhere — prompts can't be
    // edited, restored, or stopped from here. The bubble stays a button that
    // toggles the 2-line clamp so long prompts are still fully readable.
@@ -1450,6 +1487,21 @@ index 212dc273dd..b70f6b6482 100644
 +        data-slot="aui_user-message-root"
 +      >
 +        <EventNotice text={storedText} />
++      </MessagePrimitive.Root>
++    )
++  }
++
++  // The runtime's notice that handed-out work came back, delivered on the boss's
++  // side (and untyped once a long conversation was compacted): the same one line
++  // the typed notice gets, never a bubble as if the boss had written it.
++  if (product && isRuntimeNotice(storedText)) {
++    return (
++      <MessagePrimitive.Root
++        className="flex w-full min-w-0 flex-col items-stretch"
++        data-role="user"
++        data-slot="aui_user-message-root"
++      >
++        <ResultNotice text={storedText} />
 +      </MessagePrimitive.Root>
 +    )
 +  }

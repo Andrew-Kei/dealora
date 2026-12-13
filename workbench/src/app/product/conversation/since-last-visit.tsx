@@ -8,7 +8,7 @@ import { useEffect, useRef } from 'react'
 import { $unseenCount, $visitMark, markSeen } from '../last-visit'
 import { useProductText } from '../messages'
 
-import { systemEventId } from './events'
+import { isRuntimeNotice, systemEventId } from './events'
 
 interface Dated {
   content?: unknown
@@ -24,8 +24,9 @@ function textOf(message: Dated): string {
   return typeof first?.text === 'string' ? first.text : ''
 }
 
-/** True for a message the boss typed: on their side, and not an event the system delivered. */
-const fromBoss = (message: Dated) => message.role === 'user' && systemEventId(textOf(message)) === null
+/** True for a message the boss typed: on their side, and neither an event the system delivered nor the runtime's notice. */
+const fromBoss = (message: Dated) =>
+  message.role === 'user' && systemEventId(textOf(message)) === null && !isRuntimeNotice(textOf(message))
 
 /**
  * Drawn above the row that holds the first message after the mark. Messages
