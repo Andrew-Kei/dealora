@@ -291,8 +291,11 @@ def email_thread(args: dict, **kwargs: Any) -> str:
     company = _company(args.get("company"))
     keys = ("id", "direction", "kind", "from_addr", "from_name", "to_addr", "cc", "subject", "body", "in_reply_to",
             "status", "error", "intent", "sent_by", "attachments", "created_at")
-    return json_out(company=company["name"], emails=[{k: m.get(k) for k in keys if m.get(k) not in (None, "")}
-                                                     for m in store().thread(company["id"])])
+    emails = [{k: m.get(k) for k in keys if m.get(k) not in (None, "")} for m in store().thread(company["id"])]
+    for email in emails:
+        if email.get("direction") != "out":
+            email.pop("sent_by", None)       # only mail that went out was written by her or by the owner
+    return json_out(company=company["name"], emails=emails)
 
 
 @_guard

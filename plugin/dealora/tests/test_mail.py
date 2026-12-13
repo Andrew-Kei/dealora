@@ -356,6 +356,18 @@ def test_what_the_owner_writes_himself_is_recorded_and_she_is_told(store, compan
     assert sync(store, mailbox).run_once()["owner"] == 0                   # her own mail is not the owner's
 
 
+def test_who_wrote_it_is_shown_only_on_mail_that_went_out(store, company, mailbox, server):
+    first = call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
+    sync(store, mailbox).run_once()
+    server.put("INBOX", raw("buyer@acme.example", "owner@shop.example", "Re: 合作", "多少錢？",
+                            In_Reply_To=store.get_email(first["email_id"])["message_id"], message_id="<r1@acme.example>"))
+    server.put("Sent Messages", raw("owner@shop.example", "buyer@acme.example", "Re: 合作", "我打給你",
+                                    In_Reply_To="<r1@acme.example>", message_id="<own1@shop.example>"))
+    sync(store, mailbox).run_once()
+    thread = call("email_thread", company="acme-ltd")["emails"]
+    assert [(e["direction"], e.get("sent_by")) for e in thread] == [("out", "dora"), ("in", None), ("out", "owner")]
+
+
 def test_a_renumbered_folder_starts_again_from_now(store, company, mailbox, server):
     sync(store, mailbox).run_once()
     server.put("INBOX", raw("buyer@acme.example", "owner@shop.example", "Re", "x"))
