@@ -6,7 +6,9 @@
 #
 # When this checkout's workbench is a release's (nothing under workbench/ changed since the
 # release tag), that release's prebuilt bundle is downloaded; otherwise it is built from source,
-# which needs Node.js 26 and pnpm. A bundle already in place for the same release is kept.
+# which needs Node.js 26 and pnpm. A bundle already in place is kept when it is the same release's,
+# or was built here from the same source (the pinned upstream ref, src/, patches/ and build.sh),
+# or was supplied with DEALORA_WORKBENCH_TARBALL.
 #
 # Environment: DEALORA_VERSION (the release this checkout is, for a shallow clone where git cannot
 # tell), DEALORA_WORKBENCH_TARBALL (a bundle to use instead: a path or a URL).
@@ -16,7 +18,8 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$(dirname "$HERE")"
 OUT="$HERE/dist"
 NEW="$HERE/.dist-new"
-STAMP="$HERE/.dist-version"         # which release the bundle in dist is ("source" when built here)
+STAMP="$HERE/.dist-version"         # where the bundle in dist came from: a release tag, "source <fingerprint>"
+                                    # when built here, "bundle <path or URL>" when supplied
 GITHUB_REPO="Leonxu6/dealora"
 
 say() { printf '\033[36m→\033[0m %s\n' "$*"; }
@@ -24,7 +27,7 @@ say() { printf '\033[36m→\033[0m %s\n' "$*"; }
 build=0
 case "${1:-}" in
   --build) build=1 ;;
-  -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;   # the header
   "") ;;
   *) echo "unknown option: $1" >&2; exit 2 ;;
 esac
@@ -38,11 +41,23 @@ fi
 [ "$release" != main ] || release=""
 have="$(cat "$STAMP" 2>/dev/null || true)"
 
+# What a bundle built here is made from. A checkout that moved on (a pull on main, another branch)
+# builds again.
+source_print() {
+  (cd "$HERE" && find HERMES_REF patches src scripts/build.sh -type f ! -name .DS_Store -exec cksum {} + \
+    | LC_ALL=C sort -k 3 | cksum | cut -d " " -f 1)
+}
+
 tarball="${DEALORA_WORKBENCH_TARBALL:-}"
 if [ "$build" = 0 ] && [ -z "$tarball" ]; then
-  if [ -f "$OUT/index.html" ] && { [ -z "$release" ] || [ "$have" = "$release" ]; }; then
-    say "workbench: in place (${have:-built here})"
-    exit 0
+  if [ -f "$OUT/index.html" ]; then
+    if [ -n "$release" ] && [ "$have" = "$release" ]; then
+      say "workbench: in place ($have)"; exit 0
+    elif [ -z "$release" ] && [ "$have" = "source $(source_print)" ]; then
+      say "workbench: in place (built here from this source)"; exit 0
+    elif [ -z "$release" ] && [ "${have#bundle }" != "$have" ]; then
+      say "workbench: in place (${have#bundle })"; exit 0
+    fi
   fi
   [ -z "$release" ] || tarball="https://github.com/$GITHUB_REPO/releases/download/$release/dealora-workbench-$release.tar.gz"
 fi
@@ -57,7 +72,7 @@ if [ "$build" = 0 ] && [ -n "$tarball" ]; then
   fi
   if [ -f "$NEW/index.html" ]; then
     rm -rf "$OUT" && mv "$NEW" "$OUT"
-    echo "${release:-$tarball}" > "$STAMP"
+    if [ -n "$release" ]; then echo "$release" > "$STAMP"; else echo "bundle $tarball" > "$STAMP"; fi
     say "workbench: $OUT"
     exit 0
   fi
@@ -66,4 +81,4 @@ if [ "$build" = 0 ] && [ -n "$tarball" ]; then
 fi
 
 bash "$HERE/scripts/build.sh"
-echo source > "$STAMP"
+echo "source $(source_print)" > "$STAMP"

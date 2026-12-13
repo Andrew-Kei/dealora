@@ -482,7 +482,7 @@ The workbench is the desktop app from the runtime's repository with the develope
 
 | Script | What it does |
 |---|---|
-| [`get.sh`](../workbench/scripts/get.sh) | Puts a bundle in `workbench/dist`. One already there is kept if it is this release's, or if the checkout is not a release. Otherwise: the release's `dealora-workbench-<tag>.tar.gz` when nothing under `workbench/` changed since the tag, else a build (`--build` forces one). `DEALORA_WORKBENCH_TARBALL` supplies a bundle. |
+| [`get.sh`](../workbench/scripts/get.sh) | Puts a bundle in `workbench/dist`. One already there is kept if it is this release's, if it was built here from the same source (the pinned upstream ref, `src/`, `patches/` and `build.sh`, fingerprinted in `workbench/.dist-version`), or if it was supplied. Otherwise: the release's `dealora-workbench-<tag>.tar.gz` when nothing under `workbench/` changed since the tag, else a build (`--build` forces one). `DEALORA_WORKBENCH_TARBALL` supplies a bundle. |
 | [`build.sh`](../workbench/scripts/build.sh) | Sparse checkout at `HERMES_REF` into `workbench/.build/hermes`, `src/` copied over `apps/desktop/src`, the patch applied, the upstream web build, output to `workbench/dist`. `--test` adds the type check and our tests. Needs Node.js 26+ and pnpm 12. |
 | [`sync-from-fork.sh`](../workbench/scripts/sync-from-fork.sh), [`sync-to-fork.sh`](../workbench/scripts/sync-to-fork.sh) | Move committed work between this folder and a full upstream checkout. |
 
