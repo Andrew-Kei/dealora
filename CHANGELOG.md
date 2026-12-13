@@ -17,7 +17,7 @@ simulated market is gone.
   sent; a refused password stops all mail and tells you once. For testing, `mail_allowlist` limits who her
   emails may go to (see CONTRIBUTING.md).
 - **Replies read from your mailbox,** every 90 seconds, without marking anything read: replies to her
-  emails and mail from the companies on her list become events for her; other mail is passed over. A
+  emails and mail from the companies she has written to become events for her; other mail is passed over. A
   bounce sends the company back to "find a contact"; when you answer a prospect yourself (she reads your
   Sent folder), she does not answer again.
 - **Your phone.** `dealora telegram` connects a bot of yours and pairs it with your account; `dealora

@@ -17,7 +17,7 @@ How Dealora is meant to be run, so you can judge an issue against it:
   start it from holds the workbench password, and whatever else you put there.)
 - Her emails go out from the owner's mailbox without anyone approving them: plain text, one recipient each,
   only on working days 9:00–18:00 and at most 30 first emails a day unless the owner changes that. Reading,
-  she keeps only mail that answers hers or comes from the companies on her list, and marks nothing read.
+  she keeps only mail that answers hers or comes from the companies she has written to, and marks nothing read.
 - On Telegram she answers only the owner's account, and on WhatsApp only the owner's number; messages from
   anyone else are dropped. Her WhatsApp bridge listens on 127.0.0.1 only.
 - A check at the tool boundary refuses shell commands, code and file paths that touch the databases, the

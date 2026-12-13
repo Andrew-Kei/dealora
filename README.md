@@ -236,8 +236,8 @@ sent. A refused password stops all mail until you bind the mailbox again (provid
 repeated failed sign-ins), and you are told once.
 
 Of the new mail, only what belongs to her work is kept: replies to her emails (matched by their threading
-headers) and mail from people at the companies on her list. Everything else is passed over without being
-stored or shown to her. Nothing is marked as read, and how far the mailbox has been checked is remembered by
+headers) and mail from people at the companies she has written to. Everything else is passed over without
+being stored or shown to her. Nothing is marked as read, and how far the mailbox has been checked is remembered by
 message number, so a restart checks nothing twice. A bounce retires the address and sends the company back
 to "find a contact". She also reads your Sent folder: when you answer a prospect from your own mail program,
 she knows, and does not answer again. → [`mail/`](plugin/dealora/mail) · [`mailer.py`](plugin/dealora/mailer.py)
@@ -303,7 +303,7 @@ behind one switch. The app upstream moves fast; moving to its next release is a 
 [`workbench/`](workbench)
 
 **By the numbers:** 20 tools · 9 lifecycle hooks · 2 middlewares · 23 workbench RPC methods ·
-529 tests (435 Python, 94 TypeScript).
+533 tests (439 Python, 94 TypeScript).
 
 ## Cost and safety
 
