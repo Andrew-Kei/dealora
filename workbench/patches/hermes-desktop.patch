@@ -1010,7 +1010,7 @@ index 9f6383c226..57b85fa6a7 100644
      return text
    }
 diff --git a/apps/desktop/src/components/assistant-ui/thread/assistant-message.tsx b/apps/desktop/src/components/assistant-ui/thread/assistant-message.tsx
-index 1c9f4a2cd2..c6dca564a2 100644
+index 1c9f4a2cd2..4b4972f81a 100644
 --- a/apps/desktop/src/components/assistant-ui/thread/assistant-message.tsx
 +++ b/apps/desktop/src/components/assistant-ui/thread/assistant-message.tsx
 @@ -21,6 +21,7 @@ import {
@@ -1042,7 +1042,20 @@ index 1c9f4a2cd2..c6dca564a2 100644
              </MessagePrimitive.Error>
            </div>
            <MessageTimelineTimestamp className="px-(--message-text-indent) pt-0.5" suppressIfDuplicatePart />
-@@ -1358,6 +1364,8 @@ const AssistantActionBar: FC<MessageActionProps & { durationS?: number }> = ({
+@@ -354,8 +360,10 @@ const AssistantMessageBody: FC<AssistantMessageProps & { collapsedNotice?: null
+               />
+             )}
+           {/* Last thing in the turn — under the action bar, the way Cursor ends a
+-          turn on its summary rather than burying it above the controls. */}
+-          <SettledChangedFiles />
++          turn on its summary rather than burying it above the controls. Not in the
++          product shell: it has no Review pane to open, and her file names mean
++          nothing to the boss. */}
++          {isProductShell() ? null : <SettledChangedFiles />}
+           <StreamingMarker />
+         </>
+       )}
+@@ -1358,6 +1366,8 @@ const AssistantActionBar: FC<MessageActionProps & { durationS?: number }> = ({
    const copy = t.assistant.thread
    const { reload: reloadMessage, disabled: reloadDisabled } = useActionBarReload()
    const touch = useStore($touchPointer)
@@ -1051,7 +1064,7 @@ index 1c9f4a2cd2..c6dca564a2 100644
  
    const [pickerOpen, setPickerOpen] = useState(false)
    const { enabled: reactionsEnabled, react, reactions: shownReactions } = useMessageReactions(messageId, 'assistant')
-@@ -1387,7 +1395,8 @@ const AssistantActionBar: FC<MessageActionProps & { durationS?: number }> = ({
+@@ -1387,7 +1397,8 @@ const AssistantActionBar: FC<MessageActionProps & { durationS?: number }> = ({
      [react]
    )
  
@@ -1061,7 +1074,7 @@ index 1c9f4a2cd2..c6dca564a2 100644
      ? () => {
          triggerHaptic('selection')
          onBranchInNewChat(messageId)
-@@ -1406,7 +1415,7 @@ const AssistantActionBar: FC<MessageActionProps & { durationS?: number }> = ({
+@@ -1406,7 +1417,7 @@ const AssistantActionBar: FC<MessageActionProps & { durationS?: number }> = ({
  
    return (
      <div className="relative flex w-full shrink-0 items-center justify-end gap-1.5">
@@ -1070,7 +1083,7 @@ index 1c9f4a2cd2..c6dca564a2 100644
          <span
            className="mr-auto select-none px-0.5 text-[0.6875rem] leading-5 tabular-nums text-muted-foreground"
            data-slot="aui_turn-duration"
-@@ -1436,17 +1445,22 @@ const AssistantActionBar: FC<MessageActionProps & { durationS?: number }> = ({
+@@ -1436,17 +1447,22 @@ const AssistantActionBar: FC<MessageActionProps & { durationS?: number }> = ({
              </TooltipIconButton>
            )}
            {copyButton}
@@ -1099,7 +1112,7 @@ index 1c9f4a2cd2..c6dca564a2 100644
            <div className="aui-message-actions-touch items-center justify-end gap-1">
              {copyButton}
              <ActionsMenu
-@@ -1499,7 +1513,7 @@ const AssistantActionBar: FC<MessageActionProps & { durationS?: number }> = ({
+@@ -1499,7 +1515,7 @@ const AssistantActionBar: FC<MessageActionProps & { durationS?: number }> = ({
            clicking it reopens the picker to switch or retract. Outside
            ActionBarPrimitive.Root so a landed reaction doesn't ride the bar's
            hover opacity. */}
