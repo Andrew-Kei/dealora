@@ -3,9 +3,12 @@
 
     lines.py <profile home> KEY [NAME=VALUE ...] [--lang zh-hant|zh|en]
     lines.py <profile home> language
+    lines.py <profile home> menu
 
-prints one line (or, for "installed", the closing block) with its {NAME}s filled in; "language"
-prints only her language. Her language is the one the boss chose: in the workbench (kept in her
+prints one line (or, for "installed" and "help", a block) with its {NAME}s filled in; "language"
+prints only her language (DEALORA_LANGUAGE, when set, comes first: the installer and setup set it
+to the language just chosen, before it is saved); "menu" prints what `dealora` with no command shows, as KEY<tab>TEXT
+lines (her language and company first). Her language is the one the boss chose: in the workbench (kept in her
 records), else in the setup wizard (her company profile); before either, the terminal's. The setup
 wizard and the binders (dealora model, mail, telegram, whatsapp) carry their own texts, and are
 told this language. `dealora doctor` and the maintenance commands (logs, service files, uninstall)
@@ -18,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sqlite3
 import sys
@@ -32,14 +36,14 @@ from bindkit import LANGUAGES, language, phrase  # noqa: E402
 TEXT: dict[str, dict[str, str]] = {
     # employee/setup.sh
     "creating": {
-        "zh-hant": "為她建立 Hermes 設定檔 {profile}。",
-        "zh": "为她创建 Hermes 配置 {profile}。",
-        "en": "Creating her Hermes profile, {profile}.",
+        "zh-hant": "為她準備工作空間（Hermes 設定檔 {profile}）",
+        "zh": "为她准备工作空间（Hermes 配置 {profile}）",
+        "en": "Making her a workspace (Hermes profile {profile})",
     },
     "setting_up": {
-        "zh-hant": "正在寫她的職位說明、技能和設定，不用一分鐘。",
-        "zh": "正在写她的职位说明、技能和设置，不到一分钟。",
-        "en": "Writing her job description, skills and settings: under a minute.",
+        "zh-hant": "寫她的職位說明、技能和設定",
+        "zh": "写她的职位说明、技能和设置",
+        "en": "Writing her job description, skills and settings",
     },
     "upgrade_running": {
         "zh-hant": "她正在工作：先讓她停下（dealora stop），再執行一次 setup。"
@@ -155,9 +159,14 @@ TEXT: dict[str, dict[str, str]] = {
         "en": "No workbench in {folder}: she works, but there is nothing to open (see dealora doctor).",
     },
     "starting": {
-        "zh-hant": "正在讓她開工（記錄寫在 {log}）。",
-        "zh": "正在让她开工（日志写在 {log}）。",
-        "en": "Starting her (log: {log}).",
+        "zh-hant": "正在讓她開工",
+        "zh": "正在让她开工",
+        "en": "Starting her",
+    },
+    "start_log": {
+        "zh-hant": "她的記錄：{log}",
+        "zh": "她的日志：{log}",
+        "en": "Her log: {log}",
     },
     "gateway_stopped": {
         "zh-hant": "她在啟動時停了下來，請看 dealora logs。",
@@ -410,24 +419,125 @@ TEXT: dict[str, dict[str, str]] = {
         "en": "She is running the old version: dealora restart, for the new one to take over.",
     },
     "installed": {
-        "zh-hant": "\n  Dealora 裝好了。\n"
+        "zh-hant": "\n  Dealora 裝好了。以後在終端機裏：\n"
+                   "    dealora           主選單：打開工作台、看她的進展、連接手機、改設定\n"
                    "    dealora open      打開工作台（每次一條新的登入連結）\n"
                    "    dealora status    她今天做了甚麼、花了多少、甚麼在等你\n"
-                   "    dealora stop      讓她停下；dealora start 讓她再開工\n"
-                   "    dealora doctor    檢查安裝\n"
+                   "    dealora help      所有命令\n"
                    "  找不到 dealora 命令的話，開一個新的終端機視窗，或把 ~/.local/bin 加進 PATH。",
-        "zh": "\n  Dealora 装好了。\n"
+        "zh": "\n  Dealora 装好了。以后在终端里：\n"
+              "    dealora           主菜单：打开工作台、看她的进展、连接手机、改设置\n"
               "    dealora open      打开工作台（每次一条新的登录链接）\n"
               "    dealora status    她今天做了什么、花了多少、什么在等你\n"
-              "    dealora stop      让她停下；dealora start 让她再开工\n"
-              "    dealora doctor    检查安装\n"
+              "    dealora help      所有命令\n"
               "  找不到 dealora 命令的话，开一个新的终端窗口，或把 ~/.local/bin 加进 PATH。",
-        "en": "\n  Dealora is installed.\n"
+        "en": "\n  Dealora is installed. From now on, in a terminal:\n"
+              "    dealora           the menu: her workbench, how she is doing, your phone, settings\n"
               "    dealora open      the workbench (a new sign-in link each time)\n"
               "    dealora status    what she did today, what she spent, what waits for you\n"
-              "    dealora stop      stop her;  dealora start to start her again\n"
-              "    dealora doctor    check the installation\n"
+              "    dealora help      every command\n"
               "  If the dealora command is not found, open a new terminal or add ~/.local/bin to PATH.",
+    },
+    # bin/dealora with no command: the menu
+    "home_working": {
+        "zh-hant": "她正在為 {company} 工作",
+        "zh": "她正在为 {company} 工作",
+        "en": "At work for {company}",
+    },
+    "home_stopped": {
+        "zh-hant": "她現在沒有在工作（{company}）",
+        "zh": "她现在没有在工作（{company}）",
+        "en": "Not at work right now ({company})",
+    },
+    "home_new": {
+        "zh-hant": "還沒有設定她：先回答幾個問題，大約五分鐘。",
+        "zh": "还没有设置她：先回答几个问题，大约五分钟。",
+        "en": "She is not set up yet: a few questions, about five minutes.",
+    },
+    "home_ask": {
+        "zh-hant": "想做甚麼？（↑ ↓ 選，Enter 確定）",
+        "zh": "想做什么？（↑ ↓ 选，回车确定）",
+        "en": "What would you like to do? (↑ ↓, then Enter)",
+    },
+    "menu_setup": {"zh-hant": "開始設定", "zh": "开始设置", "en": "Set her up"},
+    "menu_open": {"zh-hant": "打開工作台", "zh": "打开工作台", "en": "Open her workbench"},
+    "menu_start": {"zh-hant": "讓她開工", "zh": "让她开工", "en": "Start her"},
+    "menu_status": {"zh-hant": "看看她今天做了甚麼、花了多少", "zh": "看看她今天做了什么、花了多少",
+                    "en": "What she did today, and what she spent"},
+    "menu_phone": {"zh-hant": "連接手機：Telegram 或 WhatsApp", "zh": "连接手机：Telegram 或 WhatsApp",
+                   "en": "Connect your phone: Telegram or WhatsApp"},
+    "menu_model": {"zh-hant": "換她用的模型", "zh": "换她用的模型", "en": "Change her model"},
+    "menu_mail": {"zh-hant": "換她寫信用的郵箱", "zh": "换她写信用的邮箱", "en": "Change the mailbox she writes from"},
+    "menu_again": {"zh-hant": "重新走一遍設定", "zh": "重新走一遍设置", "en": "Go through setup again"},
+    "menu_doctor": {"zh-hant": "檢查安裝", "zh": "检查安装", "en": "Check the installation"},
+    "menu_stop": {"zh-hant": "讓她停下", "zh": "让她停下", "en": "Stop her"},
+    "menu_help": {"zh-hant": "所有命令", "zh": "所有命令", "en": "Every command"},
+    "menu_quit": {"zh-hant": "離開", "zh": "退出", "en": "Quit"},
+    "phone_ask": {"zh-hant": "連接哪一個？", "zh": "连接哪一个？", "en": "Which one?"},
+    "help": {
+        "zh-hant": "用法：dealora [命令]      不帶命令：主選單\n"
+                   "\n"
+                   "開始\n"
+                   "  setup                    設定嚮導：語言、模型、郵箱、公司、手機（隨時可以重跑）\n"
+                   "每天\n"
+                   "  open                     打開工作台（每次一條新的登入連結）\n"
+                   "  status                   她今天做了甚麼、花了多少、甚麼在等你\n"
+                   "  pause | resume           暫停（她只回你的話，不發信）| 繼續\n"
+                   "連接\n"
+                   "  model                    換她用的模型（哪一家、key、哪個模型）\n"
+                   "  mail                     綁定你的郵箱：她從這裏、以你的名義寫信\n"
+                   "  telegram                 連接 Telegram：她在手機上找你，你也能在手機上給她派活\n"
+                   "  whatsapp                 連接 WhatsApp（用一個備用號碼）\n"
+                   "運行\n"
+                   "  start | stop | restart   讓她開工 | 停下 | 重新開工（改了設定之後）\n"
+                   "  service install|remove   登入電腦後她自己開工 | 不要這樣\n"
+                   "  logs [-f]                她的運行記錄\n"
+                   "維護\n"
+                   "  doctor                   逐項檢查安裝\n"
+                   "  hermes ...               執行環境 Hermes Agent 自己的命令（進階）\n"
+                   "  uninstall                刪除裝在 ~/.dealora 的一切",
+        "zh": "用法：dealora [命令]      不带命令：主菜单\n"
+              "\n"
+              "开始\n"
+              "  setup                    设置向导：语言、模型、邮箱、公司、手机（随时可以重跑）\n"
+              "每天\n"
+              "  open                     打开工作台（每次一条新的登录链接）\n"
+              "  status                   她今天做了什么、花了多少、什么在等你\n"
+              "  pause | resume           暂停（她只回你的话，不发信）| 继续\n"
+              "连接\n"
+              "  model                    换她用的模型（哪一家、key、哪个模型）\n"
+              "  mail                     绑定你的邮箱：她从这里、以你的名义写信\n"
+              "  telegram                 连接 Telegram：她在手机上找你，你也能在手机上给她派活\n"
+              "  whatsapp                 连接 WhatsApp（用一个备用号码）\n"
+              "运行\n"
+              "  start | stop | restart   让她开工 | 停下 | 重新开工（改了设置之后）\n"
+              "  service install|remove   登录电脑后她自己开工 | 不要这样\n"
+              "  logs [-f]                她的运行日志\n"
+              "维护\n"
+              "  doctor                   逐项检查安装\n"
+              "  hermes ...               运行环境 Hermes Agent 自己的命令（高级）\n"
+              "  uninstall                删除装在 ~/.dealora 的一切",
+        "en": "Usage: dealora [command]      no command: the menu\n"
+              "\n"
+              "Getting started\n"
+              "  setup                    the wizard: language, model, mailbox, company, phone (run it again any time)\n"
+              "Every day\n"
+              "  open                     her workbench (a new sign-in link each time)\n"
+              "  status                   what she did today, what she spent, what waits for you\n"
+              "  pause | resume           she only answers you and sends nothing | she carries on\n"
+              "Connections\n"
+              "  model                    the model she thinks with (provider, key, model)\n"
+              "  mail                     your mailbox: she writes from it, in your name\n"
+              "  telegram                 Telegram: she reaches you on your phone, and you can give her work there\n"
+              "  whatsapp                 WhatsApp instead, or as well (from a spare number)\n"
+              "Running her\n"
+              "  start | stop | restart   start her | stop her | start her again (after a settings change)\n"
+              "  service install|remove   she starts by herself when you log in | she does not\n"
+              "  logs [-f]                her log\n"
+              "Looking after it\n"
+              "  doctor                   check the installation, step by step\n"
+              "  hermes ...               the runtime's own command, Hermes Agent (advanced)\n"
+              "  uninstall                remove everything in ~/.dealora",
     },
 }
 
@@ -468,6 +578,26 @@ def boss_language(home: Path) -> str:
     return language(chosen_language(home))
 
 
+# What `dealora` with no command shows, in one call: her language, her company, and its lines.
+MENU = ("home_working", "home_stopped", "home_new", "home_ask", "menu_setup", "menu_open", "menu_start",
+        "menu_status", "menu_phone", "menu_model", "menu_mail", "menu_again", "menu_doctor", "menu_stop",
+        "menu_help", "menu_quit", "phone_ask")
+
+
+def company_name(home: Path) -> str:
+    try:
+        company = json.loads((home / "employee" / "company.json").read_text(encoding="utf-8")).get("company")
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return str(company.get("name") or "") if isinstance(company, dict) else ""
+
+
+def menu(home: Path, lang: str) -> list[str]:
+    """KEY<tab>TEXT lines: language, company (empty before setup), then each line of MENU."""
+    company = company_name(home)
+    return [f"language\t{lang}", f"company\t{company}"] + [f"{key}\t{line(key, lang, company=company)}" for key in MENU]
+
+
 # A space between two Chinese characters (around a Chinese company name, say): spaces belong only
 # between Chinese and Latin text.
 _CJK_SPACE = re.compile(r"(?<=[\u3000-\u9fff\uff00-\uffef]) (?=[\u3000-\u9fff\uff00-\uffef])")
@@ -486,13 +616,17 @@ def stage(name: str, lang: str) -> str:
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("home", type=Path, help="her profile home")
-    parser.add_argument("key", choices=sorted([*TEXT, "language"]))
+    parser.add_argument("key", choices=sorted([*TEXT, "language", "menu"]))
     parser.add_argument("values", nargs="*", metavar="NAME=VALUE")
     parser.add_argument("--lang", choices=LANGUAGES, help="this language, not hers")
     args = parser.parse_args(argv)
-    lang = args.lang or boss_language(args.home.expanduser())
+    given = os.environ.get("DEALORA_LANGUAGE")
+    lang = args.lang or (given if given in LANGUAGES else None) or boss_language(args.home.expanduser())
     if args.key == "language":
         print(lang)
+        return 0
+    if args.key == "menu":
+        print("\n".join(menu(args.home.expanduser(), lang)))
         return 0
     values = dict(item.split("=", 1) for item in args.values if "=" in item)
     print(line(args.key, lang, **values))

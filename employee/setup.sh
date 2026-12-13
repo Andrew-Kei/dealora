@@ -48,8 +48,12 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --preset|--answers|--set)
       [ $# -ge 2 ] || { echo "$1 needs a value" >&2; exit 2; }
-      ASK_ARGS+=("$1" "$2"); shift ;;
-    --preset=*|--answers=*|--set=*|--again) ASK_ARGS+=("$1") ;;
+      ASK_ARGS+=("$1" "$2")
+      case "$1:$2" in --set:boss_language=*) export DEALORA_LANGUAGE="${2#*=}" ;; esac
+      shift ;;
+    --preset=*|--answers=*|--set=*|--again)
+      ASK_ARGS+=("$1")
+      case "$1" in --set=boss_language=*) export DEALORA_LANGUAGE="${1#--set=boss_language=}" ;; esac ;;
     --yes) ASK_ARGS+=("$1"); ASK=0 ;;
     --no-mail) WIZARD_ARGS+=(--no-mail) ;;
     --no-phone) WIZARD_ARGS+=(--no-phone) ;;
@@ -61,7 +65,14 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-say() { printf '\033[36m→\033[0m %s\n' "$*"; }
+# How it looks on a terminal (colours only there): employee/brand.sh.
+# shellcheck source=brand.sh
+. "$REPO/employee/brand.sh"
+dl_init
+say() { printf '%s→%s %s\n' "$DL_ACCENT" "$DL_R" "$*"; }
+ok() { dl_ok "$@"; }
+warn() { dl_warn "$@"; }
+SETUP_LOG="$ROOT/logs/dealora-setup.log"          # what the runtime prints while she is set up
 # The runtime, run from /tmp. Its Docker image ships without pnpm, which nothing in that image runs
 # (the image's own Dockerfile says so), and the runtime's install check reports it on every command.
 # That one line is dropped, so a setup in Docker does not print it forty times; everything else comes
@@ -108,11 +119,15 @@ find_python() {
 PY="$(find_python)" || { echo "Python 3.9 or newer is needed" >&2; exit 1; }
 onboard() { "$PY" "$REPO/employee/onboard.py" "$@"; }
 # A line in the boss's language (employee/lines.py; before she has chosen one, the terminal's):
-# tell say|echo KEY [NAME=VALUE...].
-tell() {
-  local how="$1" text; shift
+# tell say|echo KEY [NAME=VALUE...], or the line alone: told KEY [NAME=VALUE...].
+told() {
+  local text
   text="$("$PY" "$REPO/employee/lines.py" "$HOME_DIR" "$@" 2>/dev/null)" || text=""
-  "$how" "${text:-$1}"
+  printf '%s\n' "${text:-$1}"
+}
+tell() {
+  local how="$1"; shift
+  "$how" "$(told "$@")"
 }
 answer() { onboard get "$HOME_DIR" "$1"; }
 
@@ -139,9 +154,10 @@ FIRST=0
 STARTER="$HOME_DIR/employee/starter-soul"
 soul_print() { cksum < "$HOME_DIR/SOUL.md" 2>/dev/null || true; }
 if [ ! -d "$HOME_DIR" ]; then
-  tell say creating profile="$PROFILE"
+  dl_spin "$(told creating profile="$PROFILE")" "" "$SETUP_LOG"
   run_hermes profile create "$PROFILE" --description "AI sales employee: finds customers, researches them, writes to them and follows up, around the clock" >/dev/null
   mkdir -p "$HOME_DIR/employee" && soul_print > "$STARTER"
+  dl_done 0
 fi
 
 # Her model from the environment, while she has none that works (scripts, Docker).
@@ -164,7 +180,6 @@ else
   onboard ask "$HOME_DIR" ${ASK_ARGS[@]+"${ASK_ARGS[@]}"}
 fi
 
-tell say setting_up
 if [ "$FIRST" = 1 ] && [ -s "$STARTER" ] && [ "$(soul_print)" = "$(cat "$STARTER")" ]; then
   rm -f -- "$HOME_DIR/SOUL.md"
 fi
@@ -210,6 +225,10 @@ if [ -e "$DATA_DIR/webhook.json" ] || [ -n "$(job_id "dealora-simulator (test)")
   cfg plugins.entries.dealora.settings.send_window business_hours
 fi
 mkdir -p "$HOME_DIR/desk/companies" "$HOME_DIR/desk/market" "$HOME_DIR/desk/reviews" "$HOME_DIR/desk/worklog"
+
+# Everything from here to her prompts' refresh is quiet: one line that turns while it runs (it stops
+# with the script at a failure, as set -e has it).
+dl_spin "$(told setting_up)" "" "$SETUP_LOG"
 
 # The dealora plugin, linked from this repo.
 mkdir -p "$HOME_DIR/plugins"
@@ -326,16 +345,18 @@ if [ -n "${WEBAPP_PUBLIC_URL:-}" ]; then host_cfg webapp.public_url "$WEBAPP_PUB
 # A conversation keeps the instructions it was created with. This asks every continuing one
 # (the main session above all) to rebuild them from the current SOUL.md and skills on its next turn.
 run_hermes -p "$PROFILE" sessions refresh-prompts >/dev/null 2>&1 || true
+dl_done 0
 
 # What she still lacks (the wizard offered both).
-model_ready || tell say no_model
+# From the installer, its own last word says what to run first.
+[ -n "${DEALORA_FROM_INSTALL:-}" ] || model_ready || tell warn no_model
 mail_bound() {
   grep -q '^EMAIL_PASSWORD=.\+' "$HOME_DIR/.env" 2>/dev/null \
     && run_hermes -p "$PROFILE" config get plugins.entries.dealora.settings.mail_address 2>/dev/null | grep -q '@'
 }
-mail_bound || tell say no_mail
+mail_bound || tell warn no_mail
 
-tell say ready company="$(answer company.name)"
+tell ok ready company="$(answer company.name)"
 if [ -e "$HOME_DIR/gateway.parked" ]; then
   say "the profile is parked: remove $HOME_DIR/gateway.parked before the gateway should serve it"
 fi

@@ -69,6 +69,27 @@ def test_her_language_alone_from_the_command_line(tmp_path, monkeypatch, capsys)
     assert capsys.readouterr().out == "zh-hant\n"
 
 
+def test_a_language_just_chosen_speaks_before_it_is_saved(tmp_path, monkeypatch, capsys):
+    (tmp_path / "employee").mkdir()
+    (tmp_path / "employee" / "company.json").write_text('{"boss_language": "en"}', encoding="utf-8")
+    monkeypatch.setenv("DEALORA_LANGUAGE", "zh")               # install.sh asked it first
+    lines.main([str(tmp_path), "language"])
+    assert capsys.readouterr().out == "zh\n"
+    monkeypatch.setenv("DEALORA_LANGUAGE", "klingon")
+    lines.main([str(tmp_path), "language"])
+    assert capsys.readouterr().out == "en\n"
+
+
+def test_the_menu_is_one_call_with_her_language_and_company(tmp_path, capsys):
+    (tmp_path / "employee").mkdir()
+    (tmp_path / "employee" / "company.json").write_text(
+        '{"boss_language": "zh-hant", "company": {"name": "港島咖啡"}}', encoding="utf-8")
+    lines.main([str(tmp_path), "menu"])
+    menu = dict(line.split("\t", 1) for line in capsys.readouterr().out.splitlines())
+    assert menu["language"] == "zh-hant" and menu["company"] == "港島咖啡"
+    assert menu["home_working"] == "她正在為港島咖啡工作" and set(lines.MENU) < set(menu)
+
+
 def test_the_binders_are_told_her_language_as_the_lines_find_it():
     # Her answers file alone would say "zh" before anything was chosen, and miss a language chosen
     # in the workbench.
@@ -87,15 +108,18 @@ def test_customer_stages_have_the_workbenchs_names():
     assert lines.stage("someday", "zh") == "someday"
 
 
-# `tell HOW KEY NAME=VALUE...` in bin/dealora and employee/setup.sh, `line KEY` in install.sh.
-TELL = re.compile(r"\btell (?:say|warn|die|echo|ok|info|bad) ([a-z_]+)((?: [a-z]+=\S+)*)")
-LINE = re.compile(r"\bline ([a-z_]+)\b")
+# `tell HOW KEY NAME=VALUE...` and `told KEY NAME=VALUE...` in bin/dealora and employee/setup.sh,
+# `line KEY` in install.sh.
+TELL = re.compile(r"\b(?:tell (?:say|warn|die|echo|ok|info|bad)|told) ([a-z_]+)((?: [a-z]+=[^\s)]+)*)")
+LINE = re.compile(r"(?:^|\$\()line ([a-z_]+)\b", re.M)
+MODES = {"language", "menu"}          # lines.py's other answers: her language, the menu's lines
 
 
 @pytest.mark.parametrize("script", ["bin/dealora", "employee/setup.sh", "install.sh"])
 def test_the_scripts_use_lines_that_exist_with_the_values_they_need(script):
     text = (REPO / script).read_text(encoding="utf-8")
-    calls = [(m.group(1), set(re.findall(r" ([a-z]+)=", m.group(2)))) for m in TELL.finditer(text)]
+    calls = [(m.group(1), set(re.findall(r" ([a-z]+)=", m.group(2)))) for m in TELL.finditer(text)
+             if m.group(1) not in MODES]
     if script == "install.sh":
         calls = [(key, set()) for key in LINE.findall(text) if key != "KEY"]
     assert calls, f"{script} prints no line through the table"

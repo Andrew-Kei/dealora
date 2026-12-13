@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # dealora: set up, run and look after an AI sales employee.
 #
+#   dealora                                          on a terminal: her logo, how she is, and a menu of what
+#                                                    to do next (arrow keys); elsewhere: dealora help
+#   dealora help                                     every command, in the boss's language
 #   dealora setup [--again] [...]                    the wizard: your language, her model, your mailbox,
 #                                                    your company; then she starts
 #   dealora model                                    choose the model she thinks with (provider, key, model)
@@ -38,12 +41,16 @@ REPO="$(cd "$(dirname "$self")/.." && pwd)"
 DEALORA_HOME="${DEALORA_HOME:-$HOME/.dealora}"
 CONF="$DEALORA_HOME/dealora.env"
 
-say() { printf '\033[36m→\033[0m %s\n' "$*"; }
-ok() { printf '  \033[32m✓\033[0m %s\n' "$*"; }
-bad() { printf '  \033[31m✗\033[0m %s\n' "$*"; PROBLEMS=$((PROBLEMS + 1)); }
-warn() { printf '  \033[33m!\033[0m %s\n' "$*"; }
+# How it looks on a terminal (colours only there): employee/brand.sh.
+# shellcheck source=../employee/brand.sh
+. "$REPO/employee/brand.sh"
+dl_init
+say() { printf '%s→%s %s\n' "$DL_ACCENT" "$DL_R" "$*"; }
+ok() { printf '  %s✓%s %s\n' "$DL_GREEN" "$DL_R" "$*"; }
+bad() { printf '  %s✗%s %s\n' "$DL_RED" "$DL_R" "$*"; PROBLEMS=$((PROBLEMS + 1)); }
+warn() { printf '  %s!%s %s\n' "$DL_YELLOW" "$DL_R" "$*"; }
 info() { printf '  · %s\n' "$*"; }
-die() { printf '\033[31m✗\033[0m %s\n' "$*" >&2; exit 1; }
+die() { printf '%s✗%s %s\n' "$DL_RED" "$DL_R" "$*" >&2; exit 1; }
 usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$self"; }   # the header
 
 # Settings install.sh recorded: KEY=VALUE lines, read as text (never run).
@@ -57,12 +64,11 @@ while [ $# -gt 0 ]; do
     --hermes-home=*) ROOT="${1#*=}"; shift ;;
     --profile) [ $# -ge 2 ] || die "--profile needs a name"; PROFILE="$2"; shift 2 ;;
     --profile=*) PROFILE="${1#*=}"; shift ;;
-    -h|--help|help) usage; exit 0 ;;
+    -h|--help) set -- help ;;
     *) break ;;
   esac
 done
-[ $# -gt 0 ] || { usage; exit 0; }
-COMMAND="$1"; shift
+if [ $# -gt 0 ]; then COMMAND="$1"; shift; else COMMAND=home; fi
 
 ROOT="${ROOT:-$DEALORA_HOME/hermes}"
 case "$ROOT" in \~*) ROOT="$HOME${ROOT#\~}" ;; esac
@@ -103,11 +109,15 @@ find_python() {
 # A line in the boss's language (employee/lines.py: the language she was set up in, else the
 # terminal's): tell say|warn|die|echo|ok|info KEY [NAME=VALUE...]. The doctor speaks English.
 LINES_PY=""
-tell() {
-  local how="$1" text=""; shift
+told() {    # the line itself: told KEY [NAME=VALUE...]
+  local text=""
   [ -n "$LINES_PY" ] || LINES_PY="$(find_python || echo none)"
   [ "$LINES_PY" = none ] || text="$("$LINES_PY" "$REPO/employee/lines.py" "$PROFILE_HOME" "$@" 2>/dev/null)" || text=""
-  "$how" "${text:-$1}"
+  printf '%s\n' "${text:-$1}"
+}
+tell() {
+  local how="$1"; shift
+  "$how" "$(told "$@")"
 }
 
 webapp_port() { h config get webapp.port 2>/dev/null || echo 9120; }
@@ -158,6 +168,7 @@ cmd_setup() {
   local asked=0 arg
   [ -t 0 ] && asked=1
   for arg in "$@"; do [ "$arg" = --yes ] && asked=0; done
+  if [ "$asked" = 1 ] && [ -z "${DEALORA_FROM_INSTALL:-}" ]; then dl_logo "$(told language)" animate; fi
   if [ -e "$PROFILE_HOME/plugin-data/dealora/webhook.json" ] && running; then
     tell say upgrade_stopping
     cmd_stop
@@ -253,7 +264,6 @@ cmd_start() {
     local dist
     dist="$(webapp_dist || true)"
     [ -n "$dist" ] || tell warn no_bundle folder="$REPO/workbench/dist"
-    tell say starting log="$GATEWAY_OUT"
     (
       [ -n "$dist" ] && export HERMES_WEBAPP_DIST="$dist"
       cd /tmp || exit 1
@@ -262,14 +272,18 @@ cmd_start() {
       echo $! > "$PIDFILE"
     )
   fi
+  local up=0 at_work
+  at_work="$(told at_work)"
+  dl_spin "$(told starting)" ""
   for _ in $(seq 1 90); do
-    gateway_up && answering && break
+    if gateway_up && answering; then up=1; break; fi
     running || sleep 2                                # a service may take a moment to show as running
-    running || tell die gateway_stopped
+    running || { up=2; break; }
     sleep 1
   done
-  gateway_up && answering || tell die no_answer
-  tell say at_work
+  if [ "$up" = 1 ]; then dl_done 0 "" "$at_work"; else dl_done 1; fi
+  [ "$up" = 2 ] && tell die gateway_stopped
+  [ "$up" = 1 ] || { dl_note "$(told start_log log="$GATEWAY_OUT")"; tell die no_answer; }
   cmd_open "$@"
 }
 
@@ -451,7 +465,78 @@ cmd_uninstall() {
   say "removed $DEALORA_HOME"
 }
 
+cmd_help() {
+  printf '%s\n' "$(told help)"
+}
+
+# No command: her logo, how she is, and a menu. Each choice runs the command it names.
+cmd_home() {
+  if [ "$DL_TTY" != 1 ] || ! { : < /dev/tty; } 2>/dev/null; then cmd_help; return 0; fi
+  local py key text lang=en company="" options=() actions=() line
+  py="$(find_python || true)"
+  # shellcheck disable=SC2034  # the M_ variables are read through home_text
+  if [ -n "$py" ]; then
+    while IFS=$'\t' read -r key text; do
+      case "$key" in
+        language) lang="$text" ;;
+        company) company="$text" ;;
+        *) printf -v "M_$key" '%s' "$text" ;;
+      esac
+    done < <("$py" "$REPO/employee/lines.py" "$PROFILE_HOME" menu 2>/dev/null || true)
+  fi
+  dl_logo "$lang" still
+  if [ -z "$company" ] || [ ! -d "$PROFILE_HOME" ]; then
+    dl_note "$(home_text home_new 'Not set up yet.')"
+    options=("$(home_text menu_setup 'Set her up')" "$(home_text menu_help 'Every command')" "$(home_text menu_quit Quit)")
+    actions=(setup help quit)
+  else
+    if gateway_up; then
+      line="$(home_text home_working "At work for $company")"
+      printf '  %s●%s %s\n' "$DL_GREEN" "$DL_R" "$line"
+      options=("$(home_text menu_open 'Open her workbench')")
+      actions=(open)
+    else
+      line="$(home_text home_stopped "Not at work ($company)")"
+      printf '  %s○%s %s\n' "$DL_DIM" "$DL_R" "$line"
+      options=("$(home_text menu_start 'Start her')")
+      actions=(start)
+    fi
+    options+=("$(home_text menu_status Status)" "$(home_text menu_phone 'Connect your phone')"
+              "$(home_text menu_model 'Change her model')" "$(home_text menu_mail 'Change the mailbox')"
+              "$(home_text menu_again 'Go through setup again')" "$(home_text menu_doctor 'Check the installation')")
+    actions+=(status phone model mail again doctor)
+    if gateway_up; then options+=("$(home_text menu_stop 'Stop her')"); actions+=(stop); fi
+    options+=("$(home_text menu_help 'Every command')" "$(home_text menu_quit Quit)")
+    actions+=(help quit)
+  fi
+  dl_menu "$(home_text home_ask 'What would you like to do?')" 0 "${options[@]}"
+  printf '\n'
+  case "${actions[DL_PICK]}" in
+    setup) cmd_setup ;;
+    again) cmd_setup --again ;;
+    open) cmd_open ;;
+    start) cmd_start ;;
+    stop) cmd_stop ;;
+    status) cmd_status ;;
+    model) cmd_model ;;
+    mail) cmd_mail ;;
+    doctor) cmd_doctor ;;
+    help) cmd_help ;;
+    phone)
+      dl_menu "$(home_text phone_ask 'Which one?')" 0 Telegram WhatsApp
+      printf '\n'
+      if [ "$DL_PICK" = 0 ]; then cmd_telegram; else cmd_whatsapp; fi ;;
+    *) ;;
+  esac
+}
+home_text() {   # the menu's line KEY, read by cmd_home, else DEFAULT
+  local name="M_$1"
+  printf '%s' "${!name:-$2}"
+}
+
 case "$COMMAND" in
+  home) cmd_home ;;
+  help) cmd_help ;;
   setup) cmd_setup "$@" ;;
   start) cmd_start "$@" ;;
   open) cmd_open "$@" ;;
