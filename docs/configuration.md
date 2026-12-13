@@ -182,20 +182,28 @@ Instead of Telegram, or as well. She writes to you from a spare number, linked t
 Web links a computer; you write to her from your own WhatsApp. She sends you the same things as on
 Telegram, and a decision lists its options as 1, 2, 3: a reply with the number is your answer.
 
-The link goes through the agent runtime's own WhatsApp bridge (the open-source Baileys library). It is
-not WhatsApp's official interface, and it breaks WhatsApp's terms: WhatsApp may ban the number. So use a
+She uses the agent runtime's own WhatsApp bridge (the open-source Baileys library). It is not
+WhatsApp's official interface, and it breaks WhatsApp's terms: WhatsApp may ban the number. So use a
 spare number (WhatsApp or WhatsApp Business on a second SIM), never your own. Telegram, with its
 official bots, is the safer choice.
 
 `dealora whatsapp` connects it, on a terminal:
 
-1. It says the above, then asks for your own number, with + and the country code. She listens to that
-   number only, and sends only to it.
+1. It says the above, then asks for the WhatsApp number you use every day (not the spare phone's), with
+   + and the country code. She listens to that number only, and sends only to it. If the phone that
+   scans turns out to have that same number, nothing is saved.
 2. It installs what the bridge needs, with the runtime's own Node.js and npm: a few minutes the first
    time. On a slow connection, point npm at a nearer mirror:
    `NPM_CONFIG_REGISTRY=https://registry.npmmirror.com dealora whatsapp`.
 3. It shows a QR code. On the spare phone, open WhatsApp → Settings → Linked devices → Link a device,
-   and scan it. The link is listed there as "Hermes Agent".
+   and scan it. WhatsApp often answers the first scan by asking for a new code: the phone says it
+   couldn't link, and a new code appears under the first. Scan that one. The link is listed on the
+   phone as "Hermes Agent".
+
+The QR code comes from Dealora's own pairing step ([`whatsapp_pair.mjs`](../employee/whatsapp_pair.mjs)),
+on the Baileys the bridge installed, not from the bridge's pairing: the runtime pins Baileys 7.0.0-rc13,
+which never shows that new code, so every scan fails. Once the runtime moves to Baileys 7.2.0 or later,
+the step leaves the new code to Baileys.
 
 It saves, in the profile's `.env`: `WHATSAPP_ENABLED=true`, `WHATSAPP_MODE=bot`, your number as
 `WHATSAPP_ALLOWED_USERS`, `WHATSAPP_DM_POLICY=allowlist` and `WHATSAPP_GROUP_POLICY=disabled`, so

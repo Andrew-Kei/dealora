@@ -612,13 +612,17 @@ it, and accepts it only from the boss's own chat.
   registered ahead of the runtime's ([`telegram_bot.py`](../plugin/dealora/telegram_bot.py)). The command menu is set
   once per start.
 - **WhatsApp** ([`whatsapp.py`](../plugin/dealora/whatsapp.py), [`whatsappbind.py`](../employee/whatsappbind.py)).
-  `dealora whatsapp` links a spare number to the runtime's WhatsApp bridge as one more device, by QR code. The bridge
-  is not WhatsApp's official interface and WhatsApp may ban a number that uses it, so the number is never the boss's
-  own. Only the boss's number gets through, in a direct chat; groups are off. The bridge gets a port of its own on
-  127.0.0.1, the first free one from 3001 that no other profile's bridge has claimed. Her messages go out through the
-  runtime's send function. Options are numbered: a bare number answers the decision she asked last, if she has sent
-  nothing since; a reply to a decision's own message answers that one, and words written in such a reply reach her as
-  "About <title>: …". She greets the boss once per binding.
+  `dealora whatsapp` links a spare number as one more device, by QR code, for the runtime's WhatsApp bridge. The
+  pairing is Dealora's ([`whatsapp_pair.mjs`](../employee/whatsapp_pair.mjs)), on the Baileys the bridge installed:
+  since July 2026 WhatsApp answers a scan with a `companion_reg_refresh` notification that retires the secret in the
+  code, and the runtime's Baileys 7.0.0-rc13 ignores it, so the bridge's own pairing never links. The script does
+  what WhatsApp Web does (a new secret, the same code drawn again, the acknowledgement) and leaves it to Baileys from
+  7.2.0 on. The bridge is not WhatsApp's official interface and WhatsApp may ban a number that uses it, so the number
+  is never the boss's own. Only the boss's number gets through, in a direct chat; groups are off. The bridge gets a
+  port of its own on 127.0.0.1, the first free one from 3001 that no other profile's bridge has claimed. Her messages
+  go out through the runtime's send function. Options are numbered: a bare number answers the decision she asked
+  last, if she has sent nothing since; a reply to a decision's own message answers that one, and words written in
+  such a reply reach her as "About <title>: …". She greets the boss once per binding.
 - **What reaches the boss.** Notices, the daily and weekly reports and every new decision, as they are filed; and her
   last reply of a turn opened by a message from the phone, to that chat, without the workbench's card lines
   (`::task{…}` and the like). Her Markdown is turned into each app's own
