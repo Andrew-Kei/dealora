@@ -23,8 +23,9 @@ from .text import real_line_breaks
 logger = logging.getLogger(__name__)
 
 ORDER_RE = re.compile(r"\bt_[0-9a-f]{8}\b")
-RESULT_MARK = "[ASYNC DELEGATION BATCH COMPLETE"
-_DELEGATION_RE = re.compile(r"\bdeleg_[0-9A-Za-z]+")
+# The line a dispatch's results open with. Results that finish together arrive as one message: a
+# line saying how many, then a block for each, each opening with this line.
+_RESULT_HEADER = re.compile(r"^\[ASYNC DELEGATION BATCH COMPLETE — (deleg_[0-9A-Za-z]+)\]", re.M)
 _COMPANY_LINE = re.compile(r"^\s*公司\s*[：:]\s*(.+?)\s*$", re.M)
 _SKILL_LINE = re.compile(r"^\s*技能\s*[：:]\s*([A-Za-z0-9_-]+)", re.M)
 _NONE_WORDS = ("无", "没有", "不适用", "none", "n/a", "-", "—")
@@ -218,15 +219,19 @@ def after_dispatch(store: Store, args: dict[str, Any], result: Any, *, tool_call
     return None
 
 
+def result_ids(text: str) -> list[str]:
+    """The dispatches whose results this message brings: one, or several that finished together."""
+    return list(dict.fromkeys(_RESULT_HEADER.findall(text or "")))
+
+
 def results_arrived(store: Store, user_message: str) -> list[int]:
     """A turn opened with sub-agent results: those orders are now in the employee's hands.
     Returns the companies they were about."""
-    head = (user_message or "")[:300]
-    match = _DELEGATION_RE.search(head) if RESULT_MARK in head else None
-    if not match:
-        return []
-    store.work_orders_acknowledge(match.group(0))
-    return store.work_order_companies(match.group(0))
+    companies: list[int] = []
+    for delegation_id in result_ids(user_message):
+        store.work_orders_acknowledge(delegation_id)
+        companies += [c for c in store.work_order_companies(delegation_id) if c not in companies]
+    return companies
 
 
 # ---------- the sub-agent's side ----------

@@ -382,6 +382,14 @@ def test_boss_message_and_results_cut_by_a_crash_come_back_as_events(engine, sto
     problem = store.inbox_last("worker_problem")
     assert order["id"] in problem["body"] and "网关重启" in problem["body"]
 
+    first, second = store.work_order_add("调研 Beta", "调研 Beta"), store.work_order_add("调研 Gamma", "调研 Gamma")
+    store.work_order_update(first["id"], status="done", delegation_id="deleg_aa11", acknowledged=1)
+    store.work_order_update(second["id"], status="failed", delegation_id="deleg_bb22", acknowledged=1)
+    store.turn_start("turn-f", session_id="sess-main", origin="worker_result", preview="deleg_aa11 deleg_bb22")
+    engine.boot()                                       # results that came together, cut together
+    problem = store.inbox_last("worker_problem")
+    assert first["id"] in problem["body"] and second["id"] in problem["body"]
+
 
 # ---------- periodic checks ----------
 

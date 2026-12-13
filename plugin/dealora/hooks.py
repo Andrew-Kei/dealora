@@ -108,7 +108,7 @@ def _classify(history: list[Any], text: str) -> tuple[str, dict[str, Any] | None
         origin = core.ctx().turn_origin()
     except Exception:
         origin = None
-    if origin == "delegation_result" or text.lstrip().startswith(delegation.RESULT_MARK):
+    if origin == "delegation_result" or delegation.result_ids(text):
         return "worker_result", None
     return ("other" if internal else "boss"), None
 
@@ -133,8 +133,9 @@ def pre_llm_call(session_id: str = "", user_message: Any = "", conversation_hist
             if spoken:
                 origin = "boss"
             arrived = delegation.results_arrived(s, text) if origin == "worker_result" else []
+            results = " ".join(delegation.result_ids(text)) if origin == "worker_result" else ""  # for a cut turn
             s.turn_start(turn_id, session_id=session_id, origin=origin, inbox_id=event["id"] if event else None,
-                         preview=event["body"] if spoken else event["title"] if event else text)
+                         preview=event["body"] if spoken else event["title"] if event else results or text)
             for company_id in arrived:     # a sub-agent worked on these: she must leave each a next step this turn
                 s.turn_touch_company(turn_id, company_id)
             if len(_turns) > 50:

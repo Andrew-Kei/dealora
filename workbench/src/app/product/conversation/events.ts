@@ -79,9 +79,10 @@ export function bossWords(text: string): string {
 
 // The runtime's own notice that handed-out work came back (or one piece of it failed). It is
 // delivered on the boss's side of the conversation and, once a long conversation was compacted,
-// without the type that marks it as a notice: its opening words tell it apart.
+// without the type that marks it as a notice: its opening words tell it apart. Pieces that finish
+// together come as one notice, under a line saying how many there are.
 const RUNTIME_NOTICE =
-  /^\s*(?:\[ASYNC DELEGATION (?:BATCH COMPLETE|COMPLETE|TASK FAILED)\b|A background fan-out unit you dispatched\b)/
+  /^\s*(?:\[ASYNC DELEGATION (?:BATCH COMPLETE|COMPLETE|TASK FAILED)\b|A background fan-out unit you dispatched\b|\[IMPORTANT: \d+ background subagent delegations completed\b)/
 
 /** True for the runtime's notice that handed-out work came back, which the boss never wrote. */
 export function isRuntimeNotice(text: string): boolean {

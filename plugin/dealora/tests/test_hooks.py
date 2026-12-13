@@ -126,6 +126,29 @@ def test_boss_worker_result_and_other_turns(ctx, store):
     assert store.turn_get("t-other")["origin"] == "other"
 
 
+FOLDED = ("[IMPORTANT: 2 background subagent delegations completed for this session. Treat these results as one "
+          "completion batch and send at most one consolidated user-facing response. If a result does not change the "
+          "current conclusion, absorb it silently.]\n\n"
+          "[ASYNC DELEGATION BATCH COMPLETE — deleg_aa11]\nA background fan-out unit you dispatched earlier…\n"
+          "Full live transcript: …/cache/delegation/live/deleg_aa11/task-0.log\n\n"
+          "[ASYNC DELEGATION BATCH COMPLETE — deleg_bb22]\nA background fan-out unit you dispatched earlier…")
+
+
+def test_results_that_finish_together_all_reach_her_in_one_turn(ctx, store, company):
+    """The runtime folds results that finish together into one message: every one is in her hands, and
+    every company they were about needs a next step."""
+    first = store.work_order_add("调研 Acme", "调研 Acme", company_id=company["id"])
+    other = store.add_company(name="Beta Ltd", website="https://beta.example")
+    second = store.work_order_add("调研 Beta", "调研 Beta", company_id=other["id"])
+    store.work_order_update(first["id"], delegation_id="deleg_aa11", status="failed")
+    store.work_order_update(second["id"], delegation_id="deleg_bb22", status="failed")
+    start([user(FOLDED, display_kind="internal_notification")], "t-folded")       # no origin from the runtime
+    turn = store.turn_get("t-folded")
+    assert turn["origin"] == "worker_result" and turn["preview"] == "deleg_aa11 deleg_bb22"
+    assert [store.work_order_get(o["id"])["acknowledged"] for o in (first, second)] == [1, 1]
+    assert sorted(turn["companies"]) == sorted([company["id"], other["id"]])
+
+
 def test_event_is_recognised_by_its_header_when_delivered_through_the_public_door(ctx, store):
     event = inbox.add(store, "idle", "空闲", "没事")
     store.inbox_mark_delivered(event["id"], "e" * 32)

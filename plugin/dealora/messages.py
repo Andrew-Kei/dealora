@@ -192,6 +192,9 @@ TEXT: dict[str, dict[str, Any]] = {
         "en": "That command does not work here. Write to talk to Dora; /help lists what does.",
     },
     "phone.status.doing": {"zh-hant": "正在：{what}", "zh": "正在：{what}", "en": "Doing: {what}"},
+    "phone.status.results": {
+        "zh-hant": "看子 agent 交回的結果", "zh": "看子 agent 交回的结果", "en": "reading what her sub-agents brought back",
+    },
     "phone.status.idle": {"zh-hant": "現在空閒，等下一件事。", "zh": "现在空闲，等下一件事。", "en": "Idle, waiting for the next thing."},
     "phone.status.workers": {
         "zh-hant": "子 agent：{n} 個在做", "zh": "子 agent：{n} 个在做", "en": "Helpers at work: {n}",

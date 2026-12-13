@@ -134,9 +134,9 @@ class Engine:
                 inbox.boss_followup(self.store, question)
         elif turn["origin"] == "worker_result":
             import re
-            match = re.search(r"deleg_[0-9A-Za-z]+", turn.get("preview") or "")
+            dispatches = set(re.findall(r"deleg_[0-9A-Za-z]+", turn.get("preview") or ""))
             orders = [o for o in self.store.work_order_list(limit=50)
-                      if match and o["delegation_id"] == match.group(0) and not o["problem_event"]]
+                      if o["delegation_id"] in dispatches and not o["problem_event"]]
             if orders:
                 inbox.worker_problem(self.store, orders, "下面这些子 agent 的结果送到时网关重启了，你当时没来得及处理完")
 

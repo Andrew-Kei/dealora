@@ -171,8 +171,12 @@ def status(store: Any) -> str:
     if paused:
         lines.append(say("status.paused", since=pause.label(paused)))
     turn = store.turn_running()
-    lines.append(say("status.doing", what=" ".join(str(turn.get("preview") or "…").split())[:80]) if turn
-                 else say("status.idle"))
+    if turn is None:
+        lines.append(say("status.idle"))
+    elif turn.get("origin") == "worker_result":      # its opening text is the runtime's, not for the boss
+        lines.append(say("status.doing", what=say("status.results")))
+    else:
+        lines.append(say("status.doing", what=" ".join(str(turn.get("preview") or "…").split())[:80]))
     workers = len(store.work_orders_running())
     if workers:
         lines.append(say("status.workers", n=workers))

@@ -289,6 +289,13 @@ describe('what reaches her without the boss typing it', () => {
     expect(isRuntimeNotice('[ASYNC DELEGATION COMPLETE — deleg_45f752e8]\nTask …')).toBe(true)
     expect(isRuntimeNotice('  [ASYNC DELEGATION TASK FAILED — deleg_45f752e8, task 2/3]')).toBe(true)
     expect(isRuntimeNotice('A background fan-out unit you dispatched earlier — 3 subagent(s) — has finished')).toBe(true)
+    expect(
+      isRuntimeNotice(
+        '[IMPORTANT: 3 background subagent delegations completed for this session. Treat these results as one ' +
+          'completion batch …]\n\n[ASYNC DELEGATION BATCH COMPLETE — deleg_27888a48]\n…'
+      )
+    ).toBe(true)
+    expect(isRuntimeNotice('[IMPORTANT: Background process 4412 finished]')).toBe(false)
     expect(isRuntimeNotice('我在想 [ASYNC DELEGATION BATCH COMPLETE] 是甚麼意思')).toBe(false)
     expect(isRuntimeNotice('現在進度如何？')).toBe(false)
   })

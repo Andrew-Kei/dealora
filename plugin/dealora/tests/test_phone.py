@@ -262,6 +262,15 @@ def test_commands_are_answered_at_once_and_the_runtimes_own_refused(phone, store
     assert phone.sent[0][2]["text"].startswith("<b>Your call: Send Acme the price list?</b>") and phone.sent[0][2]["reply_markup"]
 
 
+def test_the_status_names_her_work_in_the_bosss_words(phone, store):
+    store.turn_start("t-results", session_id="sess-main", origin="worker_result", preview="deleg_aa11 deleg_bb22")
+    status = phone_part.status(store)
+    assert "Doing: reading what her sub-agents brought back" in status and "deleg_" not in status
+    store.turn_end("t-results", outcome="completed")
+    store.turn_start("t-event", session_id="sess-main", origin="event", preview="Acme replied")
+    assert "Doing: Acme replied" in phone_part.status(store)
+
+
 def test_a_tapped_option_is_the_bosss_decision_for_her_once(phone, store):
     asked = ask("Offer Acme 10% off?", ("Yes, 10%", "No discount"))
     data = f"dealora:d:{asked['decision_id']}:1"

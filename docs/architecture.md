@@ -307,6 +307,8 @@ error, stopped); `bad_format`, no valid `status` and `did`; `restart`, still run
 the `[派工单 t_…]` prefix, or else claims the newest running order without a session in a write transaction. A job
 whose brief named no company gets the one company its calls touched, if exactly one. When the runtime delivers helper
 results into her conversation, those orders are marked as seen and their companies join the turn's next-step check.
+Results that finish together come as one message, a block per dispatch under a line saying how many; each block
+counts, and the workbench shows the message as one notice.
 
 ## 6. Purpose Channel
 
