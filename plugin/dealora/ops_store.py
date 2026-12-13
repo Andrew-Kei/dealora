@@ -284,6 +284,10 @@ class OpsMixin:
             row = db.execute("SELECT * FROM inbox WHERE dedupe_key = ?", (dedupe_key,)).fetchone()
             return {**_row(row, "payload"), "duplicate": True}
 
+    def inbox_by_dedupe_key(self, dedupe_key: str) -> dict[str, Any] | None:
+        with self.connect() as db:
+            return _row(db.execute("SELECT * FROM inbox WHERE dedupe_key = ?", (dedupe_key,)).fetchone(), "payload")
+
     def inbox_set_body(self, event_id: int, body: str) -> None:
         with self.connect() as db:
             db.execute("UPDATE inbox SET body = ? WHERE id = ?", (body, event_id))

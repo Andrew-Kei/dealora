@@ -362,3 +362,59 @@ def test_a_renumbered_folder_starts_again_from_now(store, company, mailbox, serv
     server.validity["INBOX"] = 8
     assert sync(store, mailbox).run_once()["replies"] == 0
     assert json.loads(store.meta_get("mail.seen.owner@shop.example.INBOX")) == {"validity": 8, "last": 1}
+
+
+def test_a_message_that_cannot_be_read_now_is_read_again_on_the_next_pass(store, company, mailbox, server,
+                                                                          monkeypatch):
+    ours = store.get_email(call("email_send", company="acme-ltd", subject="合作", body="您好",
+                                kind="first")["email_id"])["message_id"]
+    sync(store, mailbox).run_once()                                        # the first look
+    server.put("INBOX", raw("mary@acme.example", "owner@shop.example", "Re: 合作", "多少錢？", In_Reply_To=ours))
+    server.put("INBOX", raw("tom@acme.example", "owner@shop.example", "Re: 合作", "我也想知道", In_Reply_To=ours))
+    receive, busy = store.receive_email, [True]
+
+    def receive_once_busy(*args, **kwargs):
+        if busy.pop() if busy else False:
+            raise RuntimeError("database is locked")
+        return receive(*args, **kwargs)
+
+    monkeypatch.setattr(store, "receive_email", receive_once_busy)
+    assert sync(store, mailbox).run_once()["replies"] == 0                 # stopped at the first; none lost
+    assert json.loads(store.meta_get("mail.seen.owner@shop.example.INBOX"))["tries"] == 1
+    assert sync(store, mailbox).run_once()["replies"] == 2
+    assert [e["kind"] for e in store.inbox_list()] == ["reply", "reply"]
+
+    # A message the server will not hand over is asked for again too.
+    uid = server.put("INBOX", None)
+    assert sync(store, mailbox).run_once()["replies"] == 0
+    server.folders["INBOX"][-1] = (uid, raw("ann@acme.example", "owner@shop.example", "Re: 合作", "好", In_Reply_To=ours))
+    assert sync(store, mailbox).run_once()["replies"] == 1
+
+
+def test_a_message_that_never_reads_is_passed_over_after_five_tries(store, company, mailbox, server, monkeypatch):
+    ours = store.get_email(call("email_send", company="acme-ltd", subject="合作", body="您好",
+                                kind="first")["email_id"])["message_id"]
+    sync(store, mailbox).run_once()
+    server.put("INBOX", b"broken")
+    server.put("INBOX", raw("mary@acme.example", "owner@shop.example", "Re: 合作", "多少錢？", In_Reply_To=ours))
+    parse = message.parse
+    monkeypatch.setattr(message, "parse", lambda data: parse(data) if data != b"broken" else 1 / 0)
+    for _ in range(4):
+        assert sync(store, mailbox).run_once()["replies"] == 0
+    assert sync(store, mailbox).run_once()["replies"] == 1                 # the fifth try passes it over
+
+
+def test_a_reply_recorded_by_a_pass_that_stopped_still_reaches_her(store, company, mailbox, server, monkeypatch):
+    ours = store.get_email(call("email_send", company="acme-ltd", subject="合作", body="您好",
+                                kind="first")["email_id"])["message_id"]
+    sync(store, mailbox).run_once()
+    server.put("INBOX", raw("mary@acme.example", "owner@shop.example", "Re: 合作", "多少錢？", In_Reply_To=ours))
+    arrived = inbox.reply_arrived
+    monkeypatch.setattr(inbox, "reply_arrived", lambda *a, **k: 1 / 0)
+    assert sync(store, mailbox).run_once()["replies"] == 0                 # recorded, but she was not told
+    assert store.inbox_list() == []
+    monkeypatch.setattr(inbox, "reply_arrived", arrived)
+    assert sync(store, mailbox).run_once()["replies"] == 1
+    [event] = store.inbox_list()
+    assert event["kind"] == "reply" and "多少錢？" in event["body"]
+    assert sync(store, mailbox).run_once()["replies"] == 0                 # once only

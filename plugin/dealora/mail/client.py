@@ -224,9 +224,10 @@ def folder_state(conn: imaplib.IMAP4, folder: str) -> tuple[int, int]:
 
 
 def new_messages(conn: imaplib.IMAP4, folder: str, after_uid: int,
-                 limit: int = FETCH_LIMIT) -> Iterator[tuple[int, bytes]]:
+                 limit: int = FETCH_LIMIT) -> Iterator[tuple[int, bytes | None]]:
     """Messages in *folder* with a UID above *after_uid*, oldest first, read without marking them
-    read (BODY.PEEK)."""
+    read (BODY.PEEK). One the server would not hand over comes as None; one deleted meanwhile is
+    left out."""
     typ, _ = conn.select(_quote(folder), readonly=True)
     if typ != "OK":
         raise MailError("server", f"cannot open folder {folder}", "imap")
@@ -237,6 +238,7 @@ def new_messages(conn: imaplib.IMAP4, folder: str, after_uid: int,
     for uid in uids[:limit]:
         typ, parts = conn.uid("FETCH", str(uid), "(BODY.PEEK[])")
         if typ != "OK":
+            yield uid, None
             continue
         raw = b"".join(part[1] for part in parts if isinstance(part, tuple) and len(part) > 1)
         if raw:

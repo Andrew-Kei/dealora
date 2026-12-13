@@ -19,6 +19,7 @@ from .client import Account, MailError
 logger = logging.getLogger(__name__)
 
 INBOX = "INBOX"
+ATTEMPTS = 5          # passes a message that cannot be read is tried in before it is passed over
 
 
 class MailSync:
@@ -62,10 +63,23 @@ class MailSync:
         last = int(state.get("last") or 0)
         for uid, raw in client.new_messages(conn, folder, last):
             try:
+                if raw is None:
+                    raise MailError("server", f"the server did not hand over message {uid}", "imap")
                 handle(raw)
             except Exception:
-                # One message that cannot be read must not hold up the ones after it.
-                logger.exception("dealora: could not process message %s in %s", uid, folder)
+                tries = int(state.get("tries") or 0) + 1 if state.get("failing") == uid else 1
+                if tries < ATTEMPTS:
+                    # Read it again on the next pass (a server's hiccup, a busy database): a reply passed
+                    # over is lost for good. The messages after it wait their turn.
+                    logger.warning("dealora: could not process message %s in %s (attempt %d of %d)",
+                                   uid, folder, tries, ATTEMPTS, exc_info=True)
+                    self.store.meta_set(key, json.dumps({"validity": validity, "last": last,
+                                                         "failing": uid, "tries": tries}))
+                    return
+                # One message that can never be read must not hold up the ones after it.
+                logger.error("dealora: passed over message %s in %s after %d attempts", uid, folder, tries,
+                             exc_info=True)
+            last, state = uid, {}
             self.store.meta_set(key, json.dumps({"validity": validity, "last": uid}))
 
     # ---------- the inbox ----------
@@ -94,7 +108,12 @@ class MailSync:
         own = account.address.lower()
         if incoming.from_addr == own:
             return                          # a copy of the owner's own mail, or the setup test
-        if incoming.message_id and self.store.email_by_message_id(incoming.message_id):
+        known = self.store.email_by_message_id(incoming.message_id) if incoming.message_id else None
+        if known:
+            if known["direction"] == "in" and not self.store.inbox_by_dedupe_key(f"reply:{known['id']}"):
+                # Recorded by a pass that stopped before telling her: tell her now.
+                self.events.reply_arrived(self.store, known["id"], auto=incoming.auto_reply)
+                counts["replies"] += 1
             return                          # already recorded
         if incoming.bounce:
             if self._bounce(account, incoming):
