@@ -323,6 +323,7 @@
     - 向导本身跟着老板选的语言（繁體、简体、English），问完以后 `employee/setup.sh` 自己打的进度行（「job description, skills and company notes for …」「dealora plugin」「settings」「her workbench」「done: …」）和 `dealora start` 的几行一直是英文。
     - 打算：向导之后这些行要么少到一两行，要么也跟着老板的语言；放到 v0.2 第 8 步「修体验问题」时一起看。
     - （2026-12-12 v0.2 第 8 步已做，划掉）向导之后 `employee/setup.sh` 的进度行、`dealora start`／`open`／`stop`／`status`／`pause`／`resume`／`service`、安装脚本的最后一屏，都跟着老板选的语言（文字在 `employee/lines.py`），没用的几行进度删掉了。仍是英文的：`dealora doctor`、`dealora logs`、`dealora uninstall`、参数写错时的提示、找不到运行时或 Python 的报错——这些是排查问题时看的。第一行「正在建立她的檔案」打出来时老板还没选语言，跟着终端的语言。
+    - （2026-12-13 重做终端导航时已改）安装脚本先问语言，再把选的语言交给 setup，第一行起就是老板选的语言。
     - 开机自启（launchd、systemd）在这台机器上只核对过写出来的文件和给 `launchctl`、`systemctl` 的命令，没有真的让她在登录时起来过：本机 9120 端口上跑着你自己的 Dora，测试用的那一份起不来。第 10 步验收时在干净的环境里真跑一遍。
 
 54. **Telegram 接好之后留下的几件事。**（2026-12-12 做 v0.2 第 6 步「接 Telegram」时留下）
@@ -380,3 +381,11 @@
     - 请示的选项和事实不符：客户说的是「每周 15 公斤」，按钮上写成「15 公斤/月」。是模型写的，没改；同类问题见第 59 条。
     - 加了发信前核对以后复测一次：客户再问产区、烘焙度和 6% 专票，她都写「我确认后回你」并请示老板，样品也只照老板的原话写。但她还会写「明天上午给你答复」这种要老板兑现的时间（技能第 3 节本来就不让写）。只用 deepseek-flash 试过，换模型要再看。
     - WhatsApp 没连上：备用手机扫码后提示「check your connection and try again」。电脑这边拿得到二维码，版本号也取到了，但从没收到手机的配对请求；有一次连接 21 秒就断了（408），可能正是扫码的时候。是手机的网络还是这台电脑到 WhatsApp 的线路，还没分清。下一步：用同一部手机在这台电脑的浏览器里扫 WhatsApp 网页版，连得上就是桥接这边的问题，连不上就是网络。WhatsApp 这一段的验收（通知、用数字回答请示、/pause）还没做。
+
+61. **重做终端导航（开场动画、一口气装完、主菜单）留下的几处。**（2026-12-13：安装脚本先问语言，列出五步，每一步一行加计时，输出记进 `~/.dealora/install.log`；向导开头列出各步、每步有进度条、最后一张卡片；`dealora` 不带命令打开主菜单，`dealora help` 分组列出命令；修了 Mac 上 `curl | bash` 时向导报「this needs a terminal」退出的问题）
+    - 只在这台 Mac 的干净环境里（`env -i`、临时 HOME、伪终端）跑过两遍完整安装，屏幕是用 pyte 渲染出来看的。没有在真的 Terminal.app、iTerm2、Linux 终端里看过动画和颜色；Linux 上安装运行时要 `sudo` 时，转圈那一行会停下让出终端，这个没有真跑过。
+    - 干净环境里没有填模型和邮箱（`--no-model --no-mail --no-start`），所以「让她开工」和打开工作台那两步、主菜单里的「打开工作台」「停下」没有走到。
+    - `dealora model`、`dealora mail`、`dealora telegram`、`dealora whatsapp` 单独运行时没有开场的标志和标题，直接进那一步；要不要也加一个短的开头，再定。
+    - 主菜单选完一项就退出，不回到菜单。要不要做成做完回到菜单，再定。
+    - 不问问题的路径（`--yes`、没有终端、Docker 的 `docker compose run setup`）没有动画，进度行只是一行行文字；`--yes` 时公司资料那几行还是英文（来自 `onboard.py`）。
+    - 安装脚本里有一份 `employee/brand.sh` 的拷贝（它要在下载任何东西之前就能画），靠 `test_brand.py` 保证两边一样；改样子时两边一起改。
