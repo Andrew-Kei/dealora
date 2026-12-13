@@ -27,6 +27,11 @@ jobs:
         run: uv run --no-project --python 3.9 --with pytest python -m pytest -q -p no:cacheprovider employee/tests
       - name: Onboarding (Python 3.13, with rich: the wizards' terminal with colour)
         run: uv run --no-project --python 3.13 --with pytest --with rich python -m pytest -q -p no:cacheprovider employee/tests
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: WhatsApp pairing step (Node 26, the runtime's)
+        run: node --test employee/tests/whatsapp_pair.test.mjs
 
   shell:
     name: Shell scripts

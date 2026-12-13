@@ -46,7 +46,7 @@ class FakeRuntime:
             (self.bridge / "node_modules" / "baileys" / "package.json").write_text("{}")
             (self.bridge / "node_modules" / ".package-lock.json").write_text(json.dumps(LOCK))
             return subprocess.CompletedProcess(command, 0, "", "")
-        assert "--pair-only" in command
+        assert command[1] == str(whatsappbind.PAIR_SCRIPT)
         if self.pair_fails:
             return subprocess.CompletedProcess(command, 1)
         session = Path(command[command.index("--session") + 1])
@@ -54,7 +54,7 @@ class FakeRuntime:
         return subprocess.CompletedProcess(command, 0)
 
     def paired(self):
-        return [command for command, _ in self.calls if "--pair-only" in command]
+        return [command for command, _ in self.calls if command[1] == str(whatsappbind.PAIR_SCRIPT)]
 
 
 def bind(home, config, fake, choices, answers, lang="en", running=False):
@@ -93,11 +93,21 @@ def test_a_spare_number_is_linked_and_everything_is_saved(home, tmp_path, monkey
     assert install == ["/tools/npm", "install", "--no-fund", "--no-audit", "--progress=false"]
     assert install_kw["cwd"] == str(fake.bridge)
     session, staged = home / "platforms" / "whatsapp" / "session", home / "platforms" / "whatsapp" / "session-new"
-    assert pairing == ["/tools/node", str(fake.bridge / "bridge.js"), "--pair-only", "--session", str(staged)]
+    assert pairing == ["/tools/node", str(whatsappbind.PAIR_SCRIPT), "--bridge", str(fake.bridge), "--session", str(staged),
+                       "--lang", "en"]
+    assert whatsappbind.PAIR_SCRIPT.is_file() and pairing_kw["cwd"] == str(fake.bridge)
     assert pairing_kw["umask"] == 0o077 and stat.S_IMODE(session.stat().st_mode) == 0o700
     assert whatsappbind.linked_number(session) == "85298765432" and not staged.exists()
     assert "DEEPSEEK_API_KEY" not in pairing_kw["env"] and pairing_kw["env"]["HTTPS_PROXY"] == "http://127.0.0.1:7890"
     assert pairing_kw["env"]["PATH"].startswith("/tools")
+
+
+def test_a_passkey_browser_is_handed_to_the_pairing(home, tmp_path):
+    fake, config = FakeRuntime(tmp_path), FakeConfig()
+    ui = Script(choices=[0], answers=["+852 9123 4567"])
+    assert whatsappbind.bind(home, config, "zh", ui, "hermes", runtime=fake.runtime, run=fake.run, free=lambda home: 3001,
+                             wait=60, running=lambda config: False, passkey_browser="/Applications/Chrome")
+    assert fake.paired()[0][-4:] == ["--lang", "zh", "--passkey-browser", "/Applications/Chrome"]
 
 
 def test_not_now_changes_nothing(home, tmp_path):

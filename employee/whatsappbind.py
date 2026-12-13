@@ -8,10 +8,12 @@ from their own.
     whatsappbind.py <profile home> --profile NAME --passkey-browser EXECUTABLE
                     when WhatsApp asks the spare number for its passkey: a local Chrome or Edge answers
 
-This goes through the agent runtime's own WhatsApp bridge (Baileys), which links a number to her
-as one more device, the way WhatsApp Web does. It is not WhatsApp's official interface and it
-breaks WhatsApp's terms: WhatsApp may ban the number. So the number is a spare one, never the
-boss's own; the boss writes to it from their own WhatsApp, the only number she listens to.
+She uses the agent runtime's own WhatsApp bridge (Baileys), linked to the number as one more device,
+the way WhatsApp Web is. It is not WhatsApp's official interface and it breaks WhatsApp's terms:
+WhatsApp may ban the number. So the number is a spare one, never the boss's own; the boss writes to
+it from their own WhatsApp, the only number she listens to. The linking itself is whatsapp_pair.mjs,
+on the Baileys installed for that bridge: the bridge's own pairing misses a notification WhatsApp
+sends when the phone scans (why, in that file).
 
 It warns first, then asks for the boss's own number, installs what the bridge needs with the
 runtime's own node and npm (from npm's registry: set NPM_CONFIG_REGISTRY for a mirror), gives her
@@ -47,6 +49,7 @@ envfile = plugin_part("envfile")
 PORT_KEY = "platforms.whatsapp.extra.bridge_port"
 PORTS = range(3001, 4000)                # the runtime's own range for a profile's bridge
 PAIR_SECONDS = 600
+PAIR_SCRIPT = Path(__file__).resolve().parent / "whatsapp_pair.mjs"
 SETTINGS_ENV = (("WHATSAPP_MODE", "bot"), ("WHATSAPP_DM_POLICY", "allowlist"), ("WHATSAPP_GROUP_POLICY", "disabled"))
 PASSED_ON = ("HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TMPDIR", "SYSTEMROOT")
 
@@ -398,14 +401,15 @@ def linked_number(session: Path) -> str:
 
 def pair(runtime: Runtime, session: Path, lang: str, ui: Any, run: Callable[..., Any] = subprocess.run,
          wait: float = PAIR_SECONDS, passkey_browser: str = "") -> bool:
-    """The bridge in its pairing mode: it shows the QR code and exits once the phone has linked it.
-    (With *passkey_browser*, a local Chrome or Edge answers WhatsApp's passkey check, if it asks.)"""
+    """whatsapp_pair.mjs, on the bridge's Baileys: it shows the QR code and exits once the phone has
+    linked it. (With *passkey_browser*, a local Chrome or Edge answers WhatsApp's passkey check, if it
+    asks, through the bridge's own passkey code.)"""
     session.mkdir(parents=True, exist_ok=True)
     os.chmod(session, 0o700)                       # the account's keys
     ui.say()
     ui.say("  " + say("scan", lang))
     ui.say()
-    command = [runtime.node, str(runtime.bridge / "bridge.js"), "--pair-only", "--session", str(session)]
+    command = [runtime.node, str(PAIR_SCRIPT), "--bridge", str(runtime.bridge), "--session", str(session), "--lang", lang]
     if passkey_browser:
         command += ["--passkey-browser", passkey_browser]
     try:
