@@ -6,6 +6,10 @@
 // that holds; returning after more than AWAY_MS turns the last written moment
 // into the mark. Seeing the line clears the count and leaves the line where
 // it is until the next return; saying something to her removes the line too.
+//
+// The browser tab says it sooner: while the page is out of sight (another tab,
+// another app), the title counts what she has said since the boss looked away,
+// and clears the moment they look again.
 
 import { atom } from 'nanostores'
 
@@ -18,6 +22,10 @@ const BEAT_MS = 30_000
 export const $visitMark = atom<null | number>(null)
 /** How many of her messages after the mark the boss has not been shown yet. */
 export const $unseenCount = atom(0)
+/** When the boss stopped looking at the page (ms); null while they are looking. */
+export const $awaySince = atom<null | number>(null)
+/** How many messages she has written since the boss stopped looking: the browser tab's count. */
+export const $awayCount = atom(0)
 
 function stored(): null | number {
   try {
@@ -59,8 +67,14 @@ export function trackVisits(): () => void {
     if (!looking()) {
       present = false
 
+      if ($awaySince.get() === null) {
+        $awaySince.set(now)
+      }
+
       return
     }
+
+    $awaySince.set(null)
 
     if (!present) {
       present = true
@@ -90,5 +104,7 @@ export function trackVisits(): () => void {
     for (const name of events) {
       ;(name === 'visibilitychange' ? document : window).removeEventListener(name, check)
     }
+
+    $awaySince.set(null)
   }
 }

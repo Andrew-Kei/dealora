@@ -1834,10 +1834,28 @@ index c875946032..1b3d6ff2a3 100644
  
    if (toast) {
 diff --git a/apps/desktop/src/store/browser-tab-title.ts b/apps/desktop/src/store/browser-tab-title.ts
-index 03f44ced80..6824d28753 100644
+index 03f44ced80..500dcf20d4 100644
 --- a/apps/desktop/src/store/browser-tab-title.ts
 +++ b/apps/desktop/src/store/browser-tab-title.ts
-@@ -27,8 +27,10 @@ import { $sessions, sessionMatchesStoredId } from './session'
+@@ -10,6 +10,9 @@
+  * a count of unread finished sessions, then one mark — `⚠` when anything is
+  * blocked on the user, else `●` while a turn runs — then the session.
+  *
++ * The product shell's tab is the product's name, with a count of what the
++ * employee has said while the boss was looking elsewhere: `(3) Dealora`.
++ *
+  * Browser-hosted only: Electron mirrors `document.title` into the native window
+  * title, which is a separate decision. Unsent drafts never name the tab — their
+  * text is composer content, and a title lands in browser history and synced
+@@ -18,6 +21,7 @@
+ 
+ import { computed } from 'nanostores'
+ 
++import { $awayCount } from '@/app/product/last-visit'
+ import { $workspaceOwnerLabels, workspaceOwnerTitle } from '@/components/pane-shell/workspace-scope'
+ import { hostHas } from '@/lib/host-capabilities'
+ 
+@@ -27,8 +31,10 @@ import { $sessions, sessionMatchesStoredId } from './session'
  import { $unreadSessionCount } from './session-dot-state'
  import { $focusedStoredSessionId } from './session-focus'
  import { $attentionSessionIds, $sessionTiles, $workingSessionIds } from './session-states'
@@ -1848,19 +1866,39 @@ index 03f44ced80..6824d28753 100644
  
  export interface BrowserTabStatus {
    /** The focused session's name, or empty when it has none yet. */
-@@ -42,6 +44,12 @@ export interface BrowserTabStatus {
+@@ -39,9 +45,18 @@ export interface BrowserTabStatus {
+   unread: number
+   /** Some session in this window has a turn running. */
+   working: boolean
++  /** Product shell: messages the employee has written since the boss stopped looking at the page. */
++  away?: number
  }
  
- export function browserTabTitle({ caption, needsInput, unread, working }: BrowserTabStatus): string {
+-export function browserTabTitle({ caption, needsInput, unread, working }: BrowserTabStatus): string {
++export function browserTabTitle({ away = 0, caption, needsInput, unread, working }: BrowserTabStatus): string {
 +  // The product shell is one employee and one conversation: nothing to
-+  // disambiguate, and session counts or marks would only be noise.
++  // disambiguate, and session counts or marks would only be noise. What the
++  // tab can say is that she has spoken while the boss was elsewhere.
 +  if (isProductShell()) {
-+    return PRODUCT_NAME
++    return away > 0 ? `(${away}) ${PRODUCT_NAME}` : PRODUCT_NAME
 +  }
 +
    // A blocking prompt is the only state that needs the user, so it speaks over
    // a running turn rather than beside it.
    const mark = needsInput ? '⚠' : working ? '●' : ''
+@@ -76,9 +91,9 @@ const $focusedCaption = computed(
+ )
+ 
+ const $browserTabTitle = computed(
+-  [$focusedCaption, $attentionSessionIds, $workingSessionIds, $unreadSessionCount],
+-  (caption, attention, working, unread) =>
+-    browserTabTitle({ caption, needsInput: attention.length > 0, unread, working: working.length > 0 })
++  [$focusedCaption, $attentionSessionIds, $workingSessionIds, $unreadSessionCount, $awayCount],
++  (caption, attention, working, unread, away) =>
++    browserTabTitle({ away, caption, needsInput: attention.length > 0, unread, working: working.length > 0 })
+ )
+ 
+ /** Keep the tab title in step with session status. A no-op outside a browser
 diff --git a/apps/desktop/src/store/interface-mode.ts b/apps/desktop/src/store/interface-mode.ts
 index b0a164b40c..7403d54151 100644
 --- a/apps/desktop/src/store/interface-mode.ts

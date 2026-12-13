@@ -1,11 +1,12 @@
-// The line in the conversation that says where the boss left off, and the
-// count behind the unread mark on the employee's row. See `../last-visit`.
+// The line in the conversation that says where the boss left off, the count
+// behind the unread mark on the employee's row, and the browser tab's count.
+// See `../last-visit`.
 
 import { useAuiState } from '@assistant-ui/react'
 import { useStore } from '@nanostores/react'
 import { useEffect, useRef } from 'react'
 
-import { $unseenCount, $visitMark, markSeen } from '../last-visit'
+import { $awayCount, $awaySince, $unseenCount, $visitMark, markSeen } from '../last-visit'
 import { useProductText } from '../messages'
 
 import { isRuntimeNotice, systemEventId } from './events'
@@ -27,6 +28,27 @@ function textOf(message: Dated): string {
 /** True for a message the boss typed: on their side, and neither an event the system delivered nor the runtime's notice. */
 const fromBoss = (message: Dated) =>
   message.role === 'user' && systemEventId(textOf(message)) === null && !isRuntimeNotice(textOf(message))
+
+/**
+ * What she has written after `since` (ms), counting back from the newest
+ * message to the latest one the boss wrote; `bossSpoke` when the boss wrote
+ * something after `since` (from the workbench or their phone).
+ */
+export function saidSince(messages: readonly Dated[], since: number): { bossSpoke: boolean; said: number } {
+  let said = 0
+
+  for (let index = messages.length - 1; index >= 0 && at(messages[index]) > since; index--) {
+    if (fromBoss(messages[index]!)) {
+      return { bossSpoke: true, said }
+    }
+
+    if (messages[index]!.role === 'assistant') {
+      said += 1
+    }
+  }
+
+  return { bossSpoke: false, said }
+}
 
 /**
  * Drawn above the row that holds the first message after the mark. Messages
@@ -93,10 +115,12 @@ export function SinceLastVisit({ indices }: { indices: readonly number[] }) {
 
 /**
  * Mounted once inside the conversation: counts what she has said since the
- * mark, and treats anything the boss says after it as having caught up.
+ * mark, and treats anything the boss says after it as having caught up; and
+ * counts what she has said since the boss looked away, for the browser tab.
  */
 export function VisitWatcher() {
   const mark = useStore($visitMark)
+  const awaySince = useStore($awaySince)
 
   // One number in, one number out: negative when the boss has spoken since the mark.
   const count = useAuiState(state => {
@@ -104,21 +128,19 @@ export function VisitWatcher() {
       return 0
     }
 
-    const messages = state.thread.messages as readonly Dated[]
-    let said = 0
+    const { bossSpoke, said } = saidSince(state.thread.messages as readonly Dated[], mark)
 
-    for (let index = messages.length - 1; index >= 0 && at(messages[index]) > mark; index--) {
-      if (fromBoss(messages[index]!)) {
-        return -1
-      }
-
-      if (messages[index]!.role === 'assistant') {
-        said += 1
-      }
-    }
-
-    return said
+    return bossSpoke ? -1 : said
   })
+
+  // Her answers to what the boss wrote from their phone while away count too: only what came before it does not.
+  const away = useAuiState(state =>
+    awaySince === null ? 0 : saidSince(state.thread.messages as readonly Dated[], awaySince).said
+  )
+
+  useEffect(() => {
+    $awayCount.set(away)
+  }, [away])
 
   useEffect(() => {
     // The boss has said something since: they have caught up, and the line has done its job.
