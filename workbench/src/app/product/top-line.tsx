@@ -9,7 +9,11 @@ import { $rightTab, closeDetail, type RightTab } from './detail/store'
 import { employeeStatus, statusLine } from './labels'
 import { useProductText } from './messages'
 
-/** The line above the conversation: what she is doing right now, and today's numbers. */
+/**
+ * The line above the conversation: what she is doing right now, and today's
+ * numbers. In a narrow window the numbers wrap onto a line of their own rather
+ * than running over the status.
+ */
 export function TopLine() {
   const text = useProductText()
   const { data: board, isError } = useBoard()
@@ -28,23 +32,33 @@ export function TopLine() {
     : []
 
   return (
-    <header className="flex h-10 shrink-0 items-center gap-4 border-b border-(--ui-stroke-tertiary) px-4 text-[0.8125rem]">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        <StatusDot tone={status === 'working' ? 'good' : status === 'offline' ? 'bad' : 'muted'} />
+    <header className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-4 gap-y-0.5 border-b border-(--ui-stroke-tertiary) px-4 py-1.5 text-[0.8125rem]">
+      <div className="flex min-w-[min(100%,14rem)] flex-1 items-center gap-2">
+        <StatusDot
+          className="shrink-0"
+          tone={status === 'working' ? 'good' : status === 'offline' ? 'bad' : 'muted'}
+        />
         <span
-          className={cn('min-w-0 truncate', status === 'offline' ? 'text-(--ui-text-secondary)' : 'text-(--ui-text-primary)')}
+          className={cn(
+            'min-w-0 truncate',
+            status === 'offline' ? 'shrink-0 text-(--ui-text-secondary)' : 'text-(--ui-text-primary)'
+          )}
         >
           {statusLine(text, board, isError)}
         </span>
-        {status === 'offline' && <span className="shrink-0 text-xs text-(--ui-text-quaternary)">{text.top.offlineHint}</span>}
+        {/* In a narrow window the hint gives way; "offline" itself stays whole. */}
+        {status === 'offline' && (
+          <span className="min-w-0 truncate text-xs text-(--ui-text-quaternary)">{text.top.offlineHint}</span>
+        )}
       </div>
       {numbers.length > 0 && (
-        <div className="flex shrink-0 items-center gap-1 text-xs text-(--ui-text-tertiary)">
-          <span className="pr-1 text-(--ui-text-quaternary)">{text.top.today}</span>
+        <div className="-ml-1.5 flex min-w-0 max-w-full flex-wrap items-center gap-x-1 text-xs text-(--ui-text-tertiary)">
+          {/* Inset like the buttons, so a wrapped line of numbers starts under it. */}
+          <span className="pl-1.5 pr-1 text-(--ui-text-quaternary)">{text.top.today}</span>
           {numbers.map(item => (
             <RowButton
               aria-pressed={activeTab === item.tab}
-              className="flex items-baseline gap-1 rounded-md px-1.5 py-0.5 transition-colors hover:bg-(--chrome-action-hover) hover:text-(--ui-text-primary) hover:transition-none"
+              className="flex items-baseline gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 transition-colors hover:bg-(--chrome-action-hover) hover:text-(--ui-text-primary) hover:transition-none"
               key={item.label}
               onClick={() => {
                 closeDetail()
