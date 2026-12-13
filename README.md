@@ -4,8 +4,8 @@
 
 <p align="center">
   <b>An AI sales employee who works around the clock.</b><br>
-  She finds the companies that need what you sell, researches them, writes to each one, follows up,<br>
-  handles the replies, and reports to you. You talk to her the way you would talk to a new hire.
+  She finds the companies that need what you sell, researches them, writes to each one from your own mailbox,<br>
+  follows up, handles the replies, and reports to you. You talk to her the way you would talk to a new hire.
 </p>
 
 <p align="center">
@@ -20,7 +20,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/workbench.gif" alt="The workbench: one conversation with Dora, her jobs, prospects, emails and decisions" width="900">
+  <img src="docs/images/workbench.gif" alt="The workbench: one conversation with Dora, her jobs, prospects, emails and decisions" width="900"><br>
+  <sub>Recorded with v0.1, when her emails went to simulated buyers.</sub>
 </p>
 
 ## An employee, not a tool
@@ -31,80 +32,101 @@ someone who does the work.
 Dora is one employee with a job description, a desk, a daily routine and a boss: you. Tell her about your
 company once. From then on she plans her own work, sends helpers out in parallel to research companies and
 write first emails, answers every reply herself, keeps every prospect moving, and comes back to you only with
-what needs you: a report, or a decision with her recommendation attached. She does not wait for you to log in, and she does not go home.
+what needs you: a report, or a decision with her recommendation attached, in her workbench or on your phone.
+She does not wait for you to log in, and she does not go home.
 
 <p align="center">
   <img src="docs/images/night-shift.gif" alt="A pixel-art office through one night: Dora searches for companies, researches one, writes to it, answers a reply, and leaves one decision on the boss's desk for the morning" width="666"><br>
-  <sub>An illustration of one night, sped up. The company in it is made up, and in v0.1 her emails go to a simulated market.</sub>
+  <sub>An illustration of one night with v0.1, sped up; the company in it is made up. Since v0.2, what she writes at night goes out at 9:00.</sub>
 </p>
 
 ## A day with Dora
 
 | | |
 |---|---|
-| **09:00** | The plan she wrote at last night's review comes due on her agenda: a market to study, companies to research, a follow-up to send. |
+| **09:00** | The plan she wrote at last night's review comes due on her agenda: a market to study, companies to research, the emails she prepared overnight, a follow-up to send. |
 | **09:20** | Three helpers research companies in parallel, looking for evidence of need (a second branch, a job ad for a buyer, a new product line), not just evidence that the company exists. |
-| **11:00** | First emails go out. Each is written for one company, in that company's language, with one clear ask. |
-| **14:30** | A buyer replies: *"What does it cost?"* The reply goes to the front of her queue; she answers it as soon as the task in hand is done, and updates the prospect. |
-| **16:00** | A decision for you: *"Two cafés want a tasting on Saturday. Accept both? I recommend yes. If I hear nothing by 18:00, I'll offer Monday instead."* |
+| **11:00** | First emails go out from your mailbox, in your name. Each is written for one company, in that company's language, with one clear ask. |
+| **14:30** | A buyer replies: *"What does it cost?"* She finds it in your inbox within a couple of minutes, answers as soon as the task in hand is done (unless you have already answered it yourself), and updates the prospect. |
+| **16:00** | A decision for you, in the workbench and on your phone: *"Two cafés want a tasting on Saturday. Accept both? I recommend yes. If I hear nothing by 18:00, I'll offer Monday instead."* One tap answers it. |
 | **18:00** | Her daily review: what she did, what it cost, what she learned (with the evidence), and tomorrow's plan, already on her agenda. |
-| **all night** | Replies are answered as they arrive, follow-ups come due on her agenda, and nothing waits for you. |
+| **at night** | She keeps researching, reads replies as they arrive and prepares her answers. Nothing goes out before 9:00 on a working day, and whatever needs you is on your desk by morning. |
 
-> **v0.1 works a simulated market.** Every company she writes to gets a hidden buyer who replies, or ignores
-> her, on a real clock. You watch the full sales cycle, end to end, before she ever touches a real inbox.
-> Real email is the next phase ([roadmap](#roadmap)).
+> **She writes from your own mailbox.** Gmail, Google Workspace, QQ Mail, 163, 126, Tencent or Alibaba
+> business mail, iCloud, Yahoo, or your company's own mail server: no domain of your own is needed. Setup
+> checks the mailbox end to end before she sends anything. Microsoft mailboxes (Outlook, Hotmail, Microsoft
+> 365) cannot be connected yet: they no longer accept a password from a mail program.
 
 ## What you get
 
 - **An employee for your company, from one interview.** What you sell, who buys it, where, what she may
-  truthfully claim, the first step a buyer should agree to, the language she uses with you. Her job
-  description, her nine skills and her company notes are written from your answers.
+  truthfully claim, what she says about price, the first step a buyer should agree to, and who you are: her
+  emails carry your name, your title and your signature. Her job description, her nine skills and her
+  company notes are written from your answers.
 - **A sales method she works by**, as nine skills: plan the work, find companies by need, research a market,
   research a company with evidence, find the right contact, write a first email, handle a reply, follow up,
   review the day.
+- **Your mailbox, handled with care.** She sends over SMTP and reads over IMAP. Her emails are plain text,
+  in the right thread, sent on working days from 9:00 to 18:00 on her clock, at most 30 first emails a day
+  (follow-ups and replies are not counted), with a follow-up after three working days without an answer. A
+  bounce sends the company back to "find a contact", a request to stop writing is honoured for good, and a
+  buyer you have already answered yourself is not answered twice. Other mail is passed over: never kept,
+  never shown to her, and nothing in your mailbox is marked as read.
+- **She reaches you on your phone,** on Telegram, or on WhatsApp from a spare number: every decision, with a
+  button (or a number) per option; a notice when a buyer is interested or something breaks; the daily and
+  weekly report. Write to her there as you would in the workbench, or send `/status`, `/today`,
+  `/decisions`, `/pause` or `/resume`.
 - **A workbench for the boss.** One conversation with her; her jobs as they run, in plain words; prospects,
-  emails, decisions and her daily log. In English, 简体中文 or 繁體中文.
-- **A market to practise on.** Buyer personas built from her own research, replies that follow on from where
-  the thread stands, delivered on a real clock. Reply rates are set high on purpose, so one day's run
-  exercises every branch.
-- **A daily budget.** A cap in CNY, checked every minute. Past it no new helpers go out, and only buyers, you
-  and her daily review still get through.
-- **One command to install**, on macOS and Linux; Docker for servers and Windows.
+  every email in and out, decisions and her daily log. In English, 简体中文 or 繁體中文.
+- **The model you choose.** DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenAI, Anthropic, Gemini, OpenRouter, or
+  any other OpenAI-compatible API (Doubao, SiliconFlow, a local Ollama…). Setup checks the key with the
+  provider before she starts.
+- **A daily budget,** in yuan, Hong Kong dollars or US dollars. Every model call is priced, model by model:
+  hers, her helpers' and the runtime's own background work. Past the cap no new helpers go out, and only
+  buyers, you and her daily review still get through.
+- **One command to install**, on macOS and Linux, with a setup wizard in three languages; Docker for servers
+  and Windows. She can start by herself when you log in.
 
 <p align="center">
   <img src="docs/images/workbench-desk.png" alt="A decision on the boss's desk: Dora's question, three options, her recommendation, a deadline and what she will do if nobody answers" width="900"><br>
-  <sub>A decision on your desk: her question, the options, her recommendation, a deadline, and what she does if you say nothing.</sub>
+  <sub>A decision on your desk: her question, the options, her recommendation, a deadline, and what she does if you say nothing. Recorded with v0.1.</sub>
 </p>
 
 <p align="center">
   <img src="docs/images/workbench-panels.png" alt="The customers, emails and log tabs of the workbench" width="900"><br>
-  <sub>Prospects by stage, every email in and out, and her day step by step. From a test run in the simulated market; the businesses' names are changed.</sub>
+  <sub>Prospects by stage, every email in and out, and her day step by step. Recorded with v0.1, when her emails went to simulated buyers; the businesses' names are changed.</sub>
 </p>
 
 ## Quick start
 
-You need a [DeepSeek API key](https://platform.deepseek.com/api_keys).
+You need an API key for the model she thinks with (any of the providers above), and a mailbox she can write
+from, with the password that mailbox gives mail programs: Gmail calls it an app password, QQ Mail an
+authorisation code (授权码). Setup says how to get it.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Leonxu6/dealora/main/install.sh | bash
 ```
 
-The installer sets everything up in `~/.dealora`, asks about your company (about two minutes), starts her
-and opens her workbench. Then:
+The installer sets everything up in `~/.dealora`. Its wizard asks for your language, her model, your
+mailbox, your company and you, then starts her and opens her workbench. Later:
 
 ```bash
 dealora open      # the workbench (a new one-use sign-in link each time)
 dealora status    # what she did today, what she spent, what waits for you
-dealora doctor    # check the installation, step by step
+dealora pause     # she sends nothing and starts nothing new, but still answers you (dealora resume)
+dealora doctor    # check the installation, her model, her mailbox and your phone, step by step
 dealora stop      # stop her; dealora start to start her again
 ```
+
+Each part of the setup can be run again on its own: `dealora model`, `dealora mail`, `dealora telegram`,
+`dealora whatsapp`.
 
 Docker (Linux servers, Windows):
 
 ```bash
 git clone https://github.com/Leonxu6/dealora && cd dealora
-cp .env.example .env              # DEEPSEEK_API_KEY and a DEALORA_PASSWORD for the workbench
-docker compose run --rm setup     # tell her about your company
+cp .env.example .env              # a DEALORA_PASSWORD for the workbench
+docker compose run --rm setup     # the same wizard, in the terminal
 docker compose up -d dealora      # http://localhost:9120
 ```
 
@@ -114,7 +136,7 @@ docker compose up -d dealora      # http://localhost:9120
 
 ```mermaid
 flowchart LR
-    boss(["You<br/>the workbench"])
+    boss(["You<br/>workbench · Telegram · WhatsApp"])
     subgraph dealora["Dealora"]
         direction LR
         spine["Event Spine<br/>one queue, fixed priorities"]
@@ -122,21 +144,23 @@ flowchart LR
         gov["Job Governor"]
         helpers["Helpers<br/>research · contacts · writing"]
         records[("Records<br/>prospects · emails · agenda<br/>decisions · work orders")]
-        market["Synthetic Market<br/>hidden buyer personas"]
+        mail["Mail<br/>SMTP out · IMAP in"]
     end
+    mailbox[("Your mailbox")]
     boss <-- "reports · decisions · chat" --> dora
     spine -- "one event at a time" --> dora
     dora -- "delegates" --> gov --> helpers
     dora <--> records
     helpers <--> records
-    records -- "emails out" --> market
-    market -- "signed replies" --> spine
+    records -- "emails out" --> mail
+    mail -- "replies · bounces" --> spine
+    mail <--> mailbox
     runtime["agent runtime"]
     dealora -.-> runtime
 ```
 
 The box is what Dealora adds. The agent runtime underneath (Hermes Agent, MIT, unmodified) runs the model, the
-tools, her conversation and the helpers themselves.
+tools, her conversation, the helpers themselves, and the Telegram and WhatsApp connections.
 
 ## Engineering highlights
 
@@ -146,19 +170,20 @@ is a real module you can read.
 ### Event Spine: an employee is woken by the world, not by a prompt
 
 A language model acts only when spoken to. An employee is woken by everything: a buyer's reply at 2 a.m., a
-helper finishing, a reminder coming due, the boss walking in, or an hour of nothing. The conversation is
-single-threaded and lives for weeks; events arrive concurrently; a crash can land between "handed over" and
-"recorded"; and feeding one event twice means two emails.
+helper finishing, a reminder coming due, the boss writing from a phone, or an hour of nothing. The
+conversation is single-threaded and lives for weeks; events arrive concurrently; a crash can land between
+"handed over" and "recorded"; and feeding one event twice means two emails.
 
-What the system raises (a buyer's reply, a reminder coming due, a deadline passing, a helper in trouble, a
-prospect left without a next step, a quiet hour) becomes an event in one queue with fixed priorities. Urgent
-ones (a buyer's reply, an answer she owes you, the work you interrupted) go in as soon as nothing of ours is
-in flight, queuing behind her current turn; routine ones wait until she is idle. Your own messages and her
-helpers' results come in through the runtime directly, and routine events wait for them. Each hand-over carries an id derived from (instance, event, attempt) that the runtime refuses to run twice,
-and every 10 seconds a reconciler checks in-flight events against the runtime's own admission records: a turn
-that ended badly is retried with an instruction to check what was already done; a turn lost in a crash is
-acknowledged so the conversation unblocks. → [`scheduler.py`](plugin/dealora/scheduler.py) ·
-[`inbox.py`](plugin/dealora/inbox.py)
+What the system raises (a buyer's reply, a bounce, a reminder coming due, a deadline passing, a helper in
+trouble, a prospect left without a next step, a quiet hour) becomes an event in one queue with fixed
+priorities. Urgent ones (a buyer's reply, a message you sent from your phone, an answer she owes you, the
+work you interrupted) go in as soon as nothing of ours is in flight, queuing behind her current turn; routine
+ones wait until she is idle. Your messages in the workbench and her helpers' results come in through the
+runtime directly, and routine events wait for them. Each hand-over carries an id derived from (instance,
+event, attempt) that the runtime refuses to run twice, and every 10 seconds a reconciler checks in-flight
+events against the runtime's own admission records: a turn that ended badly is retried with an instruction
+to check what was already done; a turn lost in a crash is acknowledged so the conversation unblocks. →
+[`scheduler.py`](plugin/dealora/scheduler.py) · [`inbox.py`](plugin/dealora/inbox.py)
 
 ### Next-Step Invariant: prompts suggest, invariants guarantee
 
@@ -167,9 +192,11 @@ company she is working must have a next step (a reminder, a running job, a queue
 decision). It is checked for the companies a turn touched the moment the turn ends, and for all of them every
 five minutes. A company without one becomes an event for her; after two reminders it goes to you as a
 decision.
-The same idea guards email: the duplicate check and the insert share one SQLite write transaction, so two
-helpers racing, or a re-fed event, still produce exactly one first email. →
-[`scheduler.py`](plugin/dealora/scheduler.py) · [`store.py`](plugin/dealora/store.py)
+The same idea guards email. The duplicate check and the insert share one SQLite write transaction, so two
+helpers racing, or a re-fed event, still produce exactly one first email, and one answer to each reply. The
+sending hours and the day's limit on first emails are checked by the tool that sends, not left to the
+prompt. → [`scheduler.py`](plugin/dealora/scheduler.py) · [`store.py`](plugin/dealora/store.py) ·
+[`tools.py`](plugin/dealora/tools.py)
 
 ### Job Governor: a sub-agent is a blank cheque
 
@@ -195,7 +222,35 @@ the lines come back in your language and the provider's prompt cache keeps hitti
 What she writes to you in chat is cleaned before you see it: internal ids are taken out, and the reply carries
 cards for the jobs she started, her reports and her questions. A question she puts to you is refused unless it
 has at least two options, her recommendation, a deadline and the default she will act on if you stay silent.
-When the deadline passes, she is told, and she acts on that default. → [`tools.py`](plugin/dealora/tools.py) · [`scrub.py`](plugin/dealora/scrub.py)
+When the deadline passes, she is told, and she acts on that default. On your phone each option is a button
+(Telegram) or a number (WhatsApp), and your answer reaches her exactly as the workbench's card sends it. →
+[`tools.py`](plugin/dealora/tools.py) · [`scrub.py`](plugin/dealora/scrub.py) ·
+[`notifier.py`](plugin/dealora/notifier.py)
+
+### Your mailbox: send with care, read only what is hers
+
+Her emails go out from your mailbox, in your name, without asking you first, so the mail code is strict.
+Every email carries the threading headers that keep a conversation together, and a follow-up goes into the
+thread of her last email. A send that fails is recorded with its reason and told to her, never counted as
+sent. A refused password stops all mail until you bind the mailbox again (providers lock a mailbox after
+repeated failed sign-ins), and you are told once.
+
+Of the new mail, only what belongs to her work is kept: replies to her emails (matched by their threading
+headers) and mail from people at the companies on her list. Everything else is passed over without being
+stored or shown to her. Nothing is marked as read, and how far the mailbox has been checked is remembered by
+message number, so a restart checks nothing twice. A bounce retires the address and sends the company back
+to "find a contact". She also reads your Sent folder: when you answer a prospect from your own mail program,
+she knows, and does not answer again. → [`mail/`](plugin/dealora/mail) · [`mailer.py`](plugin/dealora/mailer.py)
+
+### Your phone, the same conversation
+
+The runtime's own Telegram and WhatsApp connections receive your messages, and the plugin takes each one over
+before the runtime acts on it: your words join her one conversation as an urgent event, so a phone never
+starts a second Dora with half the context. The runtime's own commands (new conversation, change model…) are
+refused there; `/status`, `/today` and `/decisions` are answered straight from her records. Her answer goes
+back to the app you wrote from, and what fails to arrive is tried again for a day. →
+[`phone.py`](plugin/dealora/phone.py) · [`telegram_bot.py`](plugin/dealora/telegram_bot.py) ·
+[`whatsapp.py`](plugin/dealora/whatsapp.py)
 
 ### Recovery and self-check: failing loudly beats acting blind
 
@@ -208,13 +263,17 @@ off"*.
 
 ### Spend Governor and guardrails
 
-A daily budget, read every minute from the runtime's own per-conversation cost. Past the cap no new helpers
-go out and the queue narrows to buyer replies, your messages and the daily review; work already running may
-finish, so a day can close a little over. (The simulated buyers' own model calls are not counted.) For her
-and every helper, a check at the tool boundary refuses shell commands, code and file paths that reach the
-business database, the runtime's own databases, its command line or secret files, and logs every refusal; if
-the check itself breaks, the call is refused too. It is a pattern check, not a sandbox. Commands the runtime
-flags as dangerous are never run: the workbench declines them on the spot. →
+A daily budget in your currency. The runtime records the tokens of every model call: her turns, her helpers',
+and its own background work, such as condensing her long conversation. It knows the prices of only a few
+providers and counts the rest as free, so the plugin prices every call itself, model by model, from the
+public [models.dev](https://models.dev) price list the runtime keeps (a price you type in setup wins), and
+reads the total every minute. A model with no known price is held by a cap on tokens instead. Past the cap no
+new helpers go out and the queue narrows to buyer replies, your messages and the daily review; work already
+running may finish, so a day can close a little over. For her and every helper, a check at the tool boundary
+refuses shell commands, code and file paths that reach the business database, the runtime's own databases,
+its command line or secret files, and logs every refusal; if the check itself breaks, the call is refused
+too. It is a pattern check, not a sandbox. Commands the runtime flags as dangerous are never run: the
+workbench declines them on the spot. → [`spend.py`](plugin/dealora/spend.py) ·
 [`guards.py`](plugin/dealora/guards.py)
 
 ### A sales method, compiled into skills
@@ -223,70 +282,71 @@ flags as dangerous are never run: the workbench declines them on the spot. →
 they show, not by industry code; research with evidence and say where each fact came from; write in the
 buyer's language with one ask; read a reply's intent and keep the thread going; review the day with the
 evidence behind every lesson. Her [job description](employee/SOUL.md) reads like an employment contract:
-identity, limits, and how to report to the boss.
+identity, limits, and how to report to the boss. She writes to buyers as you, and promises nothing she
+has not been given: a question only you can answer becomes a decision on your desk.
 
 ### One interview, one employee
 
-[`onboard.py`](employee/onboard.py) renders the job description, skills and notes from your company profile,
-with a region pack for market-specific sources (Hong Kong is the first). A placeholder nobody defines stops
-the render, so a typo never reaches her prompt; a file you or she edited is never overwritten, and the new
-version waits in `employee/pending/` for you to compare.
+[`wizard.py`](employee/wizard.py) asks the questions, in your language, and checks each answer that can be
+checked on the spot: a model key with one call, a mailbox with a test email to itself, a Telegram bot with
+your first message to it. [`onboard.py`](employee/onboard.py) then renders the job description, skills and
+notes from your company profile, with a region pack for market-specific sources (Hong Kong is the first). A
+placeholder nobody defines stops the render, so a typo never reaches her prompt; a file you or she edited is
+never overwritten, and the new version waits in `employee/pending/` for you to compare.
 [`setup.sh`](employee/setup.sh) then configures the whole employee in one idempotent pass.
-
-### Synthetic Market
-
-You cannot A/B test on real customers, so Dealora ships a market. Each company she writes to gets a hidden
-persona built from her own research. Six in ten ignore the first email, and each follow-up still wins a
-reply from 15% of them; once a thread is going, the buyer's next move follows from the intent of the last
-reply, and no buyer writes more than four times. The rates are high on purpose, so one day's run exercises
-every branch. Replies arrive 10 to 120 minutes later, as HMAC-signed webhooks: the door real replies are
-meant to come through. → [`buyer_sim.py`](simulator/buyer_sim.py)
 
 ### Workbench
 
-A developer's agent app, turned into a boss's desk: 6,900 lines of product shell in 50 files (and 1,600 lines
-of tests) over an open-source desktop app, plus a patch to 45 of its files (+588/−178 lines), almost all
-behind one switch. The app
-upstream moves fast; moving to its next release is a rebase of one patch. → [`workbench/`](workbench)
+A developer's agent app, turned into a boss's desk: 7,000 lines of product shell in 50 files (and 1,700 lines
+of tests) over an open-source desktop app, plus a patch to 47 of its files (+687/−191 lines), almost all
+behind one switch. The app upstream moves fast; moving to its next release is a rebase of one patch. →
+[`workbench/`](workbench)
 
-**By the numbers:** 20 tools · 9 lifecycle hooks · 2 middlewares · 24 workbench RPC methods ·
-337 tests (253 Python, 84 TypeScript).
+**By the numbers:** 20 tools · 9 lifecycle hooks · 2 middlewares · 23 workbench RPC methods ·
+529 tests (435 Python, 94 TypeScript).
 
 ## Cost and safety
 
-- **Cost.** She thinks with DeepSeek. Our whole clean-install test cost about ¥2.7 (around US$0.40), simulated
-  buyers included: a market study, 18 companies found, 8 researched with evidence, 6 emails, 4 replies handled,
-  3 decisions answered, a tasting booked, and two forced crashes. The default daily cap is ¥10; change it with
-  one command ([configuration](docs/configuration.md#her-settings)).
-- **Your records stay with you.** Everything lives in `~/.dealora` on your machine (or in your Docker volume).
-  What she reads and writes goes to DeepSeek as prompts, as with any hosted model. The API key is stored in
-  her profile's `.env` (with Docker, also in the `.env` you start it from).
-- **No real email in v0.1.** Her emails go to the simulated market only.
+- **Cost.** You pay your model's provider directly. The default daily cap is ¥10 (HK$10, or US$1.50 if you
+  chose English); change it in setup or with one command ([configuration](docs/configuration.md#what-she-spends)).
+  The amount is an estimate from public prices, so your provider's bill can differ a little.
+- **Real email, in your name.** She writes without asking you first, within the hours and the daily limit
+  above, and only to companies on her list. `dealora pause` (or `/pause` on your phone) stops her
+  sending anything; she still answers you.
+- **Your records stay with you.** Everything lives in `~/.dealora` on your machine (or in your Docker
+  volume). What she reads and writes goes to your model's provider as prompts, as with any hosted model. Your
+  model key, your mailbox password and your bot token are kept in her profile's `.env`, readable by you
+  only, and the runtime keeps them out of her terminal.
 - **Guardrails** as above. Commands the runtime flags as dangerous are declined: by the workbench on the spot,
   or after 30 seconds when no workbench is open.
 
 ## Roadmap
 
-- **Phase 2:** real email (SMTP/IMAP, Gmail, Microsoft 365) with approval rules you set; channels to reach
-  you (WhatsApp Business, Telegram, Slack, an email digest); lead-data providers behind a swappable interface;
-  an English edition of her job description and skills.
-- **Phase 3:** several employees, in roles beyond sales, handing work to each other; hosted in the cloud for
+- **Next:** Microsoft mailboxes (Outlook, Microsoft 365), and signing in with your Google or Microsoft
+  account instead of an app password; lead-data providers behind a swappable interface; an English edition
+  of her job description and skills; a name of your choosing for her.
+- **Later:** several employees, in roles beyond sales, handing work to each other; hosted in the cloud for
   teams.
 
 ## FAQ
 
-**Does she send real emails?** Not in v0.1. She works a simulated market, so you can watch a full cycle
-safely.
+**Does she send real emails?** Yes: from your mailbox, in your name, on working days from 9:00 to 18:00, at
+most 30 first emails a day. `dealora pause` stops her sending.
 
-**Which models?** DeepSeek is what this release is tested with. Other providers the runtime supports can be
-configured, but are not tested yet.
+**Which mailboxes?** Any with IMAP and SMTP: Gmail and Google Workspace (with an app password), QQ Mail,
+163, 126 and other Chinese free mail (with an authorisation code), Tencent and Alibaba business mail,
+iCloud, Yahoo, and most company mail servers. Not yet: Microsoft mailboxes (Outlook, Hotmail, Live,
+Microsoft 365), Google accounts under Advanced Protection, and free Zoho accounts without IMAP.
+
+**Which models?** Any of the providers above. This release is tested end to end with DeepSeek.
 
 **Can I change how she works?** Yes. Edit her job description or any skill in her profile; re-running setup
 keeps your edits. See [configuration](docs/configuration.md).
 
 **Windows?** Use Docker, or WSL.
 
-**Why is she called Dora?** She is Dealora's own sales employee. A setting for her name is on the list.
+**Why is she called Dora?** She is Dealora's own sales employee. Buyers never see the name: her emails are
+yours. A setting for her name is on the list.
 
 ## Contributing
 
