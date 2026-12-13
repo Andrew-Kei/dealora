@@ -123,12 +123,13 @@ def test_the_bosss_own_number_is_not_hers(home, tmp_path):
     assert not done and not (home / "platforms" / "whatsapp" / "session").exists() and not (home / "platforms" / "whatsapp" / "session-new").exists()
     assert not (home / ".env").exists() and config.values == {}
     shown = "\n".join(ui.lines)
-    assert "+85291234567 is your own number; she needs a spare one." in shown and "log out \"Hermes Agent\"" in shown
+    assert "The phone that scanned is +85291234567, the number you gave as the one you use every day." in shown
+    assert "log out this \"Hermes Agent\"" in shown
 
     fake.hers = "85298765432"
     assert bind(home, config, fake, [0], ["+85291234567"])[0]
     done, ui = bind(home, config, fake, [0, 0], ["+852 9876 5432"])      # keeps her link, gives hers as the boss's
-    assert not done and "+85298765432 is your own number" in "\n".join(ui.lines)
+    assert not done and "+85298765432 is the number she is linked to; it cannot be yours too." in "\n".join(ui.lines)
     assert config.values[S + "whatsapp_chat"] == "85291234567"
 
 

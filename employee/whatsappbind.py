@@ -91,14 +91,15 @@ TEXT: Dict[str, Dict[str, str]] = {
     "keep": {"zh-hant": "保持這樣", "zh": "保持这样", "en": "Keep it"},
     "relink": {"zh-hant": "重新連接（換她的號碼）", "zh": "重新连接（换她的号码）", "en": "Link again (another number for her)"},
     "only_you": {
-        "zh-hant": "她只聽你這個號碼的話，也只把事情發到這個號碼。",
-        "zh": "她只听你这个号码的话，也只把事情发到这个号码。",
-        "en": "She listens only to this number, and sends only to it.",
+        "zh-hant": "先填你自己平時用的 WhatsApp 號碼，不是備用手機的：你用它找她，她只聽這個號碼的話，也只把事情發到這個號碼。",
+        "zh": "先填你自己平时用的 WhatsApp 号码，不是备用手机的：你用它找她，她只听这个号码的话，也只把事情发到这个号码。",
+        "en": "First the WhatsApp number you use every day, not the spare phone's: you write to her from it, and she "
+              "listens only to it and sends only to it.",
     },
     "ask_number": {
-        "zh-hant": "你自己的 WhatsApp 號碼（帶 + 和國家碼，例如 +852 9123 4567）",
-        "zh": "你自己的 WhatsApp 号码（带 + 和国家码，例如 +86 139 1234 5678）",
-        "en": "Your own WhatsApp number (with + and the country code, e.g. +44 7700 900123)",
+        "zh-hant": "你平時用的 WhatsApp 號碼（帶 + 和國家碼，例如 +852 9123 4567）",
+        "zh": "你平时用的 WhatsApp 号码（带 + 和国家码，例如 +86 139 1234 5678）",
+        "en": "The WhatsApp number you use every day (with + and the country code, e.g. +44 7700 900123)",
     },
     "not_number": {
         "zh-hant": "請寫成 + 加國家碼加號碼，例如 +852 9123 4567。",
@@ -147,16 +148,27 @@ TEXT: Dict[str, Dict[str, str]] = {
     },
     "waited": {"zh-hant": "等了 {minutes} 分鐘還沒掃碼", "zh": "等了 {minutes} 分钟还没扫码",
                "en": "no scan in {minutes} minutes"},
-    "own_number": {
-        "zh-hant": "+{number} 是你自己的號碼，她要用備用號碼：再執行 dealora whatsapp，選「重新連接」，用備用號碼的手機掃碼。",
-        "zh": "+{number} 是你自己的号码，她要用备用号码：再运行 dealora whatsapp，选「重新连接」，用备用号码的手机扫码。",
-        "en": "+{number} is your own number; she needs a spare one. Run dealora whatsapp again, choose to link again, "
-              "and scan with the spare phone.",
+    "same_phone": {
+        "zh-hant": "掃碼的手機是 +{number}，跟你填的「你平時用的號碼」是同一個。她要另一個號碼：再執行 dealora whatsapp，"
+                   "號碼填你平時用的那個，再用備用手機掃碼。",
+        "zh": "扫码的手机是 +{number}，跟你填的「你平时用的号码」是同一个。她要另一个号码：再运行 dealora whatsapp，"
+              "号码填你平时用的那个，再用备用手机扫码。",
+        "en": "The phone that scanned is +{number}, the number you gave as the one you use every day. She needs "
+              "another: run dealora whatsapp again, give your everyday number, and scan with the spare phone.",
     },
     "log_out_own": {
-        "zh-hant": "在你這部手機的 WhatsApp「已連結的裝置」裏登出「Hermes Agent」。",
-        "zh": "在你这部手机的 WhatsApp「已关联的设备」里退出「Hermes Agent」。",
-        "en": "On your phone, log out \"Hermes Agent\" in WhatsApp's Linked devices.",
+        "zh-hant": "在掃碼那部手機的 WhatsApp「已連結的裝置」裏，登出這次的「Hermes Agent」。",
+        "zh": "在扫码那部手机的 WhatsApp「已关联的设备」里，退出这次的「Hermes Agent」。",
+        "en": "On the phone that scanned, log out this \"Hermes Agent\" in WhatsApp's Linked devices.",
+    },
+    "own_number": {
+        "zh-hant": "+{number} 是她連著的號碼，不能也是你的。再執行 dealora whatsapp：號碼填你平時用的那個；"
+                   "她連著的要是你自己的手機，就選「重新連接」，用備用手機掃碼。",
+        "zh": "+{number} 是她连着的号码，不能也是你的。再运行 dealora whatsapp：号码填你平时用的那个；"
+              "她连着的要是你自己的手机，就选「重新连接」，用备用手机扫码。",
+        "en": "+{number} is the number she is linked to; it cannot be yours too. Run dealora whatsapp again: give "
+              "the number you use every day, or, if she is linked to your own phone, choose to link again and scan "
+              "with the spare phone.",
     },
     "bound": {
         "zh-hant": "WhatsApp 連好了：她用 +{hers}，你用 +{boss}。",
@@ -502,7 +514,7 @@ def bind(home: Path, config: Any, lang: str, ui: Any, hermes: str,
         if not new or new == number:
             shutil.rmtree(staged, ignore_errors=True)
             if new:
-                ui.bad(say("own_number", lang, number=number))
+                ui.bad(say("same_phone", lang, number=number))
                 ui.say("  " + say("log_out_own", lang))
             ui.say("  " + say("not_saved", lang))
             return False

@@ -303,6 +303,7 @@ async function main() {
       if (update.qr) screen.show(update.qr);
       if (update.connection === 'open') {
         finished = true;
+        logger.level = 'silent';                       // linked: what Baileys syncs next is not for the boss's eyes
         await saveCreds();
         setTimeout(() => process.exit(0), 2000);       // as the bridge does: Baileys writes its last keys
       } else if (update.connection === 'close') {
