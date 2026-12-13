@@ -13,7 +13,9 @@
 
 The first setup asks it all. Later, only what is missing is asked; --again offers every answer
 for changing. Each step's answers are saved when it is done, so a wizard left half way picks up
-there. It configures nothing else: employee/setup.sh, which runs it on a terminal, does the rest
+there. A run that asks more than one thing opens with the list of its steps, says under each heading
+what the step is for, and ends with what she now has. A language given with --set (install.sh asks
+it first) is not asked again. It configures nothing else: employee/setup.sh, which runs it on a terminal, does the rest
 (without a terminal, onboard.py takes the answers given instead).
 
 Arrow keys and colour come from the agent runtime's own prompt_toolkit and rich when they can be
@@ -49,16 +51,18 @@ CURRENCIES = ("CNY", "HKD", "USD")
 DEFAULT_FIRST_EMAILS = 30
 
 TEXT: dict = {
+    "hello_title": {"zh-hant": "設定你的銷售員工", "zh": "设置你的销售员工", "en": "Setting up your sales employee"},
     "hello": {
-        "zh-hant": "設定你的銷售員工：問幾件事，大約五分鐘。每答完一步就保存；中途離開了，再執行 dealora setup 接著來。",
-        "zh": "设置你的销售员工：问几件事，大约五分钟。每答完一步就保存；中途离开了，再运行 dealora setup 接着来。",
-        "en": "Setting up your sales employee: a few questions, about five minutes. Each step is saved as you go; "
-              "if you stop half way, run dealora setup again to carry on.",
+        "zh-hant": "大約五分鐘。每答完一步就保存；中途離開了，再執行 dealora setup 接著來。",
+        "zh": "大约五分钟。每答完一步就保存；中途离开了，再运行 dealora setup 接着来。",
+        "en": "About five minutes. Each step is saved as you go; if you stop half way, run dealora setup again "
+              "to carry on.",
     },
+    "again_title": {"zh-hant": "再看一遍設定", "zh": "再看一遍设置", "en": "Going through setup again"},
     "again": {
-        "zh-hant": "逐項再看一遍：已有的答案會列出來，直接按 Enter 保留。",
-        "zh": "逐项再看一遍：已有的答案会列出来，直接回车保留。",
-        "en": "Going through it again: your answers are shown; Enter keeps each one.",
+        "zh-hant": "已有的答案會列出來，直接按 Enter 保留。",
+        "zh": "已有的答案会列出来，直接回车保留。",
+        "en": "Your answers are shown; Enter keeps each one.",
     },
     "title_language": {"zh-hant": "語言 · 语言 · Language", "zh": "語言 · 语言 · Language", "en": "Language · 語言 · 语言"},
     "ask_language": {"zh-hant": "她和你說話用哪種語言？", "zh": "她和你说话用哪种语言？", "en": "Which language should she use with you?"},
@@ -71,6 +75,61 @@ TEXT: dict = {
     "title_phone": {"zh-hant": "在手機上找你（Telegram 或 WhatsApp）", "zh": "在手机上找你（Telegram 或 WhatsApp）",
                     "en": "Reaching you on your phone (Telegram or WhatsApp)"},
     "title_autostart": {"zh-hant": "開機自動開工", "zh": "开机自动开工", "en": "Starting by herself"},
+    # under each heading: what the step is for (company, you and price have their own, onboard.INTRO)
+    "why_language": {
+        "zh-hant": "她和你說話、寫工作記錄用這種語言；給客戶的信跟著客戶的語言走。",
+        "zh": "她和你说话、写工作记录用这种语言；给客户的信跟着客户的语言走。",
+        "en": "She talks to you and keeps her notes in this language; her emails follow each customer's language.",
+    },
+    "why_model": {
+        "zh-hant": "她靠這個模型思考、調研和寫信。哪一家都行；key 只存在這台電腦上。",
+        "zh": "她靠这个模型思考、调研和写信。哪一家都行；key 只存在这台电脑上。",
+        "en": "She thinks, researches and writes with this model. Any provider will do; the key stays on this computer.",
+    },
+    "why_mail": {
+        "zh-hant": "她從你的郵箱、以你的名義寫信給客戶，也從這裏讀他們的回覆。",
+        "zh": "她从你的邮箱、以你的名义给客户写信，也从这里读他们的回复。",
+        "en": "She writes to customers from your mailbox, in your name, and reads their replies there.",
+    },
+    "why_limits": {
+        "zh-hant": "管住她每天的工作量和花費。之後隨時可以在工作台裏改。",
+        "zh": "管住她每天的工作量和花费。之后随时可以在工作台里改。",
+        "en": "How much she does, and spends, in a day. You can change both in the workbench later.",
+    },
+    "why_phone": {
+        "zh-hant": "有事要你決定時，她在手機上找你；你也可以直接在手機上給她派活。可以先跳過。",
+        "zh": "有事要你决定时，她在手机上找你；你也可以直接在手机上给她派活。可以先跳过。",
+        "en": "When something needs you, she asks on your phone, and you can give her work from there. It can wait.",
+    },
+    "why_autostart": {
+        "zh-hant": "電腦重新開機後，她自己回來接著做。",
+        "zh": "电脑重启后，她自己回来接着干。",
+        "en": "After the computer restarts, she comes back to work by herself.",
+    },
+    # the end: what she has now
+    "summary_title": {"zh-hant": "她的設定", "zh": "她的设置", "en": "Her setup"},
+    "summary_language": {"zh-hant": "語言", "zh": "语言", "en": "Language"},
+    "summary_model": {"zh-hant": "模型", "zh": "模型", "en": "Model"},
+    "summary_mail": {"zh-hant": "郵箱", "zh": "邮箱", "en": "Mailbox"},
+    "summary_company": {"zh-hant": "公司", "zh": "公司", "en": "Company"},
+    "summary_owner": {"zh-hant": "署名", "zh": "署名", "en": "Signed by"},
+    "summary_phone": {"zh-hant": "手機", "zh": "手机", "en": "Phone"},
+    "summary_day": {"zh-hant": "每天", "zh": "每天", "en": "A day"},
+    "summary_autostart": {"zh-hant": "開機", "zh": "开机", "en": "At login"},
+    "summary_model_none": {"zh-hant": "還沒有（dealora model）", "zh": "还没有（dealora model）",
+                           "en": "none yet (dealora model)"},
+    "summary_mail_none": {"zh-hant": "還沒有（dealora mail）", "zh": "还没有（dealora mail）", "en": "none yet (dealora mail)"},
+    "summary_phone_none": {"zh-hant": "沒有連接：要你決定的事在工作台裏", "zh": "没有连接：要你决定的事在工作台里",
+                           "en": "not connected: what needs you waits in the workbench"},
+    "summary_day_value": {"zh-hant": "最多 {count} 封首封開發信 · 花費上限 {cap}",
+                          "zh": "最多 {count} 封首封开发信 · 花费上限 {cap}",
+                          "en": "at most {count} first emails · spending cap {cap}"},
+    "summary_day_no_cap": {"zh-hant": "最多 {count} 封首封開發信 · 花費不設上限",
+                           "zh": "最多 {count} 封首封开发信 · 花费不设上限",
+                           "en": "at most {count} first emails · no spending cap"},
+    "summary_autostart_on": {"zh-hant": "登入後自己開工", "zh": "登录后自己开工", "en": "she starts by herself"},
+    "summary_autostart_off": {"zh-hant": "用 dealora start 叫她開工", "zh": "用 dealora start 叫她开工",
+                              "en": "she starts with dealora start"},
     # model and mailbox already set up
     "model_now": {"zh-hant": "她現在用 {name} 的 {model}", "zh": "她现在用 {name} 的 {model}",
                   "en": "She uses {model} at {name}"},
@@ -183,7 +242,7 @@ class Wizard:
     """One run: which steps are asked, and the answers so far."""
 
     def __init__(self, home: Path, profile: str, config: Any, ui: Any, answers: dict, *, again: bool = False,
-                 skip: tuple = (), docker: bool = False, hermes: str = "",
+                 skip: tuple = (), docker: bool = False, hermes: str = "", language_given: bool = False,
                  model_session: Callable[..., Any] = modelbind.Session, bind_mail: Callable[..., bool] = mailbind.bind,
                  bind_telegram: Callable[..., bool] = telegrambind.bind,
                  ensure_telegram: Callable[..., bool] = telegrambind.ensure_runtime,
@@ -191,6 +250,7 @@ class Wizard:
                  services: Optional[Callable[[], Any]] = None, install_service: Callable[..., Any] = service.install):
         self.home, self.profile, self.config, self.ui, self.answers = home, profile, config, ui, answers
         self.again, self.skip, self.docker, self.hermes = again, set(skip), docker, hermes
+        self.language_given = language_given      # chosen already (install.sh asks it first)
         self.model_session, self.bind_mail, self.install_service = model_session, bind_mail, install_service
         self.bind_telegram, self.ensure_telegram, self.bind_whatsapp = bind_telegram, ensure_telegram, bind_whatsapp
         root = home.parent.parent
@@ -220,7 +280,7 @@ class Wizard:
     def steps(self) -> List[str]:
         everything = self.first or self.again
         wanted = []
-        if everything or not self.answers.get("boss_language"):
+        if (everything and not self.language_given) or not self.answers.get("boss_language"):
             wanted.append("language")
         if "model" not in self.skip and (everything or not self.model_ready()):
             wanted.append("model")
@@ -312,7 +372,7 @@ class Wizard:
         return False
 
     def _interview(self, part: str, keys: tuple) -> None:
-        self.ui.say("  " + onboard.INTRO[part].get(self.lang, onboard.INTRO[part]["en"]))
+        self.ui.hint(onboard.INTRO[part].get(self.lang, onboard.INTRO[part]["en"]))
         onboard.interview(self.answers, keys, self.ui, self.lang, ask_all=self.first or self.again)
         self.save()
 
@@ -375,20 +435,66 @@ class Wizard:
 
     # -- the whole thing
 
+    # -- what she has now
+
+    def summary(self) -> list:
+        """(label, value) rows: what the wizard set up, for the card at its end."""
+        lang, settings = self.lang, self.config.settings()
+        rows = [(say("summary_language", lang), dict(LANGUAGES).get(lang, lang))]
+        if self.model_ready():
+            current = self.config.block("model")
+            found = providers.from_config(current.get("provider", ""), current.get("base_url", ""))
+            name = found.name_in(lang) if found else current.get("provider", "")
+            rows.append((say("summary_model", lang), f"{name} · {current.get('default', '')}"))
+        else:
+            rows.append((say("summary_model", lang), say("summary_model_none", lang)))
+        rows.append((say("summary_mail", lang), settings.get("mail_address") if self.mail_ready()
+                     else say("summary_mail_none", lang)))
+        company = str(onboard.get(self.answers, "company.name") or "")
+        if company:
+            rows.append((say("summary_company", lang), company))
+        owner = " · ".join(str(part) for part in (onboard.get(self.answers, "owner.name"),
+                                                  onboard.get(self.answers, "owner.title")) if part)
+        if owner:
+            rows.append((say("summary_owner", lang), owner))
+        telegram, number = self.telegram_ready(), whatsappbind.current(self.config)
+        phone = [f"Telegram · {telegrambind.saved_who(self.home)}"] if telegram else []
+        phone += [f"WhatsApp · +{number}"] if number else []
+        rows.append((say("summary_phone", lang), " / ".join(phone) or say("summary_phone_none", lang)))
+        count = settings.get("daily_first_emails") or DEFAULT_FIRST_EMAILS
+        currency = pricing.currency_for(settings.get("currency"), lang)
+        try:
+            cap = float(settings.get("daily_cap") or 0)
+        except ValueError:
+            cap = 0.0
+        day = (say("summary_day_value", lang, count=count, cap=pricing.money(cap, currency, trim=True)) if cap > 0
+               else say("summary_day_no_cap", lang, count=count))
+        rows.append((say("summary_day", lang), day))
+        if not self.docker:
+            found = self.services()
+            on = found is not None and found.file.exists()
+            rows.append((say("summary_autostart", lang), say("summary_autostart_on" if on else "summary_autostart_off", lang)))
+        return rows
+
+    # -- the whole thing
+
     def run(self) -> bool:
         steps = self.steps()
-        if steps and self.first:
-            self.ui.say(say("hello", self.lang))
-        elif steps and self.again:
-            self.ui.say(say("again", self.lang))
-        total = len(steps) if self.first or self.again else 0
+        whole = self.first or self.again
+        if steps and whole:
+            self.ui.card(say("hello_title" if self.first else "again_title", self.lang),
+                         [(f"{number}", say(f"title_{name}", self.lang)) for number, name in enumerate(steps, 1)])
+            self.ui.hint(say("hello" if self.first else "again", self.lang))
+        total = len(steps) if whole else 0
         for number, name in enumerate(steps, 1):
             self.ui.step(number, total, say(f"title_{name}", self.lang))
+            if f"why_{name}" in TEXT:
+                self.ui.hint(say(f"why_{name}", self.lang))
             getattr(self, f"step_{name}")()
         self.answers = onboard.finish(self.home, self.answers)      # --set and the like, even with nothing asked
         if steps:
-            self.ui.say()
-            self.ui.say(say("done", self.lang))
+            self.ui.card(say("summary_title", self.lang), self.summary())
+            self.ui.hint(say("done", self.lang))
         return True
 
 
@@ -417,8 +523,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
     skip = tuple(name for name, off in (("model", args.no_model), ("mail", args.no_mail), ("phone", args.no_phone))
                  if off)
+    given = any(item.split("=", 1)[0] == "boss_language" for item in args.set)
     wizard = Wizard(home, args.profile, Config(hermes, args.profile), make_terminal(hermes), answers, again=args.again,
-                    skip=skip, docker=bool(os.environ.get("DEALORA_DOCKER")), hermes=hermes)
+                    skip=skip, docker=bool(os.environ.get("DEALORA_DOCKER")), hermes=hermes, language_given=given)
     try:
         return 0 if wizard.run() else 1
     except KeyboardInterrupt:

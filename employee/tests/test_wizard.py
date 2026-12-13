@@ -42,12 +42,15 @@ class Script:
     """The terminal: choices and answers from lists (None takes the default); all shown is kept."""
 
     def __init__(self, choices=(), answers=()):
-        self.choices, self.answers, self.lines, self.steps = list(choices), list(answers), [], []
+        self.choices, self.answers, self.lines, self.steps, self.cards = list(choices), list(answers), [], [], []
 
     def say(self, text=""):
         self.lines.append(text)
 
-    ok = bad = warn = say
+    ok = bad = warn = hint = say
+
+    def card(self, title, rows):
+        self.cards.append((title, list(rows)))
 
     def step(self, number, total, title):
         self.steps.append((number, total, title))
@@ -122,9 +125,9 @@ def setup(tmp_path, monkeypatch):
     config = FakeConfig()
     fakes = Fakes(home, config, root)
 
-    def make(ui, again=False, answers=None, docker=False):
+    def make(ui, again=False, answers=None, docker=False, language_given=False):
         return wizard.Wizard(home, "dora", config, ui, answers if answers is not None else onboard.load_answers(home),
-                             again=again, docker=docker, model_session=fakes.model_session,
+                             again=again, docker=docker, language_given=language_given, model_session=fakes.model_session,
                              bind_mail=fakes.bind_mail, bind_telegram=fakes.bind_telegram, bind_whatsapp=fakes.bind_whatsapp,
                              ensure_telegram=lambda hermes, lang, ui: fakes.calls.append(("telegram part", lang)) or True,
                              services=lambda: fakes.manager,
@@ -153,6 +156,23 @@ def test_the_first_setup_asks_everything_in_order_in_the_language_chosen(setup):
                                  "daily_first_emails": "20", "currency": "CNY", "daily_cap": "15"}
     assert fakes.installed == [(home.parent.parent, "dora", False)]                # started with her, not now
     assert "每天最多 ¥15。到了上限" in "\n".join(ui.lines) and "她工作时，这台 Mac 不会自己睡眠" in "\n".join(ui.lines)
+
+
+def test_a_language_the_installer_asked_is_not_asked_again_and_the_run_opens_and_ends_with_a_card(setup):
+    home, config, fakes, make = setup
+    answers = onboard.prepare(home, sets=["boss_language=zh-hant"])
+    ui = Script(choices=[1, 2, 1],                         # HKD; the phone later; she does not start by herself
+                answers=[*COMPANY, "Mei Tan", "Founder", None, "", "20", "0"])
+    assert make(ui, answers=answers, language_given=True).run()
+    titles = [title for _, _, title in ui.steps]
+    assert titles[0] == "她用的模型" and len(titles) == 8 and {total for _, total, _ in ui.steps} == {8}
+    (first, steps), (last, rows) = ui.cards
+    assert first == "設定你的銷售員工" and steps == [(str(n), title) for n, title in enumerate(titles, 1)]
+    assert "她靠這個模型思考、調研和寫信。哪一家都行；key 只存在這台電腦上。" in ui.lines     # what the step is for
+    assert last == "她的設定" and dict(rows) == {
+        "語言": "繁體中文", "模型": "DeepSeek · deepseek-flash", "郵箱": "boss@gmail.com", "公司": "Kopi Lane Roasters",
+        "署名": "Mei Tan · Founder", "手機": "沒有連接：要你決定的事在工作台裏", "每天": "最多 20 封首封開發信 · 花費不設上限",
+        "開機": "用 dealora start 叫她開工"}
 
 
 def test_a_later_setup_asks_only_what_is_missing(setup):

@@ -192,9 +192,20 @@ class Terminal:
     def say(self, text: str = "") -> None:
         print(text)
 
+    def hint(self, text: str) -> None:
+        """What a step is for: a quieter line under its heading."""
+        print(f"  {text}")
+
     def step(self, number: int, total: int, title: str) -> None:
         """A heading for one step of the wizard (no numbers when *total* is 0)."""
-        print(f"\n\033[1m{f'{number}/{total}  ' if total else ''}{title}\033[0m")
+        print(f"\n\033[1m◆ {title}{f'  {number}/{total}' if total else ''}\033[0m")
+
+    def card(self, title: str, rows: Sequence[tuple]) -> None:
+        """A small box: a title, then (label, value) rows; a row with an empty label is a line of its own."""
+        print(f"\n  \033[1m{title}\033[0m")
+        width = max((_width(label) for label, _ in rows if label), default=0)
+        for label, value in rows:
+            print(f"    {label}{' ' * (width - _width(label))}  {value}" if label else f"    {value}")
 
     def ok(self, text: str) -> None:
         print(f"  \033[32m✓\033[0m {text}")
@@ -241,7 +252,23 @@ class Quiet(Terminal):
     def ok(self, text: str) -> None:
         pass
 
-    bad = warn = ok
+    bad = warn = hint = ok
+
+    def step(self, number: int, total: int, title: str) -> None:
+        pass
+
+    def card(self, title: str, rows: Sequence[tuple]) -> None:
+        pass
+
+
+def _width(text: str) -> int:
+    """Columns on a terminal: Chinese characters take two."""
+    import unicodedata
+    return sum(2 if unicodedata.east_asian_width(ch) in "WF" else 1 for ch in text)
+
+
+# Her colours, as on the website and in the workbench (and in employee/brand.sh).
+INDIGO, LAVENDER, SHADE = "#6e70f6", "#a3a5ff", "#3a3d6b"
 
 
 class RichTerminal(Terminal):
@@ -283,11 +310,39 @@ class RichTerminal(Terminal):
     def warn(self, text: str) -> None:
         self._line("!", "yellow", text)
 
+    def hint(self, text: str) -> None:
+        from rich.text import Text
+        self._print(Text(text, style="bright_black"), 2)
+
     def step(self, number: int, total: int, title: str) -> None:
-        from rich.rule import Rule
+        """◆ the title, the count at the right, and under them a bar that fills as the steps go by."""
+        from rich.table import Table
+        from rich.text import Text
         self.console.print()
-        count = f"[bold]{number}/{total}[/bold]  " if total else ""
-        self.console.print(Rule(count + _escape(title), align="left", style="cyan"))
+        head = Table.grid(expand=True, padding=0)
+        head.add_column(ratio=1)
+        head.add_column(justify="right", no_wrap=True)
+        head.add_row(Text(f"◆ {title}", style=f"bold {LAVENDER}"), Text(f"{number} / {total}" if total else "",
+                                                                         style="bright_black"))
+        self._print(head, 1)
+        if total:
+            width = max(10, self.console.width - 3)
+            done = round(width * number / total)
+            self._print(Text("━" * done, style=INDIGO) + Text("─" * (width - done), style=SHADE), 1)
+
+    def card(self, title: str, rows: Sequence[tuple]) -> None:
+        from rich import box
+        from rich.panel import Panel
+        from rich.table import Table
+        from rich.text import Text
+        grid = Table.grid(padding=(0, 2))
+        grid.add_column(style="bright_black", no_wrap=True)
+        grid.add_column(overflow="fold")
+        for label, value in rows:
+            grid.add_row(Text(label), Text(value))
+        self.console.print()
+        self._print(Panel(grid, title=Text(f" {title} ", style=f"bold {LAVENDER}"), title_align="left",
+                          border_style=INDIGO, box=box.ROUNDED, padding=(0, 2), expand=False), 1)
 
     def _question(self, prompt: str) -> None:
         from rich.text import Text
@@ -315,15 +370,15 @@ class RichTerminal(Terminal):
             raise SystemExit("this needs a terminal") from None
 
     def choose(self, prompt: str, options: Sequence[str], default: int = 0) -> int:
+        from prompt_toolkit.filters import is_done
         from prompt_toolkit.formatted_text import FormattedText
         from prompt_toolkit.shortcuts import choice
-        # choice() indents its question by one and wraps it itself.
+        from prompt_toolkit.styles import Style
+        # choice() indents its question by one and wraps it itself. A frame in her colour while it is
+        # open; once answered, the plain list stays, the answer marked.
+        style = Style.from_dict({"frame.border": INDIGO, "selected-option": f"bold {LAVENDER}",
+                                 "number": "fg:ansibrightblack"})
         picked = choice(FormattedText([("bold", f" {prompt}")]), options=[(index, f" {label}") for index, label in enumerate(options)],
-                        default=default, symbol="›")
+                        default=default, symbol="›", style=style, show_frame=~is_done)
         return int(picked)
-
-
-def _escape(text: str) -> str:
-    from rich.markup import escape
-    return escape(text)
 
