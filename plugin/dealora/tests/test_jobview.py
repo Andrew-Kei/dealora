@@ -203,6 +203,21 @@ def test_company_rpc_finds_jobs_that_were_never_linked(plugin, company):
     assert {j["id"] for j in out["jobs"]} == {linked["id"], by_id["id"], by_name["id"]}
 
 
+def test_older_records_with_escaped_line_breaks_read_with_real_ones(plugin, company):
+    # Written before her tools repaired them: some models send a line break as backslash and n.
+    plugin.agenda_add("跟進 Acme", "2026-12-08T09:30:00+08:00", company_id=company["id"], kind="next_step",
+                      note="角度：價格\\n\\n鉤子：交期", created_by="dora")
+    plugin.update_company(company["id"], next_action="等回覆\\n週五再看")
+    order = plugin.work_order_add("調研 Acme", "…", company_id=company["id"])
+    plugin.work_order_update(order["id"], status="done", result={"status": "done", "did": "查了", "found": "一\\n二"})
+
+    detail = rpc.company({"company": company["id"]})
+    assert detail["agenda"][0]["note"] == "角度：價格\n\n鉤子：交期"
+    assert detail["company"]["next_action"] == "等回覆\n週五再看"
+    assert rpc.board({})["upcoming"][0]["note"] == "角度：價格\n\n鉤子：交期"
+    assert rpc.job({"id": order["id"]})["result"]["found"] == "一\n二"
+
+
 def test_a_job_shows_the_title_she_gave_it_why_it_stopped_and_what_it_is_doing(plugin, company):
     from dealora import purpose
 

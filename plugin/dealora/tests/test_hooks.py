@@ -377,6 +377,9 @@ def test_her_own_result_format_goes_inside_the_fixed_one(ctx, store):
     assert "details" in delegation.OUTPUT_SCHEMA["properties"] and "required" not in delegation.OUTPUT_SCHEMA["properties"]["details"]
     assert delegation.parse_result({"status": "done", "did": "找了", "details": {"companies": ["A"]}})["details"] == {"companies": ["A"]}
     assert delegation.parse_result({"companies": [], "summary": "未完成"}) is None
+    # A helper that escaped its line breaks twice hands back real ones.
+    escaped = '好了。{"status": "done", "did": "查了\\\\n兩處", "details": {"notes": ["一\\\\n二"]}}'
+    assert delegation.parse_result(escaped) == {"status": "done", "did": "查了\n兩處", "details": {"notes": ["一\n二"]}}
 
 
 def test_skill_named_in_the_goal_counts_without_a_header_line(ctx, store):

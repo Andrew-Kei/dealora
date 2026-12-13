@@ -168,6 +168,16 @@ def test_agenda_reschedule_moves_the_time_and_keeps_the_context(store, company):
     assert "error" in call("agenda_reschedule", id=reminder["id"], in_hours=1)
 
 
+def test_line_breaks_the_model_escaped_twice_become_real_ones(store, company):
+    # Some models send a line break as the two characters backslash and n.
+    reminder = call("agenda_add", title="跟进 Acme", in_hours=2, company="acme-ltd", note="角度：价格\\n\\n钩子：交期")["reminder"]
+    assert reminder["note"] == "角度：价格\n\n钩子：交期"
+    moved = call("agenda_reschedule", id=reminder["id"], in_hours=4, note="对方出差\\r\\n下周再说")["reminder"]
+    assert moved["note"] == "角度：价格\n\n钩子：交期\n改期：对方出差\n下周再说"
+    call("company_update", company="acme-ltd", last_intent="想要报价\\n先看样品")
+    assert store.get_company(company["id"])["last_intent"] == "想要报价\n先看样品"
+
+
 def test_agenda_cancel_needs_a_reason(store, company):
     reminder = call("agenda_add", title="跟进 Acme 的报价", in_hours=24, company="acme-ltd")["reminder"]
     assert "error" in call("agenda_cancel", id=reminder["id"])

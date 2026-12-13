@@ -10,6 +10,7 @@ from typing import Any
 from . import (clock, core, daylog, hermes_bridge, jobview, messages, purpose, scheduler, tools,
                worklog as worklog_file)
 from .core import store
+from .text import real_line_breaks
 
 
 def _today_start_iso() -> str:
@@ -119,9 +120,9 @@ def _company_ref(row: dict[str, Any]) -> dict[str, Any] | None:
 def _worded(item: dict[str, Any]) -> dict[str, Any]:
     """An agenda item as the boss reads it. The reminders the system adds by itself (the daily
     review, the follow-up after each email) are stored in the words she reads; they are worded
-    here in the boss's language."""
+    here in the boss's language. Hers get real line breaks (older records may hold escaped ones)."""
     if item.get("created_by") != "system":
-        return item
+        return {**item, "title": real_line_breaks(item.get("title")), "note": real_line_breaks(item.get("note"))}
     lang = core.setting("language")
     if item.get("title") == scheduler.REVIEW_TITLE:
         return {**item, "title": messages.text("daily_review.title", lang),
@@ -140,7 +141,7 @@ def _next_step(company: dict[str, Any]) -> dict[str, Any]:
     variant = next((name for name, note in tools.FOLLOW_UP_NOTES.items()
                     if company.get("next_action") == f"等回复；{note}"), None)
     if not variant:
-        return company
+        return {**company, "next_action": real_line_breaks(company.get("next_action"))}
     return {**company, "next_action": messages.text(f"follow_up.{variant}.next", core.setting("language"))}
 
 
@@ -194,10 +195,10 @@ def job(params: dict, **kwargs: Any) -> dict[str, Any]:
     rows = (hermes_bridge.session_messages(core.hermes_home(), order["child_session"])
             if order.get("child_session") else None)
     view = jobview.steps(rows or [], resolve_company=_company_lookup(s), finished=order["status"] != "running")
-    result = order.get("result")
+    result = real_line_breaks(order.get("result"))       # older results may hold escaped line breaks
     return {"job": jobview.summary(order), "goal": order["goal"], "brief": order["brief"],
             "result": result if isinstance(result, dict) else None,
-            "result_text": None if isinstance(result, dict) else (order.get("result_raw") or None),
+            "result_text": None if isinstance(result, dict) else (real_line_breaks(order.get("result_raw")) or None),
             "steps": view["steps"], "pages": view["pages"], "has_record": rows is not None}
 
 

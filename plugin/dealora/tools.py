@@ -15,6 +15,7 @@ from typing import Any
 from . import clock, core, mailer, notifier, pause, schemas
 from .core import json_out, store
 from .store import DuplicateEmail
+from .text import real_line_breaks
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +44,7 @@ def _guard(fn):
 
 
 def _text(args: dict, key: str) -> str:
-    return str(args.get(key) or "").strip()
+    return real_line_breaks(str(args.get(key) or "")).strip()
 
 
 def _id(args: dict, key: str = "id") -> int:
@@ -98,7 +99,8 @@ def company_add(args: dict, **kwargs: Any) -> str:
     name = _text(args, "name")
     if not name:
         raise ValueError("name 必填：公司名称")
-    fields = {k: args.get(k) for k in ("website", "industry", "location", "need", "evidence", "source") if args.get(k)}
+    fields = {k: real_line_breaks(args.get(k)) for k in ("website", "industry", "location", "need", "evidence", "source")
+              if args.get(k)}
     record = store().add_company(name, **fields)
     return json_out(company=_brief(record), already_exists=bool(record.get("already_exists")),
                     notes_file=_notes_file(record))
@@ -107,7 +109,8 @@ def company_add(args: dict, **kwargs: Any) -> str:
 @_guard
 def company_update(args: dict, **kwargs: Any) -> str:
     company = _company(args.get("company"))
-    fields = {k: v for k, v in args.items() if k != "company" and v is not None}
+    fields = {k: v if k == "notes_path" else real_line_breaks(v)          # a path is not prose
+              for k, v in args.items() if k != "company" and v is not None}
     if "do_not_contact" in fields:
         fields["do_not_contact"] = 1 if fields["do_not_contact"] else 0
     closing = fields.get("stage") == "closed"

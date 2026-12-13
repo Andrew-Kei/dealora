@@ -158,6 +158,14 @@ def test_she_writes_from_the_owners_mailbox(store, company, mailbox):
     assert stored["message_id"] == msg["Message-ID"] and stored["body"].endswith("+852 5555 0000")
 
 
+def test_line_breaks_the_model_escaped_twice_never_reach_a_customer(store, company, mailbox):
+    # Some models write a line break as the two characters backslash and n.
+    out = call("email_send", company="acme-ltd", subject="合作", body="Dear Mary,\\n\\nWe bake bread.", kind="first")
+    [(msg, _)] = mailbox.sent
+    assert msg.get_content().startswith("Dear Mary,\n\nWe bake bread.") and "\\n" not in msg.get_content()
+    assert store.get_email(out["email_id"])["body"].startswith("Dear Mary,\n\nWe bake bread.")
+
+
 def test_a_reply_answers_whoever_wrote_in_the_same_thread(store, company, mailbox):
     first = call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
     sent_id = store.get_email(first["email_id"])["message_id"]

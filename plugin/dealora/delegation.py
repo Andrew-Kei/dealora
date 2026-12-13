@@ -18,6 +18,7 @@ from typing import Any
 
 from .clock import TZ
 from .store import Store
+from .text import real_line_breaks
 
 logger = logging.getLogger(__name__)
 
@@ -265,7 +266,7 @@ def parse_result(summary: Any) -> dict[str, Any] | None:
             return None
     if not isinstance(data, dict) or data.get("status") not in ("done", "partial", "failed") or "did" not in data:
         return None
-    return data
+    return real_line_breaks(data)
 
 
 def child_stopped(store: Store, *, child_session_id: str | None = None, child_summary: Any = None,
