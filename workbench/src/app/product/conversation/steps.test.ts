@@ -6,6 +6,7 @@ import { zhHant } from '../messages/zh-hant'
 import { systemEventKind } from './events'
 import {
   actionCode,
+  draftingLine,
   encodeRow,
   encodeRows,
   readsAsChinese,
@@ -71,6 +72,17 @@ describe('a tool call as the boss reads it', () => {
 
     expect(line).toBe(text.action.computer)
     expect(line).not.toMatch(/curl|terminal|https/)
+  })
+})
+
+describe('what she is doing while a call is still being written', () => {
+  it('names the kind of action without its particulars, and says "working" for anything else', () => {
+    expect(draftingLine('email_send', text)).toBe('發出郵件')
+    expect(draftingLine('company_get', text)).toBe('查看客戶資料')
+    expect(draftingLine('web_search', text)).toBe('搜尋')
+    expect(draftingLine('report_to_boss', text)).toBe(text.conversation.working)
+    expect(draftingLine('some_new_tool', text)).toBe(text.conversation.working)
+    expect(draftingLine('clarify', text)).toBe(text.conversation.working)
   })
 })
 

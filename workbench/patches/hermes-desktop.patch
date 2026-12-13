@@ -1108,6 +1108,67 @@ index 1c9f4a2cd2..c6dca564a2 100644
          <ReactionPicker
            onOpenChange={setPickerOpen}
            onSelect={pickEmoji}
+diff --git a/apps/desktop/src/components/assistant-ui/thread/duplicate-activity-indicator.test.tsx b/apps/desktop/src/components/assistant-ui/thread/duplicate-activity-indicator.test.tsx
+index 487a56a4b3..bebd2eacaf 100644
+--- a/apps/desktop/src/components/assistant-ui/thread/duplicate-activity-indicator.test.tsx
++++ b/apps/desktop/src/components/assistant-ui/thread/duplicate-activity-indicator.test.tsx
+@@ -7,9 +7,13 @@ import { AssistantRuntimeProvider, type ThreadMessage, useExternalStoreRuntime }
+ import { act, cleanup, render, screen } from '@testing-library/react'
+ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+ 
++import { en } from '@/app/product/messages/en'
++import { zh } from '@/app/product/messages/zh'
++import { zhHant } from '@/app/product/messages/zh-hant'
+ import { __resetElapsedTimerRegistryForTests } from '@/components/chat/activity-timer'
+ import { setSessionCompacting } from '@/store/compaction'
+ import { $activeSessionId, $busy, $turnStartedAt } from '@/store/session'
++import { setProductShellForTest } from '@/store/windows'
+ 
+ import { stubThreadEnvironment, stubThreadViewportSize, userMessage } from '../test-utils'
+ 
+@@ -217,3 +221,42 @@ describe('TurnActivityIndicator tail gating (#68634)', () => {
+     expect(document.querySelectorAll('[data-slot="aui_turn-activity"]').length).toBe(0)
+   })
+ })
++
++describe('the status row in the product shell', () => {
++  beforeEach(() => {
++    vi.useFakeTimers()
++    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
++    __resetElapsedTimerRegistryForTests()
++    setProductShellForTest(true)
++    $activeSessionId.set(sessionId)
++    $turnStartedAt.set(Date.now())
++    setSessionCompacting(sessionId, true)
++  })
++
++  afterEach(() => {
++    cleanup()
++    setSessionCompacting(sessionId, false)
++    setProductShellForTest(null)
++    $busy.set(false)
++    $activeSessionId.set(null)
++    $turnStartedAt.set(null)
++    __resetElapsedTimerRegistryForTests()
++    vi.useRealTimers()
++  })
++
++  it('names a compaction in the boss’s words, never the runtime’s', () => {
++    $busy.set(true)
++
++    render(<Harness messages={[userMessage('user-1', '進度如何？'), runningAssistantMessage('assistant-1', '我看一下')]} />)
++
++    act(() => {
++      vi.advanceTimersByTime(5_000)
++    })
++
++    const names = [zhHant, zh, en].map(text => text.conversation.compacting)
++    const rows = screen.getAllByRole('status').filter(row => names.includes(row.getAttribute('aria-label') ?? ''))
++
++    expect(rows.length).toBe(1)
++    expect(screen.queryAllByRole('status', { name: 'Summarizing thread' })).toEqual([])
++  })
++})
 diff --git a/apps/desktop/src/components/assistant-ui/thread/list.tsx b/apps/desktop/src/components/assistant-ui/thread/list.tsx
 index 31fe6b5a9c..14671f54a6 100644
 --- a/apps/desktop/src/components/assistant-ui/thread/list.tsx
@@ -1325,18 +1386,19 @@ index c058ced6d7..66d17a3afe 100644
    return background ? 'background' : message.role
  }
 diff --git a/apps/desktop/src/components/assistant-ui/thread/status.tsx b/apps/desktop/src/components/assistant-ui/thread/status.tsx
-index d9ebf1575f..bfa060062d 100644
+index d9ebf1575f..e36a6cbcc7 100644
 --- a/apps/desktop/src/components/assistant-ui/thread/status.tsx
 +++ b/apps/desktop/src/components/assistant-ui/thread/status.tsx
-@@ -3,6 +3,7 @@ import { useStore } from '@nanostores/react'
+@@ -3,6 +3,8 @@ import { useStore } from '@nanostores/react'
  import { type FC, type ReactNode, useEffect, useMemo, useState } from 'react'
  
  import { useSessionView } from '@/app/chat/session-view'
++import { draftingLine } from '@/app/product/conversation/steps'
 +import { fill, productText } from '@/app/product/messages'
  import { activitySignature, toolNarratesWait, TURN_QUIET_S } from '@/components/assistant-ui/thread/turn-activity'
  import { toolPresentVerb } from '@/components/assistant-ui/tool/run-summary'
  import { useElapsedSeconds } from '@/components/chat/activity-timer'
-@@ -22,6 +23,7 @@ import { parseModelLoadWait, sessionProviderWait } from '@/store/provider-wait'
+@@ -22,6 +24,7 @@ import { parseModelLoadWait, sessionProviderWait } from '@/store/provider-wait'
  import { $showReasoning } from '@/store/reasoning-disclosure'
  import { $currentModel, $currentProvider } from '@/store/session'
  import { type DraftingTool, sessionDraftingTool } from '@/store/tool-drafting'
@@ -1344,7 +1406,41 @@ index d9ebf1575f..bfa060062d 100644
  import type { LocalModelLoadProgress } from '@/types/hermes'
  
  // A status line is scaffolding like any other — "Editing" while the model
-@@ -276,7 +278,7 @@ export const ResponseLoadingIndicator: FC = () => {
+@@ -199,6 +202,7 @@ const DRAFTING_REVEAL_MS = 200
+  * it's rarer, slower, and explains a transcript that looks like it reset.
+  */
+ function useStatusHint(compacting: boolean, drafting: DraftingTool | null, providerWait: string): string {
++  const { locale } = useI18n()
+   const [revealed, setRevealed] = useState(false)
+   const name = drafting?.name ?? ''
+ 
+@@ -214,15 +218,22 @@ function useStatusHint(compacting: boolean, drafting: DraftingTool | null, provi
+     return () => window.clearTimeout(id)
+   }, [name])
+ 
++  // The product shell names the wait in the boss's words: no provider, no tool name.
++  const product = isProductShell() ? productText(locale) : null
++
+   if (compacting) {
+-    return COMPACTION_LABEL
++    return product ? product.conversation.compacting : COMPACTION_LABEL
+   }
+ 
+   if (providerWait) {
+-    return providerWait
++    return product ? product.conversation.waiting : providerWait
++  }
++
++  if (!revealed || !name) {
++    return ''
+   }
+ 
+-  return revealed && name ? toolPresentVerb(name) : ''
++  return product ? draftingLine(name, product) : toolPresentVerb(name)
+ }
+ 
+ export const CenteredThreadSpinner: FC = () => {
+@@ -276,7 +287,7 @@ export const ResponseLoadingIndicator: FC = () => {
  // The parent is idle while its delegated children work. Name that wait rather
  // than echoing the child's CLI thinking spinner as if this thread were running.
  export const BackgroundResumeNotice: FC = () => {
@@ -1353,7 +1449,7 @@ index d9ebf1575f..bfa060062d 100644
    const view = useSessionView()
    const sessionId = useStore(view.$runtimeId)
    const busy = useStore(view.$busy)
-@@ -286,7 +288,13 @@ export const BackgroundResumeNotice: FC = () => {
+@@ -286,7 +297,13 @@ export const BackgroundResumeNotice: FC = () => {
      return null
    }
  
@@ -1368,6 +1464,24 @@ index d9ebf1575f..bfa060062d 100644
  
    return (
      <StatusRow className="pl-(--message-text-indent)" data-slot="aui_background-resume" label={label}>
+@@ -323,14 +340,15 @@ interface TurnActivityRowProps {
+ }
+ 
+ const TurnActivityRow: FC<TurnActivityRowProps> = ({ active, elapsed, hint, localLoad }) => {
+-  const { t } = useI18n()
++  const { locale, t } = useI18n()
++  const working = isProductShell() ? productText(locale).conversation.working : 'Hermes is working'
+ 
+   return (
+     <StatusRow
+       className={cn(!active && 'sr-only')}
+       data-slot="aui_turn-activity"
+       data-state={active ? 'active' : 'idle'}
+-      label={active ? hint || 'Hermes is working' : ''}
++      label={active ? hint || working : ''}
+     >
+       {active && (
+         <>
 diff --git a/apps/desktop/src/components/assistant-ui/thread/system-message.tsx b/apps/desktop/src/components/assistant-ui/thread/system-message.tsx
 index 5cb3ea78c9..ff01cbfd20 100644
 --- a/apps/desktop/src/components/assistant-ui/thread/system-message.tsx

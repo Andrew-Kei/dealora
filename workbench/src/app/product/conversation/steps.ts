@@ -133,6 +133,21 @@ export function actionCode(name: string, args: unknown): keyof ProductText['acti
 }
 
 /**
+ * What she is doing while a call is still being written (its arguments, and so
+ * its purpose, not there yet): the plain wording for that kind of action, or
+ * just "working" for a call that never becomes a step.
+ */
+export function draftingLine(name: string, text: ProductText): string {
+  const action = actionCode(name, {})
+
+  if (action === 'other' || stepKind(name, {}) !== 'step') {
+    return text.conversation.working
+  }
+
+  return fill(text.action[action], {}) || text.conversation.working
+}
+
+/**
  * The line shown for one step: her own purpose when there is one, otherwise
  * the plain wording for that kind of action, without its particulars.
  */

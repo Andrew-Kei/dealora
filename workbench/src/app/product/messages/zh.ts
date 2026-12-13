@@ -70,6 +70,9 @@ export const zh: ProductText = {
     routine: '例行检查'
   },
   conversation: {
+    compacting: '正在整理前面的对话',
+    waiting: '正在等模型响应',
+    working: '正在工作',
     failed: 'Dora 这次没有完成。请再说一次，或稍后再试。',
     sinceLastVisit: '你上次查看之后',
     resumeOne: '这项工作完成后，Dora 会接着处理',

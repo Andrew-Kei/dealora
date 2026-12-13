@@ -70,6 +70,9 @@ export const zhHant = {
     routine: '例行檢查'
   },
   conversation: {
+    compacting: '正在整理前面的對話',
+    waiting: '正在等模型回應',
+    working: '正在工作',
     failed: 'Dora 這次沒有完成。請再說一次，或稍後再試。',
     sinceLastVisit: '你上次查看之後',
     resumeOne: '這項工作完成後，Dora 會接著處理',

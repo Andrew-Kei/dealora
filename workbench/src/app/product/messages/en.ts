@@ -70,6 +70,9 @@ export const en: ProductText = {
     routine: 'Routine check'
   },
   conversation: {
+    compacting: 'Tidying up the earlier conversation',
+    waiting: 'Waiting for the model',
+    working: 'Working',
     failed: 'Dora could not finish this one. Say it again, or try a little later.',
     sinceLastVisit: 'Since you last looked',
     resumeOne: 'Dora will carry on when this job finishes',
