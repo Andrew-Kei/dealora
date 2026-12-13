@@ -38,6 +38,13 @@ simulated market is gone.
   (launchd on macOS, systemd on Linux), and a `dealora doctor` that checks her model, the mailbox and your
   phone. After the wizard, what setup and the everyday commands print follows your language; `doctor` and
   `logs` stay in English.
+- **The installer and the `dealora` command, redone.** The installer opens with Dora and the name, asks your
+  language before anything else, lists its five stages and the two things to have ready (a model's API key, a
+  mailbox and its app password), then shows each stage as one line with a timer; the full output goes to
+  `~/.dealora/install.log`, and a stage that fails shows its last lines. The wizard lists its steps first, shows
+  a progress bar and one line on what each step is for, and ends with a card of what was set up. `dealora` on
+  its own opens a menu (start or open her, her day, your phone, her model, the mailbox, setup again); `dealora
+  help` lists the commands in your language.
 - **The workbench.** Emails with their headers, copies and attachment names, the ones that did not go out
   and the ones you wrote yourself; today's spending in your currency; your phone messages shown as your
   words. Work her helpers hand back shows as one line, never as your words; the status line speaks your

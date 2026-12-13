@@ -94,8 +94,9 @@ Gmail 叫"应用专用密码"，QQ 邮箱叫"授权码"。怎么拿，安装向�
 curl -fsSL https://raw.githubusercontent.com/Leonxu6/dealora/main/install.sh | bash
 ```
 
-安装程序把所有东西装进 `~/.dealora`。它的向导依次问你的语言、她的模型、你的邮箱、你的公司和你自己，然后启动她、
-打开她的工作台。之后：
+安装程序把所有东西装进 `~/.dealora`。它先问语言，再列出接下来要做的几步，每一步只显示一行（完整输出记在
+`~/.dealora/install.log`）。然后它的向导依次问她的模型、你的邮箱、你的公司和你自己，启动她、打开她的工作台。之后，
+单独运行 `dealora` 会打开一个菜单，列出你能做的事；`dealora help` 列出所有命令。也可以直接：
 
 ```bash
 dealora open      # 打开工作台（每次一个新的一次性登录链接）

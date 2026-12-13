@@ -7,7 +7,7 @@ Thank you for helping. Issues, ideas and pull requests are all welcome.
 | Folder | What |
 |---|---|
 | `plugin/dealora/` | The runtime plugin: event queue and scheduler, tools, hooks, guardrails, the owner's mailbox (`mail/`, `mailer.py`), the boss's phone (`phone.py`, `telegram*.py`, `whatsapp.py`), model prices and the daily cap (`llm/`, `spend.py`), workbench RPC |
-| `employee/` | Her job description, skills, company-notes template, region packs, presets; the setup wizard (`wizard.py`) and its parts (`modelbind.py`, `mailbind.py`, `telegrambind.py`, `whatsappbind.py`, `service.py`), `onboard.py`, `setup.sh` |
+| `employee/` | Her job description, skills, company-notes template, region packs, presets; the setup wizard (`wizard.py`) and its parts (`modelbind.py`, `mailbind.py`, `telegrambind.py`, `whatsappbind.py`, `service.py`), `onboard.py`, `setup.sh`, and `brand.sh`, the terminal's look (copied into `install.sh`) |
 | `workbench/` | The boss's web app, as an overlay on the upstream desktop app (see [workbench/README.md](workbench/README.md)) |
 | `bin/dealora`, `install.sh`, `deploy/` | Installing and running |
 | `docs/` | Architecture, configuration, deployment; `design-notes/` are the original design documents (Chinese) |

@@ -20,8 +20,9 @@ It installs everything under `~/.dealora`:
 An existing `~/.hermes` and its `hermes` command are not touched. Next to one, Dealora takes port 9130
 instead of 9120.
 
-The installer then asks its questions (the setup wizard, see [configuration](configuration.md)), starts
-her and opens her workbench. Later, `dealora start` and `dealora stop` start and stop her; while she
+The installer asks your language first and lists its stages; each stage shows as one line with a timer,
+its output goes to `~/.dealora/install.log`, and a stage that fails shows its last lines. It then asks its
+questions (the setup wizard, see [configuration](configuration.md)), starts her and opens her workbench. Later, `dealora start` and `dealora stop` start and stop her; while she
 runs, the gateway restarts itself if it exits. On a Mac the computer is kept awake while she runs; a
 closed lid still sleeps.
 

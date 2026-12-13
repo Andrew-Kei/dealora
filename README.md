@@ -107,8 +107,10 @@ authorisation code (授权码). Setup says how to get it.
 curl -fsSL https://raw.githubusercontent.com/Leonxu6/dealora/main/install.sh | bash
 ```
 
-The installer sets everything up in `~/.dealora`. Its wizard asks for your language, her model, your
-mailbox, your company and you, then starts her and opens her workbench. Later:
+The installer sets everything up in `~/.dealora`. It asks your language first, lists what it is about to
+do, and shows each stage as one line (the full output goes to `~/.dealora/install.log`). Its wizard then asks
+for her model, your mailbox, your company and you, starts her and opens her workbench. Later, `dealora` on
+its own opens a menu of what you can do, and `dealora help` lists every command. Or directly:
 
 ```bash
 dealora open      # the workbench (a new one-use sign-in link each time)

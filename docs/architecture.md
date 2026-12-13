@@ -543,6 +543,14 @@ mailbox and phone steps run the same binders as `dealora model`, `dealora mail`,
 `dealora model` lists the providers, checks the key, makes one short call to the chosen model and shows the price the
 cap will count with; a different price can be typed in, and a model with no known price gets a cap on tokens instead.
 
+**The terminal's look** ([`brand.sh`](../employee/brand.sh)) is shared by `install.sh`, `bin/dealora` and
+`setup.sh`: the logo (Dora and the name, played once as an animation by the installer and by `dealora setup`),
+headings, stages shown as one line with a spinner and a timer (their output goes to a log, whose last lines are
+shown if the stage fails), and the arrow-key menu. `install.sh` carries a copy of it, since it runs before anything
+is downloaded; a test keeps the two the same. Without a terminal it prints plain lines and asks nothing. The wizard
+draws its own steps with the same colours: the list of steps first, a progress bar and one line on what each step is
+for, and a card of what was set up at the end.
+
 **Setup** ([`setup.sh`](../employee/setup.sh)) only writes configuration; it does not start the gateway
 (`dealora setup` starts her afterwards when it asked on a terminal and her model is ready):
 
@@ -679,6 +687,8 @@ Details: [deployment](deployment.md), [configuration](configuration.md).
 
 | Command ([`bin/dealora`](../bin/dealora)) | Does |
 |---|---|
+| (none) | on a terminal, a menu: the logo, whether she is working, and the everyday commands below to pick with the arrow keys or a number; without a terminal, `help` |
+| `help` | the commands, grouped, in the boss's language |
 | `setup` | runs `employee/setup.sh` (`--again`, `--preset`, `--answers`, `--set`, `--yes`, `--force`, `--no-model`, `--no-mail`, `--no-phone`) |
 | `model`, `mail` | choose her model (provider, key, model, price); bind the owner's mailbox. Each checks live before saving |
 | `telegram`, `whatsapp` | connect the boss's phone; `--check` looks without changing anything, `--remove` disconnects |
@@ -718,13 +728,13 @@ draft when there is none, after checking that `deploy/Dockerfile` names that rel
 | Suite | Command | Tests |
 |---|---|---|
 | Plugin | `cd plugin && uv run --no-project --python 3.11 --with pytest --with pyyaml python -m pytest -q -p no:cacheprovider dealora/tests` | 279, in 17 files |
-| Employee: setup, binders, service, status | `uv run --no-project --python 3.9 --with pytest python -m pytest -q -p no:cacheprovider employee/tests` | 160, in 9 files |
+| Employee: setup, binders, service, status | `uv run --no-project --python 3.9 --with pytest --with rich python -m pytest -q -p no:cacheprovider employee/tests` (without rich, `test_bindkit.py` is skipped) | 200, in 11 files |
 | Workbench | `workbench/scripts/build.sh --test` (type check, then `vitest run --project ui` on the overlay's own test files) | 94, in 15 files |
 
 The plugin suite drives the scheduler with a fake runtime bridge and a fake clock (`test_scheduler.py`), on a Hong Kong
 clock by default (`conftest.py`). The mailbox in tests is a fake that keeps what would have been sent (`conftest.py`),
 and `test_mail.py` replaces the IMAP calls. `test_contract.py` checks that the `board` RPC still answers in the shape
 of the fixture ([`board.json`](../workbench/src/app/product/contract/board.json)) that `contract.test.tsx` renders, so a
-change one side did not follow fails a suite. The largest files are `test_lines.py` (80, a case for each line the
+change one side did not follow fails a suite. The largest files are `test_lines.py` (101, a case for each line the
 commands print), `test_guards.py` (48), `test_hooks.py` (29), `test_onboard.py` and `test_mail.py` (27 each),
 `test_scheduler.py` (26) and `product.test.ts` (24).
