@@ -21,11 +21,13 @@ simulated market is gone.
   bounce sends the company back to "find a contact"; when you answer a prospect yourself (she reads your
   Sent folder), she does not answer again.
 - **Your phone.** `dealora telegram` connects a bot of yours and pairs it with your account; `dealora
-  whatsapp` links a spare number by its QR code, through the runtime's own bridge (not WhatsApp's official
-  interface: the number can be banned, so never use your own). Decisions arrive with a button (or a
-  number) per option, notices when a buyer is interested or something breaks, and the daily and weekly
-  report. What you write there joins her one conversation; `/status`, `/today`, `/decisions`, `/pause`,
-  `/resume` answer at once.
+  whatsapp` links a spare number by its QR code, with a pairing step of Dealora's own, to the runtime's
+  WhatsApp bridge (not WhatsApp's official interface: the number can be banned, so never use your own),
+  and asks for the number you use every day: she listens to that one only. Decisions arrive with a button
+  (or a number) per option, and when an option is too long for its button, every option is listed in full
+  and numbered; notices when a buyer is interested or something breaks; the daily and weekly report. What
+  you write there joins her one conversation; `/status`, `/today`, `/decisions`, `/pause`, `/resume`
+  answer at once.
 - **Any model.** DeepSeek, Qwen, Kimi, GLM, MiniMax, OpenAI, Anthropic, Gemini, OpenRouter, or any other
   OpenAI-compatible API, chosen with `dealora model`, which checks the key and the model with one call.
 - **Spending, counted by the plugin.** Every model call is priced model by model, from the runtime's copy of
