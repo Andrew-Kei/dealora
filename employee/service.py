@@ -28,6 +28,8 @@ import sys
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+import lines
+
 REPO = Path(__file__).resolve().parent.parent
 RUNNER = REPO / "employee" / "scripts" / "run_gateway.sh"
 KEPT = ("PATH", "LANG", "LC_ALL", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
@@ -228,13 +230,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--no-start", action="store_true", help="with install: start her later")
     args = parser.parse_args(argv)
     root = args.root.expanduser()
+    lang = lines.boss_language(root / "profiles" / args.profile)
     try:
         if args.action == "install":
             found = install(root, args.profile, os.environ.get("HERMES") or "", start=not args.no_start)
-            print(f"  she starts by herself now ({found.kind}: {found.file})")
+            print(lines.line("service_on", lang, how=f"{found.kind}: {found.file}"))
             return 0
         if args.action == "remove":
-            print("  she no longer starts by herself" if remove(root, args.profile) else "  no service was installed")
+            print(lines.line("service_off" if remove(root, args.profile) else "service_none", lang))
             return 0
         found = manager(root, args.profile)
         installed = found is not None and found.file.exists()

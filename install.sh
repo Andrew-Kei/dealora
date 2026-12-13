@@ -147,9 +147,11 @@ else
   "$DEALORA" setup --yes ${SETUP_ARGS[@]+"${SETUP_ARGS[@]}"}
 fi
 
+# What comes next, in the boss's language (the dealora command knows it once she is set up).
+line() { "$DEALORA" line "$@" 2>/dev/null || printf '%s\n' "$1"; }
 if "$DEALORA" is-running; then RUNNING=1; else RUNNING=0; fi
 if ! "$DEALORA" model --check --offline >/dev/null 2>&1; then
-  say "no model chosen yet: dealora model, then: dealora start"
+  say "$(line install_no_model)"
 elif [ "$START" = 1 ]; then
   if [ "$RUNNING" = 1 ]; then
     "$DEALORA" restart                            # an update: the new version takes over
@@ -157,17 +159,8 @@ elif [ "$START" = 1 ]; then
     "$DEALORA" start
   fi
 elif [ "$RUNNING" = 1 ]; then
-  say "she is running the old version: dealora restart, for the new one to take over"
+  say "$(line install_old_version)"
 else
-  say "next: dealora start"
+  say "$(line next_start)"
 fi
-
-cat <<EOF
-
-  Dealora is installed.
-    dealora open      the workbench (a new sign-in link each time)
-    dealora status    what she did today and what she spent
-    dealora stop      stop her;  dealora start to start her again
-    dealora doctor    check the installation
-  If the dealora command is not found, open a new terminal or add ~/.local/bin to PATH.
-EOF
+line installed

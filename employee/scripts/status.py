@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """How the employee is doing, for `dealora status`: today's work, spend, pipeline, heartbeat.
 
-    status.py <profile home> [--profile NAME] [--json] [--problems]
-    status.py <profile home> --pause | --resume        the boss's pause, as /pause and /resume on Telegram
+    status.py <profile home> [--profile NAME] [--json] [--problems] [--lang zh-hant|zh|en]
+    status.py <profile home> --pause | --resume        the boss's pause, as /pause and /resume on her phone
 
 Reads the business database, and with --profile her settings (the currency and the daily cap)
-through the runtime's command in HERMES; works whether or not the gateway is running.
+through the runtime's command in HERMES; works whether or not the gateway is running. It speaks
+the boss's language (employee/lines.py), unless --lang says otherwise (dealora doctor: English).
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "plugin"))
 sys.path.insert(0, str(REPO / "employee"))
 
+import lines  # noqa: E402
 from bindkit import Config  # noqa: E402
 from dealora import pause, scheduler, spend  # noqa: E402
 from dealora.clock import TZ  # noqa: E402
@@ -42,7 +44,7 @@ def settings_of(profile: str | None) -> dict[str, Any]:
         return {}
 
 
-def gather(home: Path, settings: dict[str, Any] | None = None) -> dict | None:
+def gather(home: Path, settings: dict[str, Any] | None = None, lang: str = "en") -> dict | None:
     db = home / "plugin-data" / "dealora" / "dealora.db"
     if not db.is_file():
         return None
@@ -72,19 +74,20 @@ def gather(home: Path, settings: dict[str, Any] | None = None) -> dict | None:
         "heartbeat_seconds_ago": None if age is None else round(age),
         "mail_checked_at": store.meta_get("mail_checked_at") or None,
         "paused_at": pause.since(store),
-        "problems": problems(store),
+        "problems": problems(store, lang),
     }
 
 
-def problems(store: Store) -> list[str]:
+def problems(store: Store, lang: str = "en") -> list[str]:
     """What stops her: the scheduler's start-up check of the runtime it relies on (it feeds nothing
     while one fails), a crashed turn it could not clear, and a mailbox that stopped working."""
-    found = [f"the scheduler feeds her nothing: {p}" for p in (store.meta_get("scheduler_problems") or "").split("; ") if p]
+    found = [lines.line("problem_scheduler", lang, problem=p)
+             for p in (store.meta_get("scheduler_problems") or "").split("; ") if p]
     blocked = store.meta_get("lost_turns_note")
-    return found + ([blocked] if blocked else []) + mail_problems(store)
+    return found + ([blocked] if blocked else []) + mail_problems(store, lang)
 
 
-def mail_problems(store: Store) -> list[str]:
+def mail_problems(store: Store, lang: str = "en") -> list[str]:
     try:
         problem = json.loads(store.meta_get("mail_problem") or "null")
     except ValueError:
@@ -93,25 +96,24 @@ def mail_problems(store: Store) -> list[str]:
         return []
     since = str(problem.get("since") or "")[:16].replace("T", " ")
     if problem.get("kind") == "auth":
-        return [f"the mailbox refused its password (since {since}): she sends and reads nothing; run dealora mail"]
-    return [f"the mailbox cannot be reached (since {since}): {problem.get('detail', '')[:120]}"]
+        return [lines.line("problem_mail_password", lang, since=since)]
+    return [lines.line("problem_mail_down", lang, since=since, detail=str(problem.get("detail", ""))[:120])]
 
 
-def toggle(home: Path, on: bool) -> int:
+def toggle(home: Path, on: bool, lang: str) -> int:
     """The boss's pause from the terminal. The scheduler reads it from the database every tick."""
     db = home / "plugin-data" / "dealora" / "dealora.db"
     if not db.is_file():
-        print("  nothing to pause: she has not run yet")
+        print(lines.line("pause_nothing", lang))
         return 1
     store = Store(db)
     store.use_recorded_zone()
     if on:
         done = pause.pause(store, datetime.now(TZ).isoformat(timespec="seconds"))
-        print("  paused: she finishes what she is doing, then answers you only (dealora resume to carry on)"
-              if done else "  she is already paused (dealora resume to carry on)")
+        print(lines.line("paused" if done else "already_paused", lang))
     else:
         done = pause.resume(store)
-        print("  she carries on" if done else "  she was not paused")
+        print(lines.line("resumed" if done else "not_paused", lang))
     return 0
 
 
@@ -123,11 +125,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--problems", action="store_true", help="print only what is broken, one per line")
     parser.add_argument("--pause", action="store_true", help="pause her: she answers the boss, sends nothing")
     parser.add_argument("--resume", action="store_true", help="let her carry on after a pause")
+    parser.add_argument("--lang", choices=lines.LANGUAGES, help="this language, not the boss's")
     args = parser.parse_args(argv)
     home = args.home.expanduser()
+    lang = args.lang or lines.boss_language(home)
     if args.pause or args.resume:
-        return toggle(home, args.pause)
-    data = gather(home, {} if args.problems else settings_of(args.profile))
+        return toggle(home, args.pause, lang)
+    data = gather(home, {} if args.problems else settings_of(args.profile), lang)
     if args.problems:
         print("\n".join((data or {}).get("problems") or []))
         return 0
@@ -135,30 +139,33 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(data, ensure_ascii=False))
         return 0
     if data is None:
-        print("  no work recorded yet: the database appears the first time she runs")
+        print(lines.line("st_no_work", lang))
         return 0
     t, money = data["today"], data["spend"]
-    spent = f"  spent today: {money['text']} (estimated)"
+    spent = lines.line("st_spent", lang, money=money["text"])
     if money["cap_tokens"]:
-        spent += f", {money['tokens'] / 1e6:.1f} of {money['cap_tokens'] / 1e6:g} million tokens"
+        spent += lines.line("st_tokens", lang, used=money["tokens"] / 1e6, cap=money["cap_tokens"] / 1e6)
     beat = data["heartbeat_seconds_ago"]
-    print(f"  {data['time'][11:16]} on her clock ({data['zone']})")
-    print(f"  today: {t['companies_found']} companies found, {t['researched']} researched, "
-          f"{t['emails_first']} first emails, {t['emails_follow_up']} follow-ups, {t['replies']} replies, "
-          f"{t['demos']} meetings booked")
-    print(spent + ("; cap reached: replies, the boss and the daily review only" if data["capped"] else ""))
-    pipeline = ", ".join(f"{stage} {data['pipeline'][stage]}" for stage in STAGES if stage in data["pipeline"])
-    print(f"  pipeline: {pipeline or 'empty'}")
-    print(f"  waiting: {data['unread_replies']} unread replies, {data['open_decisions']} decisions for you")
-    print("  scheduler: " + ("never ran" if beat is None else f"last tick {beat}s ago" if beat < 600
-                             else f"silent for {beat // 60} min (is the gateway running?)"))
+    print(lines.line("st_clock", lang, time=data["time"][11:16], zone=data["zone"]))
+    print(lines.line("st_today", lang, found=t["companies_found"], researched=t["researched"], first=t["emails_first"],
+                     follow=t["emails_follow_up"], replies=t["replies"], meetings=t["demos"]))
+    print(spent + (lines.line("st_capped", lang) if data["capped"] else ""))
+    pipeline = ("、" if lang.startswith("zh") else ", ").join(
+        f"{lines.stage(stage, lang)} {data['pipeline'][stage]}" for stage in STAGES if stage in data["pipeline"])
+    print(lines.line("st_pipeline", lang, stages=pipeline or lines.line("st_pipeline_empty", lang)))
+    print(lines.line("st_waiting", lang, replies=data["unread_replies"], decisions=data["open_decisions"]))
+    if beat is None:
+        print(lines.line("st_scheduler_never", lang))
+    elif beat < 600:
+        print(lines.line("st_scheduler_ok", lang, seconds=beat))
+    else:
+        print(lines.line("st_scheduler_silent", lang, minutes=beat // 60))
     checked = data["mail_checked_at"]
-    print("  mailbox: " + (f"last read {checked[11:16]}" if checked else "not read yet"))
+    print(lines.line("st_mailbox_read", lang, time=checked[11:16]) if checked else lines.line("st_mailbox_unread", lang))
     if data["paused_at"]:
-        print(f"  paused since {pause.label(data['paused_at'])}: she answers you but sends nothing and starts no new "
-              "work (dealora resume, or /resume on Telegram)")
+        print(lines.line("st_paused", lang, since=pause.label(data["paused_at"])))
     for problem in data["problems"]:
-        print(f"  problem: {problem}")
+        print(lines.line("st_problem", lang, problem=problem))
     return 0
 
 

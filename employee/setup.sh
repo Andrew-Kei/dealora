@@ -107,6 +107,13 @@ find_python() {
 }
 PY="$(find_python)" || { echo "Python 3.9 or newer is needed" >&2; exit 1; }
 onboard() { "$PY" "$REPO/employee/onboard.py" "$@"; }
+# A line in the boss's language (employee/lines.py; before she has chosen one, the terminal's):
+# tell say|echo KEY [NAME=VALUE...].
+tell() {
+  local how="$1" text; shift
+  text="$("$PY" "$REPO/employee/lines.py" "$HOME_DIR" "$@" 2>/dev/null)" || text=""
+  "$how" "${text:-$1}"
+}
 answer() { onboard get "$HOME_DIR" "$1"; }
 
 # Her model: chosen on the terminal (employee/modelbind.py, as dealora model does), or without
@@ -132,7 +139,7 @@ FIRST=0
 STARTER="$HOME_DIR/employee/starter-soul"
 soul_print() { cksum < "$HOME_DIR/SOUL.md" 2>/dev/null || true; }
 if [ ! -d "$HOME_DIR" ]; then
-  say "creating profile $PROFILE"
+  tell say creating profile="$PROFILE"
   run_hermes profile create "$PROFILE" --description "AI sales employee: finds customers, researches them, writes to them and follows up, around the clock" >/dev/null
   mkdir -p "$HOME_DIR/employee" && soul_print > "$STARTER"
 fi
@@ -157,7 +164,7 @@ else
   onboard ask "$HOME_DIR" ${ASK_ARGS[@]+"${ASK_ARGS[@]}"}
 fi
 
-say "job description, skills and company notes for $(answer company.name)"
+tell say setting_up
 if [ "$FIRST" = 1 ] && [ -s "$STARTER" ] && [ "$(soul_print)" = "$(cat "$STARTER")" ]; then
   rm -f -- "$HOME_DIR/SOUL.md"
 fi
@@ -176,12 +183,11 @@ gateway_serves_her() {
 }
 if [ -e "$DATA_DIR/webhook.json" ] || [ -n "$(job_id "dealora-simulator (test)")" ]; then
   if gateway_serves_her; then
-    echo "she is running: stop her first (dealora stop), then run setup again." >&2
-    echo "Her records from the practice market are moved to the archive on the way to real mail." >&2
+    tell echo upgrade_running >&2
     exit 1
   fi
   ARCHIVE="$HOME_DIR/archive/practice-market-$(date +%Y%m%d-%H%M%S)"
-  say "moving her records from the practice market to $ARCHIVE: she starts afresh with real mail"
+  tell say upgrade_moving archive="$ARCHIVE"
   mkdir -p "$ARCHIVE/desk"
   if [ -d "$DATA_DIR" ]; then mv "$DATA_DIR" "$ARCHIVE/plugin-data"; fi
   for folder in companies market reviews worklog; do
@@ -192,7 +198,7 @@ if [ -e "$DATA_DIR/webhook.json" ] || [ -n "$(job_id "dealora-simulator (test)")
   done
   rm -f "$HOME_DIR/scripts/dealora_simulator_tick.py"
   run_hermes -p "$PROFILE" sessions archive --title "Bot Chat" --include-open --yes >/dev/null 2>&1 \
-    || say "her old conversation is still open: archive it in the workbench to start a fresh one"
+    || tell say upgrade_conversation
   # The reply webhook the simulated buyers posted to; the host's webhook listener goes too when
   # nothing else uses it.
   run_hermes config unset "platforms.webhook.extra.routes.$PROFILE-email-reply" >/dev/null 2>&1 || true
@@ -204,12 +210,11 @@ if [ -e "$DATA_DIR/webhook.json" ] || [ -n "$(job_id "dealora-simulator (test)")
 fi
 mkdir -p "$HOME_DIR/desk/companies" "$HOME_DIR/desk/market" "$HOME_DIR/desk/reviews" "$HOME_DIR/desk/worklog"
 
-say "dealora plugin"
+# The dealora plugin, linked from this repo.
 mkdir -p "$HOME_DIR/plugins"
 ln -sfn "$REPO/plugin/dealora" "$HOME_DIR/plugins/dealora"
 run_hermes -p "$PROFILE" plugins enable dealora >/dev/null
 
-say "settings"
 # From the company profile.
 cfg timezone "$(answer tz.name)"
 cfg plugins.entries.dealora.settings.language "$(answer boss_language)"
@@ -293,7 +298,6 @@ fi
 # Earlier releases ran her heartbeat and daily review as cron jobs; the plugin's scheduler does both now.
 for name in "[bot:$PROFILE] 心跳" "[bot:$PROFILE] 每日复盘"; do
   for id in $(job_id "$name"); do
-    say "retiring the old cron job $name (the plugin's scheduler does it now)"
     run_hermes -p "$PROFILE" cron remove "$id" >/dev/null
   done
 done
@@ -302,7 +306,6 @@ rm -f "$HOME_DIR/scripts/dealora_heartbeat.py"
 # kanban.dispatch_profiles is an allow-list; with only the host on it, the shared dispatcher
 # never spawns a worker for an employee. Left alone when it is already set.
 if ! host_get kanban.dispatch_profiles >/dev/null; then
-  say "host profile: the task board does not start workers for employees"
   host_cfg kanban.dispatch_profiles '["default"]'
 fi
 # The plugin used to run on the host too, only to release employees' due cards.
@@ -312,7 +315,7 @@ if [ "$(readlink "$ROOT/plugins/dealora" 2>/dev/null || true)" = "$REPO/plugin/d
   run_hermes config unset plugins.entries.dealora >/dev/null 2>&1 || true
 fi
 
-say "her workbench"
+# Her workbench.
 host_cfg webapp.enabled true
 if [ -n "${WEBAPP_PORT:-}" ]; then host_cfg webapp.port "$WEBAPP_PORT"; fi
 # In a container the workbench listens on every interface, behind a password (see docker-compose.yml).
@@ -324,14 +327,14 @@ if [ -n "${WEBAPP_PUBLIC_URL:-}" ]; then host_cfg webapp.public_url "$WEBAPP_PUB
 run_hermes -p "$PROFILE" sessions refresh-prompts >/dev/null 2>&1 || true
 
 # What she still lacks (the wizard offered both).
-model_ready || say "no model yet: she cannot work until you choose one with dealora model"
+model_ready || tell say no_model
 mail_bound() {
   grep -q '^EMAIL_PASSWORD=.\+' "$HOME_DIR/.env" 2>/dev/null \
     && run_hermes -p "$PROFILE" config get plugins.entries.dealora.settings.mail_address 2>/dev/null | grep -q '@'
 }
-mail_bound || say "no mailbox yet: she can research, but not send; bind it with dealora mail"
+mail_bound || tell say no_mail
 
-say "done: she works for $(answer company.name); her profile is $PROFILE, at $HOME_DIR"
+tell say ready company="$(answer company.name)"
 if [ -e "$HOME_DIR/gateway.parked" ]; then
   say "the profile is parked: remove $HOME_DIR/gateway.parked before the gateway should serve it"
 fi

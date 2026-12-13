@@ -48,6 +48,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import lines
+
 HERE = Path(__file__).resolve().parent          # <repo>/employee
 REPO = HERE.parent
 
@@ -747,14 +749,11 @@ def main(argv: list[str] | None = None) -> int:
                   + (f" (preset {answers['preset']})" if answers.get("preset") else ""))
         elif args.command == "render":
             report = render(home, force=args.force)
-            changed = len(report["written"]) + len(report["removed"])
-            yours = len(report["edited"]) + len(report["kept"])
-            print(f"employee files: {changed} updated, {len(report['unchanged'])} unchanged"
-                  + (f", {yours} changed by you and kept" if yours else ""))
+            lang = lines.boss_language(home)          # only what needs the boss's eye is said
             for path in report["backed_up"]:
-                print(f"  the {path} that was there before is saved in {employee_dir(home) / 'backup'}")
+                print(lines.line("render_backed_up", lang, path=path, folder=employee_dir(home) / "backup"))
             for path in report["kept"]:
-                print(f"  kept {path}: the new version is in {employee_dir(home) / 'pending'} (--force to replace)")
+                print(lines.line("render_kept", lang, path=path, folder=employee_dir(home) / "pending"))
         elif args.command == "show":
             answers = load_answers(home)
             print(json.dumps(answers, ensure_ascii=False, indent=2))

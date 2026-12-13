@@ -100,6 +100,16 @@ find_python() {
   return 1
 }
 
+# A line in the boss's language (employee/lines.py: the language she was set up in, else the
+# terminal's): tell say|warn|die|echo|ok|info KEY [NAME=VALUE...]. The doctor speaks English.
+LINES_PY=""
+tell() {
+  local how="$1" text=""; shift
+  [ -n "$LINES_PY" ] || LINES_PY="$(find_python || echo none)"
+  [ "$LINES_PY" = none ] || text="$("$LINES_PY" "$REPO/employee/lines.py" "$PROFILE_HOME" "$@" 2>/dev/null)" || text=""
+  "$how" "${text:-$1}"
+}
+
 webapp_port() { h config get webapp.port 2>/dev/null || echo 9120; }
 webapp_dist() { [ -f "$REPO/workbench/dist/index.html" ] && echo "$REPO/workbench/dist"; }
 
@@ -149,7 +159,7 @@ cmd_setup() {
   [ -t 0 ] && asked=1
   for arg in "$@"; do [ "$arg" = --yes ] && asked=0; done
   if [ -e "$PROFILE_HOME/plugin-data/dealora/webhook.json" ] && running; then
-    say "stopping her: her records from the practice market move to the archive, and she starts afresh with real mail"
+    tell say upgrade_stopping
     cmd_stop
   fi
   PROFILE="$PROFILE" bash "$REPO/employee/setup.sh" "$@"
@@ -158,13 +168,13 @@ cmd_setup() {
   fi
   [ -n "${DEALORA_FROM_INSTALL:-}" ] && return 0      # the installer starts her and says what comes next
   if [ -n "${DEALORA_DOCKER:-}" ]; then               # the image's: she runs in the dealora service
-    say "next: docker compose up -d dealora (if she is already running: docker compose restart dealora)"
+    tell say next_docker
   elif running || gateway_up; then
-    say "she is running: dealora restart, for the new settings to take effect"
+    tell say restart
   elif [ "$asked" = 1 ] && model_ready; then
     cmd_start                                         # and the workbench opens
   else
-    say "next: dealora start"
+    tell say next_start
   fi
 }
 
@@ -177,73 +187,73 @@ model_ready() {
 
 cmd_model() {
   need_hermes
-  [ -d "$PROFILE_HOME" ] || die "no employee yet: run dealora setup first"
+  [ -d "$PROFILE_HOME" ] || tell die no_employee
   local py lang
   py="$(find_python)" || die "Python 3.9 or newer is needed"
   lang="$("$py" "$REPO/employee/onboard.py" get "$PROFILE_HOME" boss_language 2>/dev/null || true)"
   "$py" "$REPO/employee/modelbind.py" "$PROFILE_HOME" --profile "$PROFILE" ${lang:+--lang "$lang"} "$@"
   case " $* " in *" --check "*) return 0 ;; esac
-  if running; then say "she is running: dealora restart, for her to think with it from now on"; fi
+  if running; then tell say restart; fi
 }
 
 cmd_mail() {
   need_hermes
-  [ -d "$PROFILE_HOME" ] || die "no employee yet: run dealora setup first"
+  [ -d "$PROFILE_HOME" ] || tell die no_employee
   local py lang
   py="$(find_python)" || die "Python 3.9 or newer is needed"
   lang="$("$py" "$REPO/employee/onboard.py" get "$PROFILE_HOME" boss_language 2>/dev/null || true)"
   "$py" "$REPO/employee/mailbind.py" "$PROFILE_HOME" --profile "$PROFILE" ${lang:+--lang "$lang"} "$@"
-  if running; then say "she is running: dealora restart, for her to use the mailbox from now on"; fi
+  if running; then tell say restart; fi
 }
 
 cmd_telegram() {
   need_hermes
-  [ -d "$PROFILE_HOME" ] || die "no employee yet: run dealora setup first"
+  [ -d "$PROFILE_HOME" ] || tell die no_employee
   local py lang
   py="$(find_python)" || die "Python 3.9 or newer is needed"
   lang="$("$py" "$REPO/employee/onboard.py" get "$PROFILE_HOME" boss_language 2>/dev/null || true)"
   "$py" "$REPO/employee/telegrambind.py" "$PROFILE_HOME" --profile "$PROFILE" ${lang:+--lang "$lang"} "$@"
   case " $* " in *" --check "*) return 0 ;; esac
-  if running; then say "she is running: dealora restart, for the change to Telegram to take effect"; fi
+  if running; then tell say restart; fi
 }
 
 cmd_whatsapp() {
   need_hermes
-  [ -d "$PROFILE_HOME" ] || die "no employee yet: run dealora setup first"
+  [ -d "$PROFILE_HOME" ] || tell die no_employee
   local py lang
   py="$(find_python)" || die "Python 3.9 or newer is needed"
   lang="$("$py" "$REPO/employee/onboard.py" get "$PROFILE_HOME" boss_language 2>/dev/null || true)"
   "$py" "$REPO/employee/whatsappbind.py" "$PROFILE_HOME" --profile "$PROFILE" ${lang:+--lang "$lang"} "$@"
   case " $* " in *" --check "*) return 0 ;; esac
-  if running; then say "she is running: dealora restart, for the change to WhatsApp to take effect"; fi
+  if running; then tell say restart; fi
 }
 
 cmd_pause() {
   local py
-  [ -d "$PROFILE_HOME" ] || die "no employee yet: run dealora setup first"
+  [ -d "$PROFILE_HOME" ] || tell die no_employee
   py="$(find_python)" || die "Python 3.9 or newer is needed"
   "$py" "$REPO/employee/scripts/status.py" "$PROFILE_HOME" "$@"
 }
 
 cmd_start() {
   need_hermes
-  [ -d "$PROFILE_HOME" ] || die "no employee yet: run dealora setup first"
+  [ -d "$PROFILE_HOME" ] || tell die no_employee
   [ ! -e "$PROFILE_HOME/gateway.parked" ] || die "profile $PROFILE is parked: remove $PROFILE_HOME/gateway.parked first"
-  model_ready || warn "no model chosen: she cannot think, so she does nothing until you run dealora model"
-  mail_bound || warn "no mailbox bound: she researches and finds contacts, but sends nothing until you run dealora mail"
+  model_ready || tell warn start_no_model
+  mail_bound || tell warn start_no_mail
   if running || gateway_up; then
-    say "she is already running"
+    tell say already_running
   elif port_taken; then
-    die "port $(webapp_port) is taken by another program (another Hermes?): run WEBAPP_PORT=9130 dealora setup, then dealora start"
+    tell die port_taken port="$(webapp_port)"
   elif service_installed; then
-    say "starting her (she starts by herself at login: $(service describe))"
-    service start || die "the service did not start; see dealora logs"
+    tell say starting_service how="$(service describe)"
+    service start || tell die service_failed
   else
     mkdir -p "$ROOT/logs"
     local dist
     dist="$(webapp_dist || true)"
-    [ -n "$dist" ] || warn "no workbench bundle in $REPO/workbench/dist: she works, but there is nothing to open (see dealora doctor)"
-    say "starting her gateway (log: $GATEWAY_OUT)"
+    [ -n "$dist" ] || tell warn no_bundle folder="$REPO/workbench/dist"
+    tell say starting log="$GATEWAY_OUT"
     (
       [ -n "$dist" ] && export HERMES_WEBAPP_DIST="$dist"
       cd /tmp || exit 1
@@ -255,11 +265,11 @@ cmd_start() {
   for _ in $(seq 1 90); do
     gateway_up && answering && break
     running || sleep 2                                # a service may take a moment to show as running
-    running || die "the gateway stopped; see dealora logs"
+    running || tell die gateway_stopped
     sleep 1
   done
-  gateway_up && answering || die "the workbench did not answer within 90 seconds; see dealora logs"
-  say "she is at work"
+  gateway_up && answering || tell die no_answer
+  tell say at_work
   cmd_open "$@"
 }
 
@@ -267,16 +277,16 @@ cmd_open() {
   need_hermes
   local link dist print=0
   [ "${1:-}" = "--print" ] && print=1
-  gateway_up || die "she is not running: dealora start"
-  answering || die "her workbench does not answer on port $(webapp_port) yet: dealora logs"
+  gateway_up || tell die not_running
+  answering || tell die open_not_answering port="$(webapp_port)"
   dist="$(webapp_dist || true)"
   link="$(
     [ -n "$dist" ] && export HERMES_WEBAPP_DIST="$dist"
     h webapp --skip-build --no-open 2>&1 | grep -Eo 'https?://[^[:space:]]+' | tail -n 1
   )" || true
-  [ -n "$link" ] || die "no sign-in link (is she running? dealora status)"
-  echo "  workbench: $link"
-  echo "  (the link works once, within a minute; run dealora open for a new one)"
+  [ -n "$link" ] || tell die no_link
+  tell echo workbench_link link="$link"
+  tell echo link_once
   if [ "$print" = 0 ]; then
     if command -v open >/dev/null 2>&1; then open "$link"
     elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$link" >/dev/null 2>&1 || true
@@ -287,25 +297,25 @@ cmd_open() {
 cmd_stop() {
   local stopped=0
   if service_installed && service active >/dev/null 2>&1; then
-    say "stopping her (she starts again by herself at the next login, or with dealora start)"
+    tell say stopping_service
     service stop
     stopped=1
   fi
   if runner_alive; then
     local pid
     pid="$(cat "$PIDFILE")"
-    say "stopping her gateway (pid $pid)"
+    tell say stopping pid="$pid"
     kill "$pid" 2>/dev/null || true
     for _ in $(seq 1 30); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
     rm -f "$PIDFILE"
     stopped=1
   fi
-  [ "$stopped" = 1 ] || say "she is not running (started by dealora)"
+  [ "$stopped" = 1 ] || tell say not_running_stop
 }
 
 cmd_service() {
   need_hermes
-  [ -d "$PROFILE_HOME" ] || die "no employee yet: run dealora setup first"
+  [ -d "$PROFILE_HOME" ] || tell die no_employee
   case "${1:-}" in
     install)
       # One runner at a time: the one dealora start made gives way to the service.
@@ -313,10 +323,10 @@ cmd_service() {
       service install || exit 1 ;;
     remove)
       service remove || exit 1
-      say "she runs only when started: dealora start" ;;
+      tell say service_removed ;;
     status|"")
-      if service_installed; then ok "she starts by herself at login ($(service describe))"
-      else info "she starts only with dealora start (dealora service install: by herself at login)"; fi ;;
+      if service_installed; then tell echo service_status_on how="$(service describe)"
+      else tell echo service_status_off; fi ;;
     *) die "dealora service install|remove|status" ;;
   esac
 }
@@ -324,17 +334,18 @@ cmd_service() {
 cmd_status() {
   need_hermes
   local py company
-  echo "$(gateway_up && echo "● running" || echo "○ stopped")  profile $PROFILE in $ROOT"
+  if gateway_up; then tell echo status_running profile="$PROFILE" root="$ROOT"
+  else tell echo status_stopped profile="$PROFILE" root="$ROOT"; fi
   py="$(find_python || true)"
   if [ -n "$py" ] && [ -f "$PROFILE_HOME/employee/company.json" ]; then
     company="$("$py" "$REPO/employee/onboard.py" get "$PROFILE_HOME" company.name 2>/dev/null || true)"
-    [ -z "$company" ] || echo "  sells for $company"
+    [ -z "$company" ] || tell echo sells_for company="$company"
   fi
   if [ -n "$py" ]; then
     "$py" "$REPO/employee/scripts/status.py" "$PROFILE_HOME" --profile "$PROFILE"
   fi
-  if gateway_up && answering; then echo "  workbench: http://127.0.0.1:$(webapp_port)/ (dealora open for a sign-in link)"
-  elif port_taken; then echo "  port $(webapp_port) answers, but for another program (another Hermes?)"; fi
+  if gateway_up && answering; then tell echo status_workbench port="$(webapp_port)"
+  elif port_taken; then tell echo status_port_other port="$(webapp_port)"; fi
 }
 
 cmd_logs() {
@@ -405,10 +416,10 @@ cmd_doctor() {
   else warn "gateway not running: dealora start"; fi
 
   if [ -n "$py" ] && [ -f "$PROFILE_HOME/plugin-data/dealora/dealora.db" ]; then
-    "$py" "$REPO/employee/scripts/status.py" "$PROFILE_HOME" --profile "$PROFILE" | grep -E '^  (spent today|scheduler):' | sed 's/^  /  · /'
+    "$py" "$REPO/employee/scripts/status.py" "$PROFILE_HOME" --profile "$PROFILE" --lang en | grep -E '^  (Spent today|Scheduler):' | sed 's/^  /  · /'
     while IFS= read -r problem; do
       [ -n "$problem" ] && bad "$problem"
-    done < <("$py" "$REPO/employee/scripts/status.py" "$PROFILE_HOME" --problems)
+    done < <("$py" "$REPO/employee/scripts/status.py" "$PROFILE_HOME" --problems --lang en)
   fi
   [ "$PROBLEMS" = 0 ] && echo "No problems found." || { echo "$PROBLEMS problem(s) found."; exit 1; }
 }
@@ -448,6 +459,7 @@ case "$COMMAND" in
   restart) cmd_stop; cmd_start "$@" ;;
   service) cmd_service "$@" ;;
   is-running) running ;;                              # for install.sh: exit status only
+  line) tell echo "$@" ;;                             # for install.sh: one of its lines in the boss's language
   status) cmd_status ;;
   logs) cmd_logs "$@" ;;
   doctor) cmd_doctor ;;
