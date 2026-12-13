@@ -250,8 +250,9 @@ def inbox(params: dict, **kwargs: Any) -> dict[str, Any]:
 
 
 def events(params: dict, **kwargs: Any) -> dict[str, Any]:
-    """What kind of thing each of these system events was and which customer it was about, for
-    the one-line label the conversation shows in place of the text the employee read."""
+    """What kind of thing each of these system events was, which customer it was about and when it
+    reached her, for the one-line label the conversation shows in place of the text the employee
+    read. (A routine event can wait in the queue for days: the line shows when she got it.)"""
     s = store()
     ids = params.get("ids")
     out: dict[str, Any] = {}
@@ -264,7 +265,7 @@ def events(params: dict, **kwargs: Any) -> dict[str, Any]:
             continue
         company = s.get_company(event["company_id"]) if event.get("company_id") else None
         out[str(event["id"])] = {
-            "kind": event["kind"], "created_at": event["created_at"],
+            "kind": event["kind"], "created_at": event["created_at"], "delivered_at": event.get("delivered_at"),
             "company": {"id": company["id"], "name": company["name"]} if company else None}
     return {"events": out}
 

@@ -229,6 +229,11 @@ def test_the_workbench_reads_reports_questions_purposes_and_settings(store, comp
         {"id": company["id"], "name": "Acme Ltd"}
     assert kinds[str(routine["id"])]["kind"] == "idle" and kinds[str(routine["id"])]["company"] is None
     assert set(kinds) == {str(about["id"]), str(routine["id"])} and rpc.events({})["events"] == {}
+    # A routine event can wait days in the queue: the line says when it reached her.
+    assert kinds[str(routine["id"])]["delivered_at"] is None
+    store.inbox_mark_delivered(routine["id"], "delivery-1")
+    delivered = rpc.events({"ids": [routine["id"]]})["events"][str(routine["id"])]
+    assert delivered["delivered_at"] and delivered["delivered_at"] >= delivered["created_at"]
 
     engine = scheduler.Engine(store, bridge=None, home=tmp_path, setting=core.setting, now=lambda: NOW)
     engine.ensure_review()
