@@ -389,3 +389,14 @@
     - 主菜单选完一项就退出，不回到菜单。要不要做成做完回到菜单，再定。
     - 不问问题的路径（`--yes`、没有终端、Docker 的 `docker compose run setup`）没有动画，进度行只是一行行文字；`--yes` 时公司资料那几行还是英文（来自 `onboard.py`）。
     - 安装脚本里有一份 `employee/brand.sh` 的拷贝（它要在下载任何东西之前就能画），靠 `test_brand.py` 保证两边一样；改样子时两边一起改。
+
+62. **Windows 上还不能装。**（2026-12-13 给客户演示做 Windows 包时看到。那个包是从模拟市场版另做的，下面这些在那边改过，v0.2 还没有）
+    - `plugin/dealora/scheduler.py` 开头 `import fcntl`：Windows 没有这个模块，插件根本加载不起来。那边在 Windows 上改用 `msvcrt` 的文件锁。
+    - `jobview.py` 只按 `/` 切文件名，Windows 的 `\` 路径切不出来。
+    - `hermes_bridge.discard_lost_turns` 只找 `hermes` 或 `~/.local/bin/hermes`；运行时的 Windows 安装器把命令放在 `<HERMES_HOME>\bin`，那边用 `DEALORA_HERMES` 指过去，输出按 UTF-8 解。没写 `encoding="utf-8"` 的读写，在 Windows 上会按系统编码读写，要一处处补上。
+    - 安装和 `dealora` 命令都是 bash（`install.sh`、`bin/dealora`），Windows 上没有入口。那边用一个只依赖标准库的 Python 启动器加几个双击的 `.cmd` 文件（启动、停下、连 Telegram、换 key、看日志）。
+    - 代理：运行时只会自己读 macOS 的系统代理。Windows 上要从系统设置读代理（`urllib.request.getproxies()`），给她和 Telegram 用，同时把 localhost 排除在外。
+    - 运行时 Windows 安装器带的 Python 没有 tzdata，`zoneinfo` 找不到时区，`onboard.py` 会报错；要用运行时自己的 venv 里的 Python 跑。
+    - 运行时的安装路径写死在文件里，装好的东西只能放在装它的那个位置；那边固定在 `C:\Dealora`。
+    - 发 zip 的话，别让人用 Windows 自带的 tar 解：zip 里没有目录条目时，它解到 `C:\` 一个文件都建不出来，还会悄悄跳过非 ASCII 的文件名（Windows Server 2022、2025 上的 bsdtar 3.8.9 都这样）。那边附一个用 .NET 的 `ZipFile` 逐项解压的小脚本。
+    - 要不要支持 Windows、什么时候做，再定。
