@@ -66,7 +66,7 @@ export function EventNotice({ text: delivered }: { text: string }) {
       about={company?.name}
       label={text.event[eventLabel(data?.kind ?? systemEventKind(delivered))]}
       onOpen={company ? () => openDetail({ kind: 'customer', id: company.id }) : undefined}
-      time={data ? when(text, data.created_at, now) : undefined}
+      time={data ? when(text, data.delivered_at ?? data.created_at, now) : undefined}
     />
   )
 }

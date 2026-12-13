@@ -9,6 +9,7 @@ import type * as I18n from '@/i18n'
 
 import type { JobSummary } from '../api'
 import { $detailStack } from '../detail/store'
+import { when } from '../format'
 import { zhHant as text } from '../messages/zh-hant'
 
 import type { EventInfo } from './events'
@@ -71,6 +72,21 @@ describe('a delivered event', () => {
     expect(getByText('Northstar')).toBeTruthy()
     fireEvent.click(container.querySelector('button')!)
     expect($detailStack.get().at(-1)).toEqual({ kind: 'customer', id: 5 })
+  })
+
+  it('says when the event reached her, not when it was queued', () => {
+    // A routine check queued on the 5th waited until the 7th: the line is the turn it opened.
+    stored.event = {
+      kind: 'idle',
+      created_at: '2026-12-05T02:14:23+08:00',
+      delivered_at: '2026-12-07T13:29:38+08:00',
+      company: null
+    }
+
+    const { container } = render(<EventNotice text="【事件 #25｜空闲】（系统送达，不是老板的话）" />)
+
+    expect(container.textContent).toContain(when(text, '2026-12-07T13:29:38+08:00'))
+    expect(container.textContent).not.toContain(when(text, '2026-12-05T02:14:23+08:00'))
   })
 
   it('folds the routine kinds into one label', () => {

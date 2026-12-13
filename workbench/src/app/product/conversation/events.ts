@@ -67,8 +67,8 @@ export function resultJobId(text: string): null | string {
   return JOB_ID.exec(text)?.[0] ?? null
 }
 
-// The boss wrote from their phone (Telegram): the backend's header, a retry note and the line telling
-// her where her answer goes surround the words (plugin inbox.render).
+// The boss wrote from their phone (Telegram or WhatsApp): the backend's header, a retry note and the line
+// telling her where her answer goes surround the words (plugin inbox.render).
 const PHONE =
   /^\s*【老板(?:在 [^】]+ 上)?说】\n(?:（这条事件上次没处理完[^\n]*\n)?([\s\S]*?)(?:\n（你这一轮最后的回复会原样发到老板的 [^\n]*）)?\s*$/
 
@@ -91,6 +91,8 @@ export function isRuntimeNotice(text: string): boolean {
 export interface EventInfo {
   kind: string
   created_at: string
+  /** When it reached her (a routine event can wait days in the queue); null until then. */
+  delivered_at?: null | string
   company: { id: number; name: string } | null
 }
 
