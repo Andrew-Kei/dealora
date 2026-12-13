@@ -369,6 +369,7 @@ class Engine:
             return None
         if self._overtaken(event):
             return None                    # dropped; the next tick picks the next one
+        event = inbox.gather(self.store, event)
         event = inbox.refreshed(self.store, event, self._iso())
         attempt = event["attempts"] + 1
         delivery = inbox.delivery_id(self.store, event, attempt)

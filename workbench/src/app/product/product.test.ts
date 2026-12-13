@@ -310,6 +310,14 @@ describe('what reaches her without the boss typing it', () => {
     expect(
       bossWords('【老板在 Telegram 上说】\n今天有回信嗎？\n第二行\n（你这一轮最后的回复会原样发到老板的 Telegram。）')
     ).toBe('今天有回信嗎？\n第二行')
+    // Messages the boss sent in a row reach her as one; the note saying so is hers, not the boss's.
+    expect(
+      bossWords(
+        '【老板在 Telegram 上说】\n先不給數字\n\n168 一公斤，今天發報價\n' +
+          '（你这一轮最后的回复会原样发到老板的 Telegram。上面是老板连着发的 2 条，按先后排；' +
+          '前后说法不一样时以最后一条为准，拿不准就先问老板，不要两头都照办。）'
+      )
+    ).toBe('先不給數字\n\n168 一公斤，今天發報價')
     expect(bossWords('【老板在 Telegram 上说】\n（这条事件上次没处理完：中途中断。先查清……）\n報個價')).toBe('報個價')
     expect(bossWords('【老板说】\n直接一句')).toBe('直接一句')
   })

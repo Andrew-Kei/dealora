@@ -137,6 +137,34 @@ def test_feeds_one_event_at_a_time_by_priority(engine, store, bridge):
     assert kinds_fed(bridge) == ["客户回信", "客户不够", "空闲"]
 
 
+def test_what_the_boss_sent_in_a_row_reaches_her_as_one_message(engine, store, bridge):
+    # A tapped option, then typed words that change it: she reads both before doing anything, and
+    # the boss gets one answer. Another chat is another conversation.
+    inbox.boss_message(store, "关于「报价」，我选你给的这一条：「先不给数字」", channel="telegram", chat="777",
+                       message_id="decision-6")
+    inbox.boss_message(store, "168 元/公斤，月结。\n今天把报价单发出去。", channel="telegram", chat="777", message_id=23)
+    inbox.boss_message(store, "Any news?", channel="whatsapp", chat="555", message_id=9)
+
+    engine.tick()
+    assert bridge.delivered[0][0] == (
+        "【老板在 Telegram 上说】\n关于「报价」，我选你给的这一条：「先不给数字」\n\n168 元/公斤，月结。\n今天把报价单发出去。\n"
+        "（你这一轮最后的回复会原样发到老板的 Telegram。上面是老板连着发的 2 条，按先后排；前后说法不一样时以最后一条为准，"
+        "拿不准就先问老板，不要两头都照办。）")
+    assert store.inbox_get(2)["status"] == "cancelled"
+    assert inbox.boss_message(store, "168 元/公斤", channel="telegram", chat="777", message_id=23)["duplicate"]
+
+    bridge.finish("failed")                 # tried again: still as one, still saying so
+    engine.tick()
+    engine.tick()
+    assert bridge.delivered[1][0].endswith("上面是老板连着发的 2 条，按先后排；前后说法不一样时以最后一条为准，"
+                                           "拿不准就先问老板，不要两头都照办。）")
+    bridge.finish()
+    engine.tick()
+    engine.tick()
+    assert bridge.delivered[2][0] == "【老板在 WhatsApp 上说】\nAny news?\n（你这一轮最后的回复会原样发到老板的 WhatsApp。）"
+    assert [e["status"] for e in reversed(store.inbox_list())] == ["done", "cancelled", "delivered"]
+
+
 def test_onboarding_event_takes_stock_once_and_holds_overdue_reminders_back(engine, store, bridge, clock, company):
     store.add_company("Pool A")
     store.agenda_add("调研 Pool A", clock.iso(-120), created_by="migration", source_card="t_old1")

@@ -190,7 +190,13 @@ there has the message id `decision-<id>`), `agenda:<ids>@<due>`, `review:<day>`,
 3. Otherwise take the pending urgent event with the lowest priority number, oldest first. If there is none and the
    main session is not busy, take a routine one the same way.
 4. Drop a `worker_problem` whose jobs have all reached her already.
-5. Hand it to the runtime's Bot Chat delivery. Admitted: `delivered`. Runtime not ready (queue full, draining,
+5. A `boss_message` takes along the later pending `boss_message`s from the same chat: their words join its body
+   (a blank line between messages), its payload counts them, and they are `cancelled` (their dedupe keys still
+   hold). She reads what the boss sent in a row (a tapped option, then typed words that change it) before acting,
+   and the boss gets one answer. Her text says how many messages it holds, and that when they disagree the last
+   one counts and she asks when unsure; that note sits in the closing line, which the workbench strips from the
+   boss's words.
+6. Hand it to the runtime's Bot Chat delivery. Admitted: `delivered`. Runtime not ready (queue full, draining,
    session busy and similar): stay pending for the next tick. Refused or any other error: the attempt is used up.
 
 **Delivery ids.** `sha256("<instance>:<event id>:<attempt>")[:32]`; the instance is a UUID kept in the database. The

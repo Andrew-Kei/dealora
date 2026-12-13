@@ -72,8 +72,39 @@ def render(event: dict[str, Any]) -> str:
                      "做过的动作不要重复。）")
     lines.append(event["body"])
     if event["kind"] == "boss_message" and where:
-        lines.append(f"（你这一轮最后的回复会原样发到老板的 {where}。）")
+        # The workbench shows what lies between the header and this line as the boss's words, so
+        # a note for her goes into this line, never above it.
+        count = int((event.get("payload") or {}).get("count") or 1)
+        together = (f"上面是老板连着发的 {count} 条，按先后排；前后说法不一样时以最后一条为准，"
+                    "拿不准就先问老板，不要两头都照办。") if count > 1 else ""
+        lines.append(f"（你这一轮最后的回复会原样发到老板的 {where}。{together}）")
     return "\n".join(lines)
+
+
+def _chat(event: dict[str, Any]) -> tuple[Any, str]:
+    payload = event.get("payload") or {}
+    return payload.get("channel"), str(payload.get("chat"))
+
+
+def gather(store: Store, event: dict[str, Any]) -> dict[str, Any]:
+    """The boss's later messages from the same chat that wait behind this one, folded into it.
+    Whoever reads a chat reads what came in a row before acting; fed one by one, she would act on
+    the first before seeing the next (a tapped option, then typed words that change it), and the
+    boss would get an answer to each. The later events are cancelled; their keys still keep a
+    message the phone sends twice out."""
+    if event["kind"] != "boss_message":
+        return event
+    later = [e for e in reversed(store.inbox_list(status="pending", limit=200))
+             if e["kind"] == "boss_message" and e["id"] > event["id"] and _chat(e) == _chat(event)]
+    if not later:
+        return event
+    body = "\n\n".join([event["body"], *(e["body"] for e in later)])
+    count = sum(int((e.get("payload") or {}).get("count") or 1) for e in [event, *later])
+    payload = {**(event.get("payload") or {}), "count": count}
+    store.inbox_set_body(event["id"], body, payload)
+    for e in later:
+        store.inbox_cancel(e["id"], f"和老板前面那条一起送给她了（事件 #{event['id']}）")
+    return {**event, "body": body, "payload": payload}
 
 
 def _when(value: str | None) -> str:

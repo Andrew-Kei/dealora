@@ -288,9 +288,12 @@ class OpsMixin:
         with self.connect() as db:
             return _row(db.execute("SELECT * FROM inbox WHERE dedupe_key = ?", (dedupe_key,)).fetchone(), "payload")
 
-    def inbox_set_body(self, event_id: int, body: str) -> None:
+    def inbox_set_body(self, event_id: int, body: str, payload: dict[str, Any] | None = None) -> None:
         with self.connect() as db:
-            db.execute("UPDATE inbox SET body = ? WHERE id = ?", (body, event_id))
+            if payload is None:
+                db.execute("UPDATE inbox SET body = ? WHERE id = ?", (body, event_id))
+            else:
+                db.execute("UPDATE inbox SET body = ?, payload = ? WHERE id = ?", (body, _json(payload), event_id))
 
     def inbox_get(self, event_id: int) -> dict[str, Any] | None:
         with self.connect() as db:
