@@ -2,6 +2,30 @@
 
 Thank you for helping. Issues, ideas and pull requests are all welcome.
 
+## Talk to us
+
+Join the Dealora community on [WhatsApp](https://chat.whatsapp.com/CwvYfulp3Fd4Ucwm2PstLZ): ask anything, share what she did for you, or try an idea
+out before you write it. English and Chinese are both welcome.
+
+Bugs and feature requests go in [issues](https://github.com/Leonxu6/dealora/issues), so nothing gets lost.
+Security problems go privately, as [SECURITY.md](SECURITY.md) explains. Everyone taking part, on GitHub and
+in the group, follows the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Find something to work on
+
+- [Good first issues](https://github.com/Leonxu6/dealora/labels/good%20first%20issue): small, well-described changes, with pointers to the code.
+- [Real-world testing](https://github.com/Leonxu6/dealora/labels/real-world%20testing): no code needed. Try her on your machine, account or network
+  and tell us what you saw. Real Windows PCs, Linux terminals and WhatsApp are the most wanted.
+- [Help wanted](https://github.com/Leonxu6/dealora/labels/help%20wanted): bigger pieces where outside help makes the most difference, such as
+  Microsoft mailboxes, region packs and an English edition of her job description.
+- Issues labelled [design](https://github.com/Leonxu6/dealora/labels/design) or [decision needed](https://github.com/Leonxu6/dealora/labels/decision%20needed) want ideas in the comments
+  before any code.
+- The [roadmap issue](https://github.com/Leonxu6/dealora/issues/77) lists all open work by area; each issue's `area:` label says which part
+  of the code it touches.
+
+Before you start, say on the issue that you're taking it, so two people don't do the same work. For anything
+bigger than a small fix, describe your approach there first.
+
 ## Where things are
 
 | Folder | What |
@@ -45,6 +69,10 @@ writes to real companies.
 ## Pull requests
 
 - One change per pull request, with a test when it changes behaviour.
+- Commit messages start with the part you changed, then say what changed for the person using it, for
+  example `Windows: the next install removes folders a cut-off uninstall left behind`.
+- The README promises only what the code does. If your change makes one of its sentences untrue, fix the
+  README (both languages) in the same pull request.
 - Keep what she reads (her job description and skills) and what the boss sees in plain words: no internal
   ids, tool names or file paths in either.
 - Changes to the workbench are made in a full checkout of the upstream app and brought back with
