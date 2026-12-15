@@ -34,7 +34,7 @@ stop` then go through the service, and `dealora service remove` undoes it. The s
 proxy and language settings of the shell that installed it: after changing those, run `dealora service
 install` again.
 
-Install options: `--version v0.2.0`, `--no-start`, `--build-workbench` (build the workbench from source:
+Install options: `--version v0.2.1`, `--no-start`, `--build-workbench` (build the workbench from source:
 needs Node.js 26 and pnpm), and the setup options (`--yes --set company.name=…`, `--no-model`,
 `--no-mail`, `--no-phone`).
 

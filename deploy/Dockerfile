@@ -9,7 +9,7 @@ ARG HERMES_IMAGE=nousresearch/hermes-agent:v0.23.5
 # The workbench: the bundle in workbench/dist when this checkout has one (CI puts the one it built
 # there), else the release's prebuilt bundle.
 FROM alpine:3.20 AS workbench
-ARG DEALORA_VERSION=v0.2.0
+ARG DEALORA_VERSION=v0.2.1
 COPY workbench/ /src/
 RUN if [ -f /src/dist/index.html ]; then cp -R /src/dist /dist; else \
       mkdir -p /dist && (wget -qO- "https://github.com/Leonxu6/dealora/releases/download/${DEALORA_VERSION}/dealora-workbench-${DEALORA_VERSION}.tar.gz" \
