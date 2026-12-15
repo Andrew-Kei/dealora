@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Let her start by herself with the computer: a launchd agent (macOS) or a systemd user service
-(Linux) that runs employee/scripts/run_gateway.sh, the runner `dealora start` uses.
+(Linux) that runs employee/scripts/run_gateway.sh, the runner `dealora start` uses; on Windows, an
+entry in the user's startup programs that runs employee/scripts/run_gateway.py the same way.
 
     service.py install --root ROOT --profile NAME [--no-start]
     service.py remove|start|stop|installed|active|describe --root ROOT --profile NAME
@@ -12,7 +13,9 @@ writes, ROOT/logs/dealora-gateway.out.
 
 On macOS she starts when you log in; `stop` unloads her until the next login or `start`. On Linux
 she starts with your user session, and at boot when lingering is allowed (`loginctl
-enable-linger`, which install tries). Standard library only.
+enable-linger`, which install tries). On Windows she starts when you log in (a value under the
+user's Run key, which needs no administrator rights and which Task Manager lists under Startup
+apps); `stop` stops her until the next login or `start`. Standard library only.
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ import lines
 
 REPO = Path(__file__).resolve().parent.parent
 RUNNER = REPO / "employee" / "scripts" / "run_gateway.sh"
+WINDOWS_RUNNER = REPO / "employee" / "scripts" / "run_gateway.py"
 KEPT = ("PATH", "LANG", "LC_ALL", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
         "http_proxy", "https_proxy", "all_proxy", "no_proxy")
 
@@ -184,9 +188,110 @@ class Systemd:
         self._systemctl("disable", "--now", self.unit)
 
 
+class RunEntry:
+    """A value under HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run, standing where the other
+    managers have a file: it exists, it can be removed, and it says where it is."""
+
+    KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+    def __init__(self, name: str, registry: Any = None):
+        self.name = name
+        self.registry = registry          # winreg, or a stand-in in tests
+
+    def _winreg(self) -> Any:
+        if self.registry is None:
+            import winreg
+            self.registry = winreg
+        return self.registry
+
+    def read(self) -> Optional[str]:
+        reg = self._winreg()
+        try:
+            with reg.OpenKey(reg.HKEY_CURRENT_USER, self.KEY) as key:
+                return str(reg.QueryValueEx(key, self.name)[0])
+        except OSError:
+            return None
+
+    def write(self, command: str) -> None:
+        reg = self._winreg()
+        with reg.CreateKey(reg.HKEY_CURRENT_USER, self.KEY) as key:
+            reg.SetValueEx(key, self.name, 0, reg.REG_SZ, command)
+
+    def exists(self) -> bool:
+        return self.read() is not None
+
+    def unlink(self) -> None:
+        reg = self._winreg()
+        try:
+            with reg.OpenKey(reg.HKEY_CURRENT_USER, self.KEY, 0, reg.KEY_SET_VALUE) as key:
+                reg.DeleteValue(key, self.name)
+        except OSError:
+            pass
+
+    def __str__(self) -> str:
+        return f"HKCU\\{self.KEY}\\{self.name}"
+
+
+class WindowsLogin:
+    """Windows: the runner (employee/scripts/run_gateway.py, on the runtime's pythonw.exe, without a
+    window) in the user's startup programs. Started and stopped by hand like `dealora start` and
+    `dealora stop` do."""
+
+    kind = "windows"
+
+    def __init__(self, name: str, root: Path, registry: Any = None, runner: Any = None, python: Optional[str] = None):
+        self.file = RunEntry(f"Dealora {name}", registry)
+        self.root = Path(root)
+        self.python = python or sys.executable
+        self._runner = runner
+
+    @staticmethod
+    def available(run: Run = _run) -> bool:
+        return os.name == "nt"
+
+    def runner(self) -> Any:
+        if self._runner is None:
+            sys.path.insert(0, str(REPO / "employee" / "scripts"))
+            import run_gateway
+            self._runner = run_gateway
+        return self._runner
+
+    def command(self) -> str:
+        """What Windows runs at login: the runtime's Python without a console window, and the runner."""
+        python = Path(self.python)
+        quiet = python.with_name("pythonw.exe")
+        exe = quiet if quiet.is_file() else python
+        return subprocess.list2cmdline([str(exe), str(WINDOWS_RUNNER), "--root", str(self.root)])
+
+    def write(self, env: Dict[str, str], log: Path) -> None:
+        # The runner works out its own environment (the runtime's home and command, the computer's
+        # proxy): what Windows starts at login has the user's, not this shell's.
+        self.file.write(self.command())
+
+    def active(self) -> bool:
+        return bool(self.runner().Layout(self.root).runner_pid())
+
+    def enable(self, start: bool) -> None:
+        if start:
+            self.start()
+
+    def start(self) -> None:
+        layout = self.runner().Layout(self.root)
+        if not layout.runner_pid():
+            self.runner().start(layout, self.python)
+
+    def stop(self) -> None:
+        self.runner().stop(self.runner().Layout(self.root))
+
+    def disable(self) -> None:
+        self.stop()
+
+
 def manager(root: Path, profile: str, run: Run = _run, home: Path = Path.home()) -> Optional[Any]:
     """This computer's service manager for her, or None when it has none she can use."""
     name = name_for(root, profile)
+    if WindowsLogin.available(run):
+        return WindowsLogin(name, root)
     if Launchd.available(run):
         return Launchd(name, home, run)
     if Systemd.available(run):
@@ -202,6 +307,10 @@ def install(root: Path, profile: str, hermes: str, start: bool = True, run: Run 
     if found is None:
         raise ServiceError("this computer has no service manager for her (launchd on macOS, or systemd for your user "
                            "on Linux); start her with dealora start")
+    if found.kind == "windows" and found.file.exists():
+        found.write({}, Path(root) / "logs" / "dealora-gateway.out")      # the same runner: nothing to restart
+        found.enable(start)
+        return found
     log = Path(root) / "logs" / "dealora-gateway.out"
     log.parent.mkdir(parents=True, exist_ok=True)
     if found.file.exists():
