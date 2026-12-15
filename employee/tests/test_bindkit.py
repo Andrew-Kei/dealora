@@ -42,6 +42,7 @@ def test_the_menus_do_not_ask_the_terminal_where_the_cursor_is(monkeypatch):
     assert os.environ["PROMPT_TOOLKIT_NO_CPR"] == "1"
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no /dev/tty")
 def test_answers_on_dev_tty_are_read_from_the_terminals_own_device(tmp_path, monkeypatch):
     # curl ... | bash on a Mac: the wizard's stdin is /dev/tty, which macOS's kqueue refuses to watch.
     import selectors

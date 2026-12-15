@@ -4,6 +4,7 @@ its own, the QR pairing, and what is saved. The runtime's npm and bridge are fak
 from __future__ import annotations
 
 import json
+import os
 import stat
 import subprocess
 import sys
@@ -241,6 +242,7 @@ def test_numbers_are_written_with_their_country_code():
     assert [whatsappbind.parse_number(t) for t in ("91234567", "+12", "+852 9123 4567 ext 2", "")] == [""] * 4
 
 
+@pytest.mark.skipif(os.name == "nt", reason="a folder's mode bits do not make it read-only on Windows")
 def test_the_runtime_is_found_through_its_own_commands(home, tmp_path, monkeypatch):
     root, tools = tmp_path / "runtime", tmp_path / "tools"
     install = root / "scripts" / "whatsapp-bridge"

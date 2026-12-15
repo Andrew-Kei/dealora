@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import plistlib
 import subprocess
 import sys
@@ -97,6 +98,7 @@ def test_the_systemd_unit_quotes_what_it_is_given_and_restarts_her(tmp_path, mon
         unit.enable(start=False)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows has its own (test_windows.py)")
 def test_install_writes_it_once_more_and_remove_takes_it_away(tmp_path, monkeypatch):
     monkeypatch.setattr(service.Launchd, "available", staticmethod(lambda run=None: True))
     root, home = tmp_path / "hermes", tmp_path / "user"

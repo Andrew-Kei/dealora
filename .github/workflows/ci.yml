@@ -131,6 +131,123 @@ jobs:
         if: failure()
         run: ~/.local/bin/dealora logs || true
 
+  windows-tests:
+    name: Plugin and onboarding tests on Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      # tzdata: Windows has no time zone files of its own (the runtime's Python carries the package).
+      - name: Plugin (Python 3.11)
+        working-directory: plugin
+        run: uv run --no-project --python 3.11 --with pytest --with pyyaml --with tzdata python -m pytest -q -p no:cacheprovider dealora/tests
+      - name: Onboarding and the dealora command (Python 3.13, with rich)
+        run: uv run --no-project --python 3.13 --with pytest --with rich --with tzdata python -m pytest -q -p no:cacheprovider employee/tests
+
+  install-windows:
+    name: install.ps1 on windows-latest
+    needs: workbench
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: powershell       # Windows PowerShell 5.1, the one every Windows has
+    env:
+      DEALORA_WORKBENCH_TARBALL: ${{ github.workspace }}\dealora-workbench.tar.gz
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: workbench
+      - name: Install as a stranger would, without a model
+        run: |
+          $ErrorActionPreference = 'Continue'
+          & .\install.ps1 -NoStart -Yes -NoModel -Set 'company.name=Kopi Lane Roasters', 'company.sells=Specialty coffee beans, roasted weekly, for cafes and bakeries', 'company.customers=Independent cafes, bakeries and hotel kitchens', 'company.region=Singapore', 'boss_language=en'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (-not (Test-Path "$env:USERPROFILE\.dealora\bin\dealora.cmd")) { 'no dealora command'; exit 1 }
+          if ([Environment]::GetEnvironmentVariable('Path', 'User') -notlike "*$env:USERPROFILE\.dealora\bin*") { 'dealora is not on the PATH'; exit 1 }
+      - name: She starts, and the workbench answers
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $env:Path = "$env:USERPROFILE\.dealora\bin;$env:Path"
+          dealora start --print
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dealora status
+          $said = (dealora open --print) -join "`n"
+          if ($said -notmatch '(https?://\S+/webapp/launch#ticket=\S+)') { "no sign-in link: $said"; exit 1 }
+          # The link itself opens the runtime's hand-off page; the workbench is the bundle at the root.
+          $base = ($Matches[1] -split '/webapp/')[0]
+          if ((Invoke-WebRequest -UseBasicParsing -Uri "$base/").Content -notmatch '<title>Dealora') { "no workbench at $base"; exit 1 }
+          $profileHome = "$env:USERPROFILE\.dealora\hermes\profiles\dora"
+          if (-not (Select-String -LiteralPath "$profileHome\SOUL.md" -Pattern 'Kopi Lane Roasters' -Quiet)) { 'SOUL.md has no company'; exit 1 }
+          if (-not (Test-Path "$profileHome\plugin-data\dealora\dealora.db")) { 'no records'; exit 1 }
+          # The only problems doctor may find: no model and no mailbox, on purpose. (Read from a file as
+          # UTF-8: the console's code page has no check marks.)
+          cmd /c "dealora doctor > doctor.txt 2>&1"
+          $doctor = @(Get-Content doctor.txt -Encoding UTF8)
+          $doctor
+          $problems = @($doctor | Where-Object { $_.Contains([string][char]0x2717) })
+          if ($problems.Count -ne 2 -or -not ($doctor -match 'no model set up') -or -not ($doctor -match 'no mailbox bound')) { exit 1 }
+          exit 0
+      - name: She can start by herself at login, and stop doing so
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $env:Path = "$env:USERPROFILE\.dealora\bin;$env:Path"
+          dealora service install
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          $entries = @((Get-ItemProperty $run).PSObject.Properties | Where-Object { $_.Name -like 'Dealora *' })
+          $entries | ForEach-Object { "$($_.Name) = $($_.Value)" }
+          if ($entries.Count -ne 1 -or $entries[0].Value -notmatch 'pythonw\.exe.*run_gateway\.py') { 'no startup entry'; exit 1 }
+          dealora service status
+          dealora service remove
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (@((Get-ItemProperty $run).PSObject.Properties | Where-Object { $_.Name -like 'Dealora *' }).Count) { 'startup entry left'; exit 1 }
+          exit 0
+      - name: Stopped, nothing of hers is left running
+        run: |
+          $ErrorActionPreference = 'Continue'
+          & "$env:USERPROFILE\.dealora\bin\dealora.cmd" stop
+          Start-Sleep -Seconds 3
+          $left = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$env:USERPROFILE\.dealora\*" })
+          $left | Format-Table ProcessId, Name, CommandLine -Wrap | Out-String -Width 400
+          if ($left.Count) { exit 1 }
+          exit 0
+      - name: Installing a release over it updates in place (this commit, as a .zip)
+        run: |
+          $ErrorActionPreference = 'Continue'
+          git archive --format=zip --prefix=dealora-ci/ -o "$env:RUNNER_TEMP\dealora.zip" HEAD
+          Copy-Item install.ps1 "$env:RUNNER_TEMP\install.ps1"
+          $env:DEALORA_ARCHIVE = "$env:RUNNER_TEMP\dealora.zip"
+          & "$env:RUNNER_TEMP\install.ps1" -NoStart -Yes -NoModel
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $code = Get-Item "$env:USERPROFILE\.dealora\dealora"
+          if ($code.Attributes -band [IO.FileAttributes]::ReparsePoint) { 'still the checkout'; exit 1 }
+          if ((Get-Content "$($code.FullName)\.dealora-version") -ne 'archive') { 'no version stamp'; exit 1 }
+          if (-not (Select-String -LiteralPath "$env:USERPROFILE\.dealora\hermes\profiles\dora\employee\company.json" -Pattern 'Kopi Lane Roasters' -Quiet)) { 'company lost'; exit 1 }
+          cmd /c "$env:USERPROFILE\.dealora\bin\dealora.cmd doctor > doctor.txt 2>&1"
+          Get-Content doctor.txt -Encoding UTF8
+          if (-not (Select-String -LiteralPath doctor.txt -Pattern 'dealora plugin linked' -Quiet)) { exit 1 }
+          exit 0
+      - name: Logs
+        if: failure()
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Get-Content "$env:USERPROFILE\.dealora\install.log" -Tail 150
+          & "$env:USERPROFILE\.dealora\bin\dealora.cmd" logs
+          Get-ChildItem "$env:USERPROFILE\.dealora\hermes\logs" -File | ForEach-Object { "==> $($_.FullName)"; Get-Content $_.FullName -Tail 60 }
+          exit 0
+      - name: dealora uninstall takes away all it installed
+        run: |
+          $ErrorActionPreference = 'Continue'
+          & "$env:USERPROFILE\.dealora\bin\dealora.cmd" uninstall --yes
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Start-Sleep -Seconds 15
+          if (Test-Path "$env:USERPROFILE\.dealora") { Get-ChildItem "$env:USERPROFILE\.dealora" -Recurse | Select-Object -First 20 -ExpandProperty FullName; exit 1 }
+          if ([Environment]::GetEnvironmentVariable('Path', 'User') -like '*\.dealora\*') { 'still on the PATH'; exit 1 }
+          if (-not (Test-Path plugin\dealora\__init__.py)) { 'the checkout lost files'; exit 1 }
+          exit 0
+
   docker:
     name: Docker image
     needs: workbench

@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="runs brand.sh in bash (test_windows.py checks brand.py)")
+
 HERE = Path(__file__).resolve().parents[1]
 REPO = HERE.parent
 BRAND = HERE / "brand.sh"

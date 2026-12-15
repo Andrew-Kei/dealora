@@ -69,6 +69,7 @@ class Tty(io.StringIO):
 
 def test_on_a_terminal_the_logo_is_drawn_and_the_steps_marked(monkeypatch):
     monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("WT_SESSION", "1")              # Windows Terminal: the real marks
     monkeypatch.setenv("COLUMNS", "100")
     out = Tty()
     look = brand.Look(out)
