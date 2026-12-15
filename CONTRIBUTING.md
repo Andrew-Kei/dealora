@@ -9,7 +9,7 @@ Thank you for helping. Issues, ideas and pull requests are all welcome.
 | `plugin/dealora/` | The runtime plugin: event queue and scheduler, tools, hooks, guardrails, the owner's mailbox (`mail/`, `mailer.py`), the boss's phone (`phone.py`, `telegram*.py`, `whatsapp.py`), model prices and the daily cap (`llm/`, `spend.py`), workbench RPC |
 | `employee/` | Her job description, skills, company-notes template, region packs, presets; the setup wizard (`wizard.py`) and its parts (`modelbind.py`, `mailbind.py`, `telegrambind.py`, `whatsappbind.py`, `service.py`), `onboard.py`, `setup.sh`, and `brand.sh`, the terminal's look (copied into `install.sh`) |
 | `workbench/` | The boss's web app, as an overlay on the upstream desktop app (see [workbench/README.md](workbench/README.md)) |
-| `bin/dealora`, `install.sh`, `deploy/` | Installing and running |
+| `bin/dealora`, `install.sh`, `deploy/` | Installing and running; on Windows `install.ps1` and `employee/dealora_win.py` (the `dealora` command), with `winsys.py`, `brand.py` and `setup_profile.py` |
 | `docs/` | Architecture, configuration, deployment; `design-notes/` are the original design documents (Chinese) |
 
 ## Running the tests
@@ -19,12 +19,14 @@ Thank you for helping. Issues, ideas and pull requests are all welcome.
 cd plugin && uv run --no-project --with pytest --with pyyaml python -m pytest -q dealora/tests && cd ..
 # setup and onboarding (Python 3.9+)
 uv run --no-project --with pytest python -m pytest -q employee/tests
+# on Windows, add --with tzdata to both (Windows has no time zone database of its own)
 # the workbench: build from the pinned upstream source, type-check, run its tests (Node.js 26)
 workbench/scripts/build.sh --test
 ```
 
 CI runs all of these, shellcheck, a secret scan of every commit (gitleaks, with `.gitleaks.toml`), an
-`install.sh` run on Linux and macOS, and the Docker image.
+`install.sh` run on Linux and macOS, the Python suites and an `install.ps1` run (install, start, the startup
+entry, an update, uninstall) on Windows, and the Docker image.
 
 ## Trying her out without writing to real companies
 

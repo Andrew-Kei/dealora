@@ -363,7 +363,7 @@ Telegram 机器人等你发来第一句话。[`onboard.py`](employee/onboard.py)
 测试），另外对它的 47 个文件打了补丁（+687/−191 行），几乎全部挂在同一个开关后面。上游迭代很快；升级到它的下一个版本，
 只是把一个补丁重新套一遍。→ [`workbench/`](workbench)
 
-**数字：** 20 个工具 · 9 个生命周期 hook · 2 个中间件 · 23 个工作台 RPC · 594 个测试（Python 487 个，TypeScript 94 个，JavaScript 13 个）。
+**数字：** 20 个工具 · 9 个生命周期 hook · 2 个中间件 · 23 个工作台 RPC · 640 个测试（Python 533 个，TypeScript 94 个，JavaScript 13 个）。
 
 ## 成本与安全
 

@@ -745,12 +745,12 @@ draft when there is none, after checking that `deploy/Dockerfile` names that rel
 
 ## 15. Testing
 
-594 tests: 487 in Python, 94 in TypeScript and 13 in JavaScript. The Python suites need neither the runtime nor the network.
+640 tests: 533 in Python, 94 in TypeScript and 13 in JavaScript. The Python suites need neither the runtime nor the network.
 
 | Suite | Command | Tests |
 |---|---|---|
-| Plugin | `cd plugin && uv run --no-project --python 3.11 --with pytest --with pyyaml python -m pytest -q -p no:cacheprovider dealora/tests` | 286, in 17 files |
-| Employee: setup, binders, service, status | `uv run --no-project --python 3.9 --with pytest --with rich python -m pytest -q -p no:cacheprovider employee/tests` (without rich, `test_bindkit.py` is skipped) | 201, in 11 files |
+| Plugin | `cd plugin && uv run --no-project --python 3.11 --with pytest --with pyyaml python -m pytest -q -p no:cacheprovider dealora/tests` | 294, in 17 files |
+| Employee: setup, binders, service, status | `uv run --no-project --python 3.9 --with pytest --with rich python -m pytest -q -p no:cacheprovider employee/tests` (without rich, `test_bindkit.py` is skipped) | 239, in 15 files |
 | WhatsApp pairing step | `node --test employee/tests/whatsapp_pair.test.mjs` | 13, in 1 file |
 | Workbench | `workbench/scripts/build.sh --test` (type check, then `vitest run --project ui` on the overlay's own test files) | 94, in 15 files |
 

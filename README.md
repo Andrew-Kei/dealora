@@ -422,7 +422,7 @@ behind one switch. The app upstream moves fast; moving to its next release is a 
 [`workbench/`](workbench)
 
 **By the numbers:** 20 tools · 9 lifecycle hooks · 2 middlewares · 23 workbench RPC methods ·
-594 tests (487 Python, 94 TypeScript, 13 JavaScript).
+640 tests (533 Python, 94 TypeScript, 13 JavaScript).
 
 ## Cost and safety
 
