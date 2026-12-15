@@ -396,6 +396,7 @@
 62. **Windows 版留下的几处。**（2026-12-14 做了 Windows 版：PowerShell 里一条 `irm .../install.ps1 | iex` 装好，`dealora` 命令在 PowerShell 和命令提示符里都能用，后台无窗口运行、登录时自己开工、卸载都有；CI 在 windows-latest 上用 Windows PowerShell 5.1 从安装、开工、工作台、doctor、自启、停下、更新一路测到卸载。同一天修了 Mac 新机没有命令行工具时安装失败的问题）
     - 只在 CI 的 Windows Server 上、用 `-Yes` 不问问题的路径跑过。没在真的 Windows 10/11 桌面上走过一遍：选语言、向导里的方向键菜单（prompt_toolkit 在老控制台 conhost 里）、填 key 和邮箱、开工后浏览器自己打开工作台，都没人看过。
     - WhatsApp 没在 Windows 上试过（扫码配对靠 Node 的桥接）；Telegram 在 Windows 上也只在之前的演示包里跑过。
+    - 用户名是中文的电脑（`C:\Users\张三`，装到的路径里有中文）没试过。我们自己的脚本都按 Unicode 处理路径，`dealora.cmd` 只用相对路径；但运行时自己的 Windows 安装器在这种路径下能不能装好，没验证过。CI 的 Windows 用户名是英文的，要测得另建一个中文名的用户来跑。
     - 老控制台（conhost）里用 √ × ■ 代替 ✓ ✗ ◆，中文 Windows 的老控制台里 Logo 换成一行字，只有 Windows Terminal 画像素画。没在真机上看过。
     - 国内网络：一行命令本身从 raw.githubusercontent.com 下，运行时的 Windows 安装器从 GitHub 和 Python、Node 的官方地址下，都没有国内镜像；安装程序只把系统代理传了下去。`DEALORA_ARCHIVE` 只管 Dealora 自己的 zip。要真正零门槛，可以在官网放一份安装脚本和发布包的镜像（官网部署要你点头）。Mac 的 `curl | bash` 一样。
     - Windows 上不能从源码构建工作台：克隆下来、不是发布版的代码，要在 Mac 或 Linux 上构建好，用 `DEALORA_WORKBENCH_TARBALL` 传进来。
