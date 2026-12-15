@@ -71,6 +71,8 @@ def test_on_a_terminal_the_logo_is_drawn_and_the_steps_marked(monkeypatch):
     monkeypatch.delenv("NO_COLOR", raising=False)
     monkeypatch.setenv("WT_SESSION", "1")              # Windows Terminal: the real marks
     monkeypatch.setenv("COLUMNS", "100")
+    monkeypatch.setattr(brand, "_windows_console", lambda: True)   # on Windows, a console that reads colours
+    monkeypatch.setattr(brand, "_wide_boxes", lambda: False)
     out = Tty()
     look = brand.Look(out)
     look.logo("zh")

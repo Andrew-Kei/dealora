@@ -52,7 +52,7 @@ def run(tmp_path: Path, git_works: bool, tools_there: bool, installs: bool) -> s
 
 def calls(tmp_path: Path) -> str:
     path = tmp_path / "calls"
-    return path.read_text() if path.exists() else ""
+    return path.read_text(encoding="utf-8") if path.exists() else ""
 
 
 def test_with_git_working_nothing_is_asked(tmp_path):

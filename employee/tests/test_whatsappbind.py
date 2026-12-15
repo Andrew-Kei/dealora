@@ -97,7 +97,7 @@ def test_a_spare_number_is_linked_and_everything_is_saved(home, tmp_path, monkey
     assert pairing == ["/tools/node", str(whatsappbind.PAIR_SCRIPT), "--bridge", str(fake.bridge), "--session", str(staged),
                        "--lang", "en"]
     assert whatsappbind.PAIR_SCRIPT.is_file() and pairing_kw["cwd"] == str(fake.bridge)
-    assert pairing_kw["umask"] == 0o077 and stat.S_IMODE(session.stat().st_mode) == 0o700
+    assert pairing_kw["umask"] == 0o077 and (os.name == "nt" or stat.S_IMODE(session.stat().st_mode) == 0o700)
     assert whatsappbind.linked_number(session) == "85298765432" and not staged.exists()
     assert "DEEPSEEK_API_KEY" not in pairing_kw["env"] and pairing_kw["env"]["HTTPS_PROXY"] == "http://127.0.0.1:7890"
     assert pairing_kw["env"]["PATH"].startswith("/tools")
@@ -279,7 +279,7 @@ def test_the_runtime_is_found_through_its_own_commands(home, tmp_path, monkeypat
         (install / "bridge.js").write_text("// a newer bridge\n")
         install.chmod(0o555)
         found = whatsappbind.find_runtime("hermes", home, run=hermes)
-        assert (mirror / "bridge.js").read_text() == "// a newer bridge\n" and (mirror / "node_modules" / "own").is_dir()
+        assert (mirror / "bridge.js").read_text(encoding="utf-8") == "// a newer bridge\n" and (mirror / "node_modules" / "own").is_dir()
         assert whatsappbind.find_runtime("hermes", home, run=hermes, copy=False).bridge == mirror
     finally:
         install.chmod(0o755)

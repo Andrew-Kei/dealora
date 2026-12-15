@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -107,7 +108,7 @@ def test_a_gmail_mailbox_is_checked_and_saved(tmp_path, server):
     assert to == ["boss@gmail.com"] and test["Subject"] == "Dealora 测试信"
     assert "在收件箱读到了这封测试信" in ui.text and "邮箱绑好了：boss@gmail.com" in ui.text
     assert env(tmp_path)["EMAIL_PASSWORD"] == "abcdefghijklmnop"
-    assert (tmp_path / ".env").stat().st_mode & 0o777 == 0o600
+    assert os.name == "nt" or (tmp_path / ".env").stat().st_mode & 0o777 == 0o600   # POSIX modes
     assert config.values == {S + "mail_address": "boss@gmail.com", S + "mail_provider": "gmail",
                              "platforms.email.enabled": "false"}
 

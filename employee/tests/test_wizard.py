@@ -148,7 +148,7 @@ def test_the_first_setup_asks_everything_in_order_in_the_language_chosen(setup):
                                                    "价格怎么说", "每天做多少", "在手机上找你（Telegram 或 WhatsApp）", "开机自动开工"]
     assert {total for _, total, _ in ui.steps} == {9}
     assert fakes.calls == [("model", "zh"), ("mail", "zh"), ("telegram", "zh"), ("telegram part", "zh")]
-    answers = json.loads((home / "employee" / "company.json").read_text())
+    answers = json.loads((home / "employee" / "company.json").read_text(encoding="utf-8"))
     assert answers["boss_language"] == "zh" and answers["company"]["name"] == "Kopi Lane Roasters"
     assert answers["timezone"] == "Asia/Singapore" and answers["goal"] == {"meeting": "线上会谈", "per_week": 3}
     assert answers["owner"]["name"] == "Mei Tan" and "pricing" not in answers      # price: as offered (no figures)

@@ -83,7 +83,7 @@ def test_the_systemd_unit_quotes_what_it_is_given_and_restarts_her(tmp_path, mon
     log = tmp_path / "logs" / "dealora-gateway.out"
     unit.write({"HERMES_HOME": '/home/mei/my "work"/50%', "PATH": "/usr/bin"}, log)
     assert unit.file == tmp_path / ".config" / "systemd" / "user" / "dealora-dora-abc123.service"
-    text = unit.file.read_text()
+    text = unit.file.read_text(encoding="utf-8")
     assert 'Environment="HERMES_HOME=/home/mei/my \\"work\\"/50%%"' in text
     assert f"ExecStart=/bin/bash {service.RUNNER}" in text and "Restart=always" in text
     assert f"StandardOutput=append:{log}" in text and "WantedBy=default.target" in text

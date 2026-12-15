@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -81,7 +82,7 @@ def test_every_region_pack_fills_every_slot():
 
 
 def test_the_dealora_preset_brings_every_part_of_the_employee():
-    files = onboard.employee_files({**json.loads((HERE / "presets/dealora/company.json").read_text()),
+    files = onboard.employee_files({**json.loads((HERE / "presets/dealora/company.json").read_text(encoding="utf-8")),
                                     "preset": "dealora"})
     preset = HERE / "presets" / "dealora"
     for path, data in files.items():
@@ -109,7 +110,7 @@ def test_ask_without_a_terminal_takes_suggestions_for_what_is_missing(tmp_path, 
     assert answers["owner"]["name"] == "Mei Tan" and "signature" not in answers["owner"]
     assert onboard.signature_lines(answers) == ["Mei Tan", "Kopi Lane Roasters", "https://www.kopilane.example"]
     assert answers["goal"]["per_week"] == 3
-    assert json.loads(onboard.answers_path(tmp_path).read_text()) == answers
+    assert json.loads(onboard.answers_path(tmp_path).read_text(encoding="utf-8")) == answers
 
 
 def test_ask_refuses_an_incomplete_or_wrong_profile(tmp_path, monkeypatch):
@@ -190,9 +191,9 @@ def test_render_writes_the_employee_into_the_profile(tmp_path):
     (tmp_path / "SOUL.md").write_text("Hermes's default\n")     # what `hermes profile create` leaves
     report = onboard.render(tmp_path)
     assert report["backed_up"] == ["SOUL.md"]
-    assert (tmp_path / "SOUL.md").read_text().startswith("# Dora：Kopi Lane Roasters 的 AI 销售员工")
+    assert (tmp_path / "SOUL.md").read_text(encoding="utf-8").startswith("# Dora：Kopi Lane Roasters 的 AI 销售员工")
     assert (tmp_path / "employee/skills/plan-work/SKILL.md").is_file()
-    assert "新加坡时间" in (tmp_path / "desk/knowledge/company.md").read_text()
+    assert "新加坡时间" in (tmp_path / "desk/knowledge/company.md").read_text(encoding="utf-8")
     assert [state for _, state in onboard.status(tmp_path)] == ["ok"] * len(report["written"])
     again = onboard.render(tmp_path)
     assert again["written"] == [] and len(again["unchanged"]) == len(report["written"])
@@ -202,7 +203,7 @@ def test_render_keeps_what_the_boss_changed(tmp_path):
     answer(tmp_path, ACME)
     onboard.render(tmp_path)
     notes = tmp_path / "desk/knowledge/company.md"
-    notes.write_text(notes.read_text() + "- 老板补充：40 多家咖啡店在用。\n")
+    notes.write_text(notes.read_text(encoding="utf-8") + "- 老板补充：40 多家咖啡店在用。\n")
 
     quiet = onboard.render(tmp_path)                               # nothing new to offer: no pending copy
     assert quiet["edited"] == ["knowledge/company.md"] and not (tmp_path / "employee/pending").exists()
@@ -211,13 +212,13 @@ def test_render_keeps_what_the_boss_changed(tmp_path):
     changed["company"]["sells"] = "Coffee beans and grinders"
     answer(tmp_path, changed)
     report = onboard.render(tmp_path)
-    assert report["kept"] == ["knowledge/company.md"] and "40 多家" in notes.read_text()
-    assert "grinders" in (tmp_path / "employee/pending/knowledge/company.md").read_text()
-    assert "grinders" in (tmp_path / "SOUL.md").read_text()      # untouched files follow the answers
+    assert report["kept"] == ["knowledge/company.md"] and "40 多家" in notes.read_text(encoding="utf-8")
+    assert "grinders" in (tmp_path / "employee/pending/knowledge/company.md").read_text(encoding="utf-8")
+    assert "grinders" in (tmp_path / "SOUL.md").read_text(encoding="utf-8")      # untouched files follow the answers
     assert dict(onboard.status(tmp_path))["knowledge/company.md"] == "changed"
 
     forced = onboard.render(tmp_path, force=True)
-    assert "knowledge/company.md" in forced["backed_up"] and "40 多家" not in notes.read_text()
+    assert "knowledge/company.md" in forced["backed_up"] and "40 多家" not in notes.read_text(encoding="utf-8")
 
 
 def test_switching_to_a_preset_removes_files_it_does_not_have(tmp_path, monkeypatch):
@@ -243,14 +244,15 @@ def test_render_replaces_the_old_setups_links_into_the_repo_but_no_one_elses(tmp
 
     report = onboard.render(tmp_path)
     assert not (tmp_path / "SOUL.md").is_symlink() and not (tmp_path / "desk/knowledge").is_symlink()
-    assert (onboard.REPO / "employee/knowledge/company.md").read_text().startswith("# {{company.name}}")
+    assert (onboard.REPO / "employee/knowledge/company.md").read_text(encoding="utf-8").startswith("# {{company.name}}")
     assert not list((elsewhere / "skills").iterdir())              # never written through
     assert all("is a link" in line for line in report["kept"]) and len(report["kept"]) >= 9
 
 
 def test_command_line(tmp_path):
     run = lambda *args: subprocess.run([sys.executable, str(HERE / "onboard.py"), *args], capture_output=True,
-                                       text=True, stdin=subprocess.DEVNULL)
+                                       encoding="utf-8", stdin=subprocess.DEVNULL,
+                                       env=dict(os.environ, PYTHONIOENCODING="utf-8"))   # as setup_profile runs it
     done = run("ask", str(tmp_path), "--yes", *(f"--set=company.{k}={v}" for k, v in ACME["company"].items()))
     assert done.returncode == 0, done.stderr
     assert run("render", str(tmp_path)).returncode == 0
