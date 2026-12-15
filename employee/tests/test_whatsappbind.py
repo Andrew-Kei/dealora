@@ -31,8 +31,8 @@ class FakeRuntime:
     def __init__(self, root: Path, hers: str = "85298765432", npm_fails: bool = False, pair_fails: bool = False):
         self.bridge = root / "bridge"
         self.bridge.mkdir(parents=True)
-        (self.bridge / "bridge.js").write_text("// the bridge\n")
-        (self.bridge / "package-lock.json").write_text(json.dumps(LOCK))
+        (self.bridge / "bridge.js").write_text("// the bridge\n", encoding="utf-8")
+        (self.bridge / "package-lock.json").write_text(json.dumps(LOCK), encoding="utf-8")
         self.hers, self.npm_fails, self.pair_fails, self.calls = hers, npm_fails, pair_fails, []
 
     def runtime(self):
@@ -44,14 +44,15 @@ class FakeRuntime:
             if self.npm_fails:
                 return subprocess.CompletedProcess(command, 1, "", "npm ERR! network ETIMEDOUT\n")
             (self.bridge / "node_modules" / "baileys").mkdir(parents=True)
-            (self.bridge / "node_modules" / "baileys" / "package.json").write_text("{}")
-            (self.bridge / "node_modules" / ".package-lock.json").write_text(json.dumps(LOCK))
+            (self.bridge / "node_modules" / "baileys" / "package.json").write_text("{}", encoding="utf-8")
+            (self.bridge / "node_modules" / ".package-lock.json").write_text(json.dumps(LOCK), encoding="utf-8")
             return subprocess.CompletedProcess(command, 0, "", "")
         assert command[1] == str(whatsappbind.PAIR_SCRIPT)
         if self.pair_fails:
             return subprocess.CompletedProcess(command, 1)
         session = Path(command[command.index("--session") + 1])
-        (session / "creds.json").write_text(json.dumps({"me": {"id": f"{self.hers}:7@s.whatsapp.net", "name": "Dora"}}))
+        me = {"me": {"id": f"{self.hers}:7@s.whatsapp.net", "name": "Dora"}}
+        (session / "creds.json").write_text(json.dumps(me), encoding="utf-8")
         return subprocess.CompletedProcess(command, 0)
 
     def paired(self):
@@ -218,7 +219,7 @@ def test_the_link_is_where_the_runtime_looks_for_it(home, tmp_path):
     legacy = home / "whatsapp" / "session"                 # paired by the runtime's own `hermes whatsapp`
     legacy.mkdir(parents=True)
     assert whatsappbind.session_folder(home, config) == home / "platforms" / "whatsapp" / "session"   # empty: not used
-    (legacy / "creds.json").write_text(json.dumps({"me": {"id": "85255550000:3@s.whatsapp.net"}}))
+    (legacy / "creds.json").write_text(json.dumps({"me": {"id": "85255550000:3@s.whatsapp.net"}}), encoding="utf-8")
     assert whatsappbind.session_folder(home, config) == legacy
     done, ui = bind(home, config, fake, [0, 0], ["+85291234567"])            # keep that link
     assert done and "A WhatsApp number is linked here already: +85255550000." in "\n".join(ui.lines)
@@ -231,7 +232,7 @@ def test_the_link_is_where_the_runtime_looks_for_it(home, tmp_path):
 def test_her_bridge_gets_a_port_nothing_else_uses(home):
     sibling = home.parent / "lab" / "platforms" / "whatsapp"
     sibling.mkdir(parents=True)
-    (sibling / "bridge_port").write_text("3001\n")
+    (sibling / "bridge_port").write_text("3001\n", encoding="utf-8")
     assert whatsappbind.free_port(home, taken=lambda port: port == 3002) == 3003
 
 
@@ -247,7 +248,7 @@ def test_the_runtime_is_found_through_its_own_commands(home, tmp_path, monkeypat
     root, tools = tmp_path / "runtime", tmp_path / "tools"
     install = root / "scripts" / "whatsapp-bridge"
     (install / "node_modules" / "baileys").mkdir(parents=True)
-    (install / "bridge.js").write_text("// the bridge\n")
+    (install / "bridge.js").write_text("// the bridge\n", encoding="utf-8")
     tools.mkdir()
     monkeypatch.setattr(whatsappbind, "runtime_path", lambda hermes: [str(tmp_path / "elsewhere"), str(root)])
     calls = []
@@ -256,7 +257,7 @@ def test_the_runtime_is_found_through_its_own_commands(home, tmp_path, monkeypat
         calls.append(command[1:])
         if command[1:3] == ["pm", "install"]:
             for name in ("node", "npm"):
-                (tools / name).write_text("#!/bin/sh\n")
+                (tools / name).write_text("#!/bin/sh\n", encoding="utf-8")
                 (tools / name).chmod(0o755)
         return subprocess.CompletedProcess(command, 0, json.dumps({"PATH": str(tools)}), "")
 
@@ -276,7 +277,7 @@ def test_the_runtime_is_found_through_its_own_commands(home, tmp_path, monkeypat
         assert found.bridge == mirror and (mirror / "node_modules" / "baileys").is_dir()   # what the image had
         (mirror / "node_modules" / "own").mkdir()
         install.chmod(0o755)
-        (install / "bridge.js").write_text("// a newer bridge\n")
+        (install / "bridge.js").write_text("// a newer bridge\n", encoding="utf-8")
         install.chmod(0o555)
         found = whatsappbind.find_runtime("hermes", home, run=hermes)
         assert (mirror / "bridge.js").read_text(encoding="utf-8") == "// a newer bridge\n" and (mirror / "node_modules" / "own").is_dir()

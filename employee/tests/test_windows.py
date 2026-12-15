@@ -148,7 +148,7 @@ def test_what_the_installer_recorded_is_read_as_text(tmp_path, monkeypatch):
 
 def test_the_runtime_is_asked_once_where_its_packages_are(tmp_path, monkeypatch):
     python = tmp_path / "python.exe"
-    python.write_text("")
+    python.write_text("", encoding="utf-8")
     site = tmp_path / "Lib" / "site-packages"
     site.mkdir(parents=True)
     asked = []
@@ -215,7 +215,7 @@ def test_uninstall_removes_only_what_the_installer_made(tmp_path, monkeypatch):
 def test_uninstall_unlinks_the_checkout_before_removing_anything(tmp_path, monkeypatch):
     checkout = tmp_path / "checkout"
     (checkout / "plugin" / "dealora").mkdir(parents=True)
-    (checkout / "plugin" / "dealora" / "__init__.py").write_text("")
+    (checkout / "plugin" / "dealora" / "__init__.py").write_text("", encoding="utf-8")
     home = tmp_path / ".dealora"
     profile = home / "hermes" / "profiles" / "dora"
     (profile / "plugins").mkdir(parents=True)
@@ -235,7 +235,7 @@ def test_the_gateway_runs_with_this_installation_and_utf8(tmp_path, monkeypatch)
     layout = run_gateway.Layout(tmp_path)
     (tmp_path / "bin").mkdir()
     hermes = tmp_path / "bin" / "hermes"
-    hermes.write_text("")
+    hermes.write_text("", encoding="utf-8")
     monkeypatch.setattr(run_gateway.winsys, "WINDOWS", False)
     env = run_gateway.gateway_env(layout, {"PATH": "/usr/bin", "PYTHONPATH": "x", "PYTHONHOME": "y"})
     assert env["HERMES_HOME"] == str(tmp_path) and env["HERMES"] == str(hermes)
@@ -247,7 +247,7 @@ def test_the_gateway_runs_with_this_installation_and_utf8(tmp_path, monkeypatch)
 def test_the_runner_starts_it_again_until_it_is_stopped(tmp_path, monkeypatch):
     (tmp_path / "bin").mkdir()
     hermes = tmp_path / "bin" / "hermes"
-    hermes.write_text("#!/bin/sh\necho \"gateway $*\"\nexit 3\n")
+    hermes.write_text("#!/bin/sh\necho \"gateway $*\"\nexit 3\n", encoding="utf-8")
     hermes.chmod(0o755)
     layout = run_gateway.Layout(tmp_path)
     monkeypatch.setattr(run_gateway, "PAUSE", 0)
@@ -335,7 +335,7 @@ class Runner:
 
 
 def test_at_login_windows_runs_her_runner_without_a_window(tmp_path):
-    (tmp_path / "pythonw.exe").write_text("")
+    (tmp_path / "pythonw.exe").write_text("", encoding="utf-8")
     registry, runner = Registry(), Runner()
     login = service.WindowsLogin("dora-abc123", tmp_path / "home", registry, runner, python=str(tmp_path / "python.exe"))
     assert not login.file.exists()
@@ -374,7 +374,7 @@ def test_system_proxy_is_an_http_address(monkeypatch):
 def test_a_linked_folder_is_removed_without_what_it_points_at(tmp_path):
     target = tmp_path / "plugin"
     target.mkdir()
-    (target / "keep.py").write_text("")
+    (target / "keep.py").write_text("", encoding="utf-8")
     link = tmp_path / "profile" / "plugins" / "dealora"
     how = winsys.link_folder(target, link)
     assert how in ("link", "junction", "copy")

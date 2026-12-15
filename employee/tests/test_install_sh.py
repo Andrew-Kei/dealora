@@ -27,7 +27,7 @@ def run(tmp_path: Path, git_works: bool, tools_there: bool, installs: bool) -> s
     bin_dir.mkdir()
     marker = tmp_path / "tools-installed"
     if tools_there:
-        marker.write_text("")
+        marker.write_text("", encoding="utf-8")
     stubs = {
         "uname": "echo Darwin",
         "git": f'[ "{int(git_works)}" = 1 ] || [ -e "{marker}" -a "{int(tools_there)}" = 0 ] || '
@@ -38,7 +38,7 @@ def run(tmp_path: Path, git_works: bool, tools_there: bool, installs: bool) -> s
         "sleep": "exit 0",
     }
     for name, body in stubs.items():
-        (bin_dir / name).write_text(f"#!/bin/bash\n{body}\n")
+        (bin_dir / name).write_text(f"#!/bin/bash\n{body}\n", encoding="utf-8")
         (bin_dir / name).chmod(0o755)
     script = ("t() { printf '%s' \"$1\"; [ $# -lt 2 ] || printf ' %s' \"${@:2}\"; }\n"
               "die() { echo \"DIE $*\"; exit 1; }\n"

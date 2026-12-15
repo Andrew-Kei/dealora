@@ -188,7 +188,7 @@ def test_preset_answers_replace_the_old_ones_and_none_drops_the_preset(tmp_path,
 
 def test_render_writes_the_employee_into_the_profile(tmp_path):
     answer(tmp_path, ACME)
-    (tmp_path / "SOUL.md").write_text("Hermes's default\n")     # what `hermes profile create` leaves
+    (tmp_path / "SOUL.md").write_text("Hermes's default\n", encoding="utf-8")     # what `hermes profile create` leaves
     report = onboard.render(tmp_path)
     assert report["backed_up"] == ["SOUL.md"]
     assert (tmp_path / "SOUL.md").read_text(encoding="utf-8").startswith("# Dora：Kopi Lane Roasters 的 AI 销售员工")
@@ -203,7 +203,8 @@ def test_render_keeps_what_the_boss_changed(tmp_path):
     answer(tmp_path, ACME)
     onboard.render(tmp_path)
     notes = tmp_path / "desk/knowledge/company.md"
-    notes.write_text(notes.read_text(encoding="utf-8") + "- 老板补充：40 多家咖啡店在用。\n")
+    added = "- 老板补充：40 多家咖啡店在用。\n"
+    notes.write_text(notes.read_text(encoding="utf-8") + added, encoding="utf-8")
 
     quiet = onboard.render(tmp_path)                               # nothing new to offer: no pending copy
     assert quiet["edited"] == ["knowledge/company.md"] and not (tmp_path / "employee/pending").exists()

@@ -178,7 +178,7 @@ def test_a_language_the_installer_asked_is_not_asked_again_and_the_run_opens_and
 def test_a_later_setup_asks_only_what_is_missing(setup):
     home, config, fakes, make = setup
     make(Script(choices=[2, 2, 2, 1], answers=[*COMPANY, "Mei Tan", "", None, "", "30", "1.5"])).run()
-    (home / "employee" / "rendered.json").write_text("{}")             # setup finished once
+    (home / "employee" / "rendered.json").write_text("{}", encoding="utf-8")             # setup finished once
     config.unset(S + "mail_address")                                    # the mailbox went
     ui = Script()
     assert make(ui).run() and fakes.calls[-1] == ("mail", "en") and len(fakes.calls) == 3
@@ -192,7 +192,7 @@ def test_a_later_setup_asks_only_what_is_missing(setup):
 def test_again_offers_to_keep_what_works_and_every_answer_for_editing(setup):
     home, config, fakes, make = setup
     make(Script(choices=[0, 1, 0, 0], answers=[*COMPANY, "Mei Tan", "", None, "", "30", "10"])).run()
-    (home / "employee" / "rendered.json").write_text("{}")
+    (home / "employee" / "rendered.json").write_text("{}", encoding="utf-8")
     fakes.calls.clear()
     keep = [None] * 12                                                  # every company and owner answer kept
     ui = Script(choices=[None, 0, 0, None, 0, 1], answers=[*keep, "Ask for a call; from HK$300 a kilo", "40", "25"])
@@ -242,7 +242,7 @@ def test_whatsapp_can_be_her_way_to_the_boss_and_both_are_shown_when_both_are_th
     home, config, fakes, make = setup
     make(Script(choices=[2, 2, 1, 1], answers=[*COMPANY, "Mei Tan", "", None, "", "30", "1.5"])).run()   # WhatsApp
     assert fakes.calls[-1] == ("whatsapp", "en") and config.settings()["whatsapp_chat"] == "+85291234567"
-    (home / "employee" / "rendered.json").write_text("{}")
+    (home / "employee" / "rendered.json").write_text("{}", encoding="utf-8")
     fakes.bind_telegram(home, config, "en", Script())
     fakes.calls.clear()
     ui = Script(choices=[None, 0, 0, None, 0, 1], answers=[None] * 12 + ["", "30", "1.5"])

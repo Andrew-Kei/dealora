@@ -58,7 +58,7 @@ def test_answers_on_dev_tty_are_read_from_the_terminals_own_device(tmp_path, mon
             raise OSError(22, "Invalid argument")
 
     device = tmp_path / "ttys003"
-    device.write_text("Kopi Lane\n")
+    device.write_text("Kopi Lane\n", encoding="utf-8")
     stdin = os.open(tmp_path / "devtty", os.O_RDONLY | os.O_CREAT)
     monkeypatch.setattr(selectors, "DefaultSelector", Refusing)
     monkeypatch.setattr(sys, "stdin", type("In", (), {"fileno": lambda self: stdin})())

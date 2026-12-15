@@ -167,7 +167,7 @@ def test_a_test_email_that_does_not_arrive_is_only_a_warning(tmp_path, server):
 
 
 def test_binding_again_keeps_the_other_secrets(tmp_path, server):
-    (tmp_path / ".env").write_text("DEEPSEEK_API_KEY=sk-1\nEMAIL_PASSWORD=old\n")
+    (tmp_path / ".env").write_text("DEEPSEEK_API_KEY=sk-1\nEMAIL_PASSWORD=old\n", encoding="utf-8")
     ui = Script(answers=[""], secrets=["abcdefghijklmnop"])
     done, _ = bind(tmp_path, ui, config=FakeConfig(mail_address="boss@gmail.com", mail_provider="gmail"))
     assert done and "? 你的邮箱地址 [boss@gmail.com]" in ui.text
@@ -177,7 +177,7 @@ def test_binding_again_keeps_the_other_secrets(tmp_path, server):
 def test_check_signs_in_with_what_is_saved(tmp_path, server):
     ui = Script()
     assert not mailbind.check(tmp_path, FakeConfig(), "en", ui) and "no mailbox bound" in ui.text
-    (tmp_path / ".env").write_text("EMAIL_PASSWORD=abcdefghijklmnop\n")
+    (tmp_path / ".env").write_text("EMAIL_PASSWORD=abcdefghijklmnop\n", encoding="utf-8")
     config = FakeConfig(mail_address="boss@gmail.com", mail_provider="gmail")
     assert mailbind.check(tmp_path, config, "en", ui) and "both servers accept the sign-in" in ui.text
     server.refuse = [MailError("auth", "535", "smtp")]
