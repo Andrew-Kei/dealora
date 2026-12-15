@@ -9,13 +9,15 @@
     <a href="#her-workbench">Her workbench</a> ·
     <a href="#quick-start">Quick start</a> ·
     <a href="#how-it-works">How it works</a> ·
-    <a href="#engineering-highlights">Engineering</a>
+    <a href="#engineering-highlights">Engineering</a> ·
+    <a href="#community">Community</a>
   </p>
   <p><sub><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></sub></p>
   <p>
     <a href="https://github.com/Leonxu6/dealora/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Leonxu6/dealora/actions/workflows/ci.yml/badge.svg"></a>
     <a href="https://github.com/Leonxu6/dealora/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Leonxu6/dealora?include_prereleases&labelColor=27272a&color=4f46e5"></a>
     <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-52525b?labelColor=27272a"></a>
+    <a href="https://chat.whatsapp.com/CwvYfulp3Fd4Ucwm2PstLZ"><img alt="Chat on WhatsApp" src="https://img.shields.io/badge/chat-WhatsApp-25d366?labelColor=27272a&logo=whatsapp&logoColor=white"></a>
     <img alt="Runs on macOS, Linux, Windows and Docker" src="https://img.shields.io/badge/runs%20on-macOS%20·%20Linux%20·%20Windows%20·%20Docker-52525b?labelColor=27272a">
   </p>
   <br>
@@ -447,6 +449,8 @@ behind one switch. The app upstream moves fast; moving to its next release is a 
 - **Later:** several employees, in roles beyond sales, handing work to each other; hosted in the cloud for
   teams.
 
+Everything open, by area, is in the [roadmap issue](https://github.com/Leonxu6/dealora/issues/77).
+
 ## FAQ
 
 **Does she send real emails?** Yes: from your mailbox, in your name, on working days from 9:00 to 18:00, at
@@ -469,10 +473,17 @@ the same in PowerShell and the Command Prompt. Not yet tried on Windows: WhatsAp
 **Why is she called Dora?** She is Dealora's own sales employee. Buyers never see the name: her emails are
 yours. A setting for her name is on the list.
 
+## Community
+
+Join the Dealora community on [WhatsApp](https://chat.whatsapp.com/CwvYfulp3Fd4Ucwm2PstLZ): ask anything, share what she did for you, or
+talk through an idea before you build it. English and Chinese are both welcome. Everyone follows the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Contributing
 
-Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Security reports:
-[SECURITY.md](SECURITY.md).
+Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). A good place to start is a
+[good first issue](https://github.com/Leonxu6/dealora/labels/good%20first%20issue), or [trying her on your machine](https://github.com/Leonxu6/dealora/labels/real-world%20testing)
+and telling us what you saw, no code needed. The [roadmap issue](https://github.com/Leonxu6/dealora/issues/77) lists all open work by area.
+Security reports: [SECURITY.md](SECURITY.md).
 
 ## Acknowledgements
 

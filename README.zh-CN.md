@@ -9,13 +9,15 @@
     <a href="#她的工作台">她的工作台</a> ·
     <a href="#快速开始">快速开始</a> ·
     <a href="#工作原理">工作原理</a> ·
-    <a href="#工程亮点">工程亮点</a>
+    <a href="#工程亮点">工程亮点</a> ·
+    <a href="#社区">社区</a>
   </p>
   <p><sub><a href="README.md">English</a> · <strong>简体中文</strong></sub></p>
   <p>
     <a href="https://github.com/Leonxu6/dealora/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Leonxu6/dealora/actions/workflows/ci.yml/badge.svg"></a>
     <a href="https://github.com/Leonxu6/dealora/releases"><img alt="版本" src="https://img.shields.io/github/v/release/Leonxu6/dealora?include_prereleases&labelColor=27272a&color=4f46e5"></a>
     <a href="LICENSE"><img alt="许可证：Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-52525b?labelColor=27272a"></a>
+    <a href="https://chat.whatsapp.com/CwvYfulp3Fd4Ucwm2PstLZ"><img alt="在 WhatsApp 上聊" src="https://img.shields.io/badge/chat-WhatsApp-25d366?labelColor=27272a&logo=whatsapp&logoColor=white"></a>
     <img alt="可以在 macOS、Linux、Windows 和 Docker 上运行" src="https://img.shields.io/badge/runs%20on-macOS%20·%20Linux%20·%20Windows%20·%20Docker-52525b?labelColor=27272a">
   </p>
   <br>
@@ -382,6 +384,8 @@ Telegram 机器人等你发来第一句话。[`onboard.py`](employee/onboard.py)
   服务；英文版的岗位说明和技能；可以给她改名。
 - **再往后：** 多名员工，销售之外的岗位，彼此交接工作；为团队提供云端托管。
 
+所有没做完的事，按模块列在[路线图 issue](https://github.com/Leonxu6/dealora/issues/77) 里。
+
 ## 常见问题
 
 **她会发真实邮件吗？** 会：从你的邮箱、以你的名义，只在工作日 9:00–18:00 发，首封每天最多 30 封。`dealora pause` 让她停止发信。
@@ -400,9 +404,13 @@ Hotmail、Live、Microsoft 365）、开了"高级保护"的 Google 账号、没�
 
 **为什么叫 Dora？** 她是 Dealora 自己的销售员工。客户看不到这个名字：她的信是你的信。改名的设置已经在计划里。
 
+## 社区
+
+欢迎加入 Dealora 的 [WhatsApp 社区群](https://chat.whatsapp.com/CwvYfulp3Fd4Ucwm2PstLZ)：随便问，分享她帮你做成的事，或者动手之前先聊聊你的点子。中英文都可以。大家都遵守[行为准则](CODE_OF_CONDUCT.md)。
+
 ## 参与贡献
 
-欢迎提 issue 和 pull request，见 [CONTRIBUTING.md](CONTRIBUTING.md)。安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
+欢迎提 issue 和 pull request，见 [CONTRIBUTING.md](CONTRIBUTING.md)。可以从 [good first issue](https://github.com/Leonxu6/dealora/labels/good%20first%20issue) 开始，或者[在你自己的机器上试试她](https://github.com/Leonxu6/dealora/labels/real-world%20testing)，告诉我们你看到了什么，不用写代码。所有没做完的事按模块列在[路线图 issue](https://github.com/Leonxu6/dealora/issues/77) 里。安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
 
 ## 致谢
 
