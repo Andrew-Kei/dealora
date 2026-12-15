@@ -402,6 +402,7 @@
     - 更新时如果她正在工作、文件被占着，安装程序会先让她停下再换文件，最后再开工；CI 里更新前她已经停了，这条路没走到。
     - `dealora.cmd` 是批处理：在 PowerShell 里按 Ctrl+C 会多问一句「终止批处理操作吗(Y/N)?」。
     - 找最新版本用的是 GitHub 的 API（和 `install.sh` 一样），一小时 60 次的限额用完就退回装 main。
+    - 卸载时，Windows 要等 `dealora` 命令结束才能在后台删文件夹（运行时有几万个文件，CI 上要一两分钟），屏幕上没有进度。删到一半就关机的话，会剩下一个 `.dealora-removing-<数字>` 文件夹，要自己删。
 
 64. **README 和官网上还没有 WhatsApp 的画面。**（2026-12-13 更新 README 时你定的：先只放 Telegram）
     - README 和官网只用文字写了 WhatsApp（备用号码、回数字选选项），没有截图和动图。测试员工的 WhatsApp 还没接好（第 10 步验收里 WhatsApp 这一项还开着），接好以后照 Telegram 的做法录一段，画面里的名字照样换掉。
