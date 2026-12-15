@@ -81,11 +81,73 @@ def valid(name: str | None) -> bool:
         return False
 
 
+# Windows names its zones itself ("China Standard Time"): the IANA zone each stands for, as the
+# Unicode CLDR maps them (windowsZones.xml, territory 001), for the places her customers most likely are.
+WINDOWS_ZONES = {
+    "China Standard Time": "Asia/Shanghai",
+    "Taipei Standard Time": "Asia/Taipei",
+    "Singapore Standard Time": "Asia/Singapore",
+    "Tokyo Standard Time": "Asia/Tokyo",
+    "Korea Standard Time": "Asia/Seoul",
+    "SE Asia Standard Time": "Asia/Bangkok",
+    "India Standard Time": "Asia/Calcutta",
+    "Arabian Standard Time": "Asia/Dubai",
+    "West Asia Standard Time": "Asia/Tashkent",
+    "W. Australia Standard Time": "Australia/Perth",
+    "AUS Eastern Standard Time": "Australia/Sydney",
+    "E. Australia Standard Time": "Australia/Brisbane",
+    "New Zealand Standard Time": "Pacific/Auckland",
+    "GMT Standard Time": "Europe/London",
+    "Greenwich Standard Time": "Atlantic/Reykjavik",
+    "W. Europe Standard Time": "Europe/Berlin",
+    "Romance Standard Time": "Europe/Paris",
+    "Central Europe Standard Time": "Europe/Budapest",
+    "Central European Standard Time": "Europe/Warsaw",
+    "E. Europe Standard Time": "Europe/Chisinau",
+    "FLE Standard Time": "Europe/Kiev",
+    "GTB Standard Time": "Europe/Bucharest",
+    "Russian Standard Time": "Europe/Moscow",
+    "Turkey Standard Time": "Europe/Istanbul",
+    "Israel Standard Time": "Asia/Jerusalem",
+    "South Africa Standard Time": "Africa/Johannesburg",
+    "Eastern Standard Time": "America/New_York",
+    "Central Standard Time": "America/Chicago",
+    "Mountain Standard Time": "America/Denver",
+    "US Mountain Standard Time": "America/Phoenix",
+    "Pacific Standard Time": "America/Los_Angeles",
+    "Alaskan Standard Time": "America/Anchorage",
+    "Hawaiian Standard Time": "Pacific/Honolulu",
+    "Central Standard Time (Mexico)": "America/Mexico_City",
+    "E. South America Standard Time": "America/Sao_Paulo",
+    "SA Pacific Standard Time": "America/Bogota",
+    "Argentina Standard Time": "America/Buenos_Aires",
+    "UTC": "UTC",
+}
+
+
+def windows_zone() -> str | None:
+    """The IANA zone for the zone Windows is set to, or None (not Windows, or a zone not listed)."""
+    if os.name != "nt":
+        return None
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                            r"SYSTEM\CurrentControlSet\Control\TimeZoneInformation") as key:
+            name = str(winreg.QueryValueEx(key, "TimeZoneKeyName")[0]).strip("\x00 ")
+    except OSError:
+        return None
+    return WINDOWS_ZONES.get(name)
+
+
 def system_zone() -> str:
-    """The computer's IANA zone: $TZ, the /etc/localtime link, /etc/timezone, else UTC."""
+    """The computer's IANA zone: $TZ, the /etc/localtime link, /etc/timezone, Windows' own setting,
+    else UTC."""
     env = os.environ.get("TZ", "").lstrip(":").strip()
     if valid(env):
         return env
+    found = windows_zone()
+    if found and valid(found):
+        return found
     try:
         match = re.search(r"zoneinfo[^/]*/(.+)$", os.path.realpath("/etc/localtime"))
         if match and valid(match.group(1)):

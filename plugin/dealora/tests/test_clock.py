@@ -79,3 +79,44 @@ def test_other_processes_follow_the_recorded_zone(tmp_path, zone):
     zone("UTC")                                  # a fresh process (a script) starts on another clock
     assert Store(tmp_path / "dealora.db").use_recorded_zone() == "Asia/Singapore"
     assert clock.zone() == "Asia/Singapore"
+
+
+class _Registry:
+    """winreg's two calls windows_zone makes, answering with one zone name."""
+    HKEY_LOCAL_MACHINE = "HKLM"
+
+    def __init__(self, name):
+        self.name = name
+
+    def OpenKey(self, root, path):
+        assert path == r"SYSTEM\CurrentControlSet\Control\TimeZoneInformation"
+        registry = self
+
+        class Key:
+            def __enter__(self):
+                return registry
+
+            def __exit__(self, *exc):
+                return False
+        return Key()
+
+    def QueryValueEx(self, key, name):
+        return self.name, 1
+
+
+@pytest.mark.parametrize("windows, zone_name", [("China Standard Time", "Asia/Shanghai"),
+                                                ("Taipei Standard Time\x00", "Asia/Taipei"),
+                                                ("Pacific Standard Time", "America/Los_Angeles"),
+                                                ("Somewhere Standard Time", None)])
+def test_on_windows_the_computers_zone_comes_from_its_own_setting(monkeypatch, windows, zone_name):
+    import sys
+    monkeypatch.setitem(sys.modules, "winreg", _Registry(windows))
+    monkeypatch.setattr(clock.os, "name", "nt")
+    monkeypatch.delenv("TZ", raising=False)
+    assert clock.windows_zone() == zone_name
+    if zone_name:
+        assert clock.system_zone() == zone_name
+
+
+def test_every_windows_zone_named_is_a_real_zone():
+    assert all(clock.valid(name) for name in clock.WINDOWS_ZONES.values())
