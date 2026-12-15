@@ -2,6 +2,11 @@ name: Idea
 description: Something she should be able to do, or do better
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: >-
+        Have a look at the [open ideas](https://github.com/Leonxu6/dealora/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement)
+        first: a 👍 on one that already exists helps us see what matters most.
   - type: textarea
     id: need
     attributes:

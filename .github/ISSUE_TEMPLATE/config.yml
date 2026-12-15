@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Ask a question or share an idea
+    url: https://chat.whatsapp.com/CwvYfulp3Fd4Ucwm2PstLZ
+    about: The Dealora community on WhatsApp, in English or Chinese.
   - name: Security vulnerability
     url: https://github.com/Leonxu6/dealora/security/advisories/new
     about: Please report security issues privately.

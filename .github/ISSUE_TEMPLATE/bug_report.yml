@@ -13,7 +13,7 @@ body:
     id: doctor
     attributes:
       label: dealora doctor
-      description: The output of `dealora doctor` (it contains no secrets).
+      description: The output of `dealora doctor` (it contains no secrets). Its first line shows your version.
       render: text
   - type: textarea
     id: logs
@@ -21,8 +21,17 @@ body:
       label: Logs
       description: The relevant lines of `dealora logs`. Remove anything private (company names, emails) first.
       render: text
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed her
+      options:
+        - The one-line install on macOS or Linux
+        - The PowerShell install on Windows
+        - Docker
+        - From a source checkout
   - type: input
     id: system
     attributes:
       label: System
-      placeholder: macOS 26.1 / Ubuntu 24.04 / Docker on Windows 11
+      placeholder: macOS 26.1 / Ubuntu 24.04 / Windows 11 / Docker on a Linux server
