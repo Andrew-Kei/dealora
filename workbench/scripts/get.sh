@@ -68,7 +68,19 @@ if [ "$build" = 0 ] && [ -n "$tarball" ]; then
   if [ -f "$tarball" ]; then
     tar -xzf "$tarball" -C "$NEW" || true
   else
-    curl -fsSL "$tarball" | tar -xz -C "$NEW" || true
+    # GitHub now and then turns a download away (429: too many requests from a shared address) or drops
+    # it: five tries, 5, 10, 20 and 40 seconds apart.
+    delay=5
+    until curl -fsSL --connect-timeout 20 "$tarball" -o "$NEW/bundle.tar.gz"; do
+      if [ "$delay" -gt 40 ]; then break; fi
+      say "the download did not go through: trying again in $delay seconds"
+      sleep "$delay"
+      delay=$((delay * 2))
+    done
+    if [ -f "$NEW/bundle.tar.gz" ]; then
+      tar -xzf "$NEW/bundle.tar.gz" -C "$NEW" || true
+      rm -f "$NEW/bundle.tar.gz"
+    fi
   fi
   if [ -f "$NEW/index.html" ]; then
     rm -rf "$OUT" && mv "$NEW" "$OUT"

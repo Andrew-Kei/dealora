@@ -83,6 +83,7 @@ function Install-Dealora {
             'runtime' = '\u5b89\u88c5\u8fd0\u884c\u73af\u5883 Hermes Agent %s'
             'runtime_hint' = '\u7b2c\u4e00\u6b21\u8981\u51e0\u5206\u949f'
             'runtime_get_failed' = '\u4e0b\u8f7d\u4e0d\u5230\u8fd0\u884c\u73af\u5883\u7684\u5b89\u88c5\u7a0b\u5e8f\uff1a\u68c0\u67e5\u4e00\u4e0b\u548c GitHub \u7684\u8fde\u63a5\uff0c\u518d\u8fd0\u884c\u4e00\u6b21\u5b89\u88c5\u3002'
+            'retrying' = '\u4ece GitHub \u4e0b\u8f7d\u6ca1\u6210\u529f\uff0c%s \u79d2\u540e\u518d\u8bd5\u4e00\u6b21\u3002'
             'runtime_failed' = '\u8fd0\u884c\u73af\u5883\u6ca1\u6709\u88c5\u597d\u3002\u4e0a\u9762\u662f\u5b83\u6700\u540e\u7684\u51e0\u884c\uff0c\u5b8c\u6574\u8bb0\u5f55\u5728 %s \u548c %s\u3002\u518d\u8fd0\u884c\u4e00\u6b21\u5b89\u88c5\u5c31\u4f1a\u91cd\u8bd5\u3002'
             'workbench' = '\u51c6\u5907\u5de5\u4f5c\u53f0'
             'workbench_failed' = '\u5de5\u4f5c\u53f0\u6ca1\u51c6\u5907\u597d\uff1a\u5979\u7167\u6837\u80fd\u5de5\u4f5c\uff0c\u4e4b\u540e\u7528 %s \u518d\u62ff\u3002'
@@ -115,6 +116,7 @@ function Install-Dealora {
             'runtime' = '\u5b89\u88dd\u57f7\u884c\u74b0\u5883 Hermes Agent %s'
             'runtime_hint' = '\u7b2c\u4e00\u6b21\u8981\u5e7e\u5206\u9418'
             'runtime_get_failed' = '\u4e0b\u8f09\u4e0d\u5230\u57f7\u884c\u74b0\u5883\u7684\u5b89\u88dd\u7a0b\u5f0f\uff1a\u6aa2\u67e5\u4e00\u4e0b\u548c GitHub \u7684\u9023\u7dda\uff0c\u518d\u57f7\u884c\u4e00\u6b21\u5b89\u88dd\u3002'
+            'retrying' = '\u5f9e GitHub \u4e0b\u8f09\u6c92\u6210\u529f\uff0c%s \u79d2\u5f8c\u518d\u8a66\u4e00\u6b21\u3002'
             'runtime_failed' = '\u57f7\u884c\u74b0\u5883\u6c92\u6709\u88dd\u597d\u3002\u4e0a\u9762\u662f\u5b83\u6700\u5f8c\u7684\u5e7e\u884c\uff0c\u5b8c\u6574\u8a18\u9304\u5728 %s \u548c %s\u3002\u518d\u57f7\u884c\u4e00\u6b21\u5b89\u88dd\u5c31\u6703\u91cd\u8a66\u3002'
             'workbench' = '\u6e96\u5099\u5de5\u4f5c\u53f0'
             'workbench_failed' = '\u5de5\u4f5c\u53f0\u6c92\u6e96\u5099\u597d\uff1a\u5979\u7167\u6a23\u80fd\u5de5\u4f5c\uff0c\u4e4b\u5f8c\u7528 %s \u518d\u62ff\u3002'
@@ -147,6 +149,7 @@ function Install-Dealora {
             'runtime' = 'Install the runtime, Hermes Agent %s'
             'runtime_hint' = 'a few minutes the first time'
             'runtime_get_failed' = 'Could not download the runtime''s installer: check the connection to GitHub and run the installer again.'
+            'retrying' = 'The download from GitHub did not go through: trying again in %s seconds.'
             'runtime_failed' = 'The runtime did not install. Its last lines are above; all of it is in %s and %s. Run the installer again to retry.'
             'workbench' = 'Get the workbench ready'
             'workbench_failed' = 'No workbench yet: she still works; get it later with %s.'
@@ -249,6 +252,21 @@ function Install-Dealora {
     function Show-Tail {
         Write-Host ''
         Get-Content -LiteralPath $Log -Tail 12 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host -ForegroundColor DarkGray "    $_" }
+    }
+    # URI into the file OUTFILE. GitHub now and then turns a download away (429: too many requests from an
+    # address that many people share) or drops it: five tries, 5, 10, 20 and 40 seconds apart, each wait
+    # said (in the log only, with -Quiet, while a line turns).
+    function Get-Url([string]$Uri, [string]$OutFile, [switch]$Quiet) {
+        $delay = 5
+        while ($true) {
+            try { Invoke-WebRequest -UseBasicParsing -Uri $Uri -OutFile $OutFile; return } catch {
+                if ($delay -gt 40) { throw }
+                Add-Content -LiteralPath $Log -Encoding UTF8 -Value "${Uri}: $_"
+                if (-not $Quiet) { Note (T retrying $delay) }
+                Start-Sleep -Seconds $delay
+                $delay *= 2
+            }
+        }
     }
     function Remove-Folder([string]$Path) {
         if (Test-Path -LiteralPath $Path) {
@@ -394,7 +412,7 @@ function Install-Dealora {
         $unpacked = Join-Path $DealoraHome 'dealora.download'
         try {
             Remove-Folder $unpacked
-            if ($zipUrl -match '^https?://') { Invoke-WebRequest -UseBasicParsing -Uri $zipUrl -OutFile $zip }
+            if ($zipUrl -match '^https?://') { Get-Url $zipUrl $zip -Quiet:$Tty }
             else { Copy-Item -LiteralPath $zipUrl -Destination $zip -Force }
             Add-Type -AssemblyName System.IO.Compression.FileSystem
             [IO.Compression.ZipFile]::ExtractToDirectory($zip, $unpacked)   # never Windows' tar: it skips Chinese names
@@ -459,7 +477,7 @@ function Install-Dealora {
     } else {
         $installer = Join-Path ([IO.Path]::GetTempPath()) ('hermes-install-' + [guid]::NewGuid().ToString('N') + '.ps1')
         try {
-            Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/NousResearch/hermes-agent/$HermesSha/scripts/install.ps1" -OutFile $installer
+            Get-Url "https://raw.githubusercontent.com/NousResearch/hermes-agent/$HermesSha/scripts/install.ps1" $installer
         } catch {
             Add-Content -LiteralPath $Log -Encoding UTF8 -Value "$_"
             Bad (T runtime_get_failed)

@@ -514,6 +514,7 @@ t() {
       runtime) text='安装运行环境 Hermes Agent %s' ;;
       runtime_hint) text='第一次要几分钟' ;;
       runtime_get_failed) text='下载不到运行环境的安装程序：检查一下和 GitHub 的连接，再运行一次安装。' ;;
+      retrying) text='从 GitHub 下载没成功，%s 秒后再试一次。' ;;
       runtime_failed) text='运行环境没有装好。上面是它最后的几行，完整记录在 %s 和 %s。再运行一次安装就会重试。' ;;
       workbench) text='准备工作台' ;;
       workbench_failed) text='工作台没准备好：她照样能工作，之后用 %s 再拿。' ;;
@@ -548,6 +549,7 @@ t() {
       runtime) text='安裝執行環境 Hermes Agent %s' ;;
       runtime_hint) text='第一次要幾分鐘' ;;
       runtime_get_failed) text='下載不到執行環境的安裝程式：檢查一下和 GitHub 的連線，再執行一次安裝。' ;;
+      retrying) text='從 GitHub 下載沒成功，%s 秒後再試一次。' ;;
       runtime_failed) text='執行環境沒有裝好。上面是它最後的幾行，完整記錄在 %s 和 %s。再執行一次安裝就會重試。' ;;
       workbench) text='準備工作台' ;;
       workbench_failed) text='工作台沒準備好：她照樣能工作，之後用 %s 再拿。' ;;
@@ -584,6 +586,7 @@ t() {
       runtime) text='Install the runtime, Hermes Agent %s' ;;
       runtime_hint) text='a few minutes the first time' ;;
       runtime_get_failed) text='Could not download the runtime'"'"'s installer: check the connection to GitHub and run the installer again.' ;;
+      retrying) text='The download from GitHub did not go through: trying again in %s seconds.' ;;
       runtime_failed) text='The runtime did not install. Its last lines are above; all of it is in %s and %s. Run the installer again to retry.' ;;
       workbench) text='Get the workbench ready' ;;
       workbench_failed) text='No workbench yet: she still works; get it later with %s.' ;;
@@ -671,6 +674,17 @@ else
 fi
 
 # ------------------------------------------------------------------------- the agent runtime
+# fetch URL FILE. GitHub now and then turns a download away (429: too many requests from an address that
+# many people share) or drops it: five tries, 5, 10, 20 and 40 seconds apart, each wait said.
+fetch() {
+  local delay=5
+  until curl -fsSL --connect-timeout 20 "$1" -o "$2"; do
+    [ "$delay" -le 40 ] || return 1
+    dl_note "$(t retrying "$delay")"
+    sleep "$delay"
+    delay=$((delay * 2))
+  done
+}
 ROOT="$DEALORA_HOME/hermes"
 HERMES_SHA="$(awk 'NF { print $1; exit }' "$REPO/workbench/HERMES_REF")"
 HERMES_VERSION="$(awk 'NF { print $NF; exit }' "$REPO/workbench/HERMES_REF")"
@@ -683,7 +697,7 @@ else
   if [ -d "${HERMES_REPO_URL:-}" ]; then
     git -C "$HERMES_REPO_URL" show "$HERMES_SHA:scripts/install.sh" > "$installer"
   else
-    curl -fsSL "https://raw.githubusercontent.com/NousResearch/hermes-agent/$HERMES_SHA/scripts/install.sh" -o "$installer" \
+    fetch "https://raw.githubusercontent.com/NousResearch/hermes-agent/$HERMES_SHA/scripts/install.sh" "$installer" \
       || { rm -f "$installer"; die "$(t runtime_get_failed)"; }
   fi
   status=0

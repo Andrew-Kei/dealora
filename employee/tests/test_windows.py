@@ -15,6 +15,8 @@ import sys
 import tarfile
 import threading
 import time
+import types
+import urllib.error
 from pathlib import Path
 
 import pytest
@@ -433,6 +435,47 @@ def test_without_a_release_or_a_bundle_it_says_how_to_get_one(tmp_path, monkeypa
     monkeypatch.setenv("DEALORA_VERSION", "main")
     assert workbench_get.main() == 1
     assert "DEALORA_WORKBENCH_TARBALL" in capsys.readouterr().err
+
+
+def answering(monkeypatch, *answers) -> tuple:
+    """get.py's downloads answered in turn (an exception is raised, bytes are the body); its waits noted."""
+    queue, asked, slept = list(answers), [], []
+
+    def urlopen(url, timeout):
+        asked.append(url)
+        answer = queue.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return io.BytesIO(answer)
+
+    monkeypatch.setattr(workbench_get.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(workbench_get, "time", types.SimpleNamespace(sleep=slept.append))
+    return asked, slept
+
+
+def refused(code: int) -> urllib.error.HTTPError:
+    return urllib.error.HTTPError("https://github.com/x/wb.tar.gz", code, "refused", {}, None)
+
+
+def test_a_download_github_turns_away_is_tried_again(tmp_path, monkeypatch):
+    asked, slept = answering(monkeypatch, refused(429), ConnectionResetError(), b"bundle")
+    workbench_get.download("https://github.com/x/wb.tar.gz", tmp_path / "wb.tar.gz")
+    assert (tmp_path / "wb.tar.gz").read_bytes() == b"bundle"
+    assert len(asked) == 3 and slept == [5, 10]
+
+
+def test_after_five_tries_the_download_gives_up(tmp_path, monkeypatch):
+    asked, slept = answering(monkeypatch, *[refused(503)] * 5)
+    with pytest.raises(urllib.error.HTTPError):
+        workbench_get.download("https://github.com/x/wb.tar.gz", tmp_path / "wb.tar.gz")
+    assert len(asked) == 5 and slept == [5, 10, 20, 40]
+
+
+def test_a_missing_bundle_is_not_asked_for_again(tmp_path, monkeypatch):
+    asked, slept = answering(monkeypatch, refused(404))
+    with pytest.raises(urllib.error.HTTPError):
+        workbench_get.download("https://github.com/x/wb.tar.gz", tmp_path / "wb.tar.gz")
+    assert len(asked) == 1 and slept == []
 
 
 def test_the_runtime_is_told_where_the_workbench_is(tmp_path, monkeypatch):
