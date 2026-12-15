@@ -2,6 +2,8 @@
 
 2026-12-02 建立。讨论架构时凡是说了"以后再做"或"以后再看"的事都记在这里，免得忘。每条写明是哪天定的、当时是怎么说的。做完一条就划掉并写上日期。
 
+2026-12-15：还没做的公开待办都发成了 GitHub issue（[#3](https://github.com/Leonxu6/dealora/issues/3) 到 [#76](https://github.com/Leonxu6/dealora/issues/76)），按模块汇总在[路线图 issue #77](https://github.com/Leonxu6/dealora/issues/77)，讨论和进展以后都在 issue 里。每条最后一行写了对应的 issue；没发 issue 的也写了为什么。以后新推后的公开事项直接开 issue，这里记一行加链接；做完关掉 issue，这里照样划掉。
+
 ## 一、第二阶段要设计的
 
 第一阶段只改架构，让 Dora 变成一个持久的 digital employee。下面这些都放到第二阶段。
@@ -13,43 +15,53 @@
    - 她的持久身份状态每次都带。
    - 目标是让她的工作效果尽可能好。
    - 第一阶段只做了最小版挂载：Dora 在交代里点名一个技能，系统把这份技能的全文塞给子 agent。没有拆分，也没有按任务挑选。（2026-12-03）
+   - 2026-12-15 发成 GitHub issue：[#51](https://github.com/Leonxu6/dealora/issues/51)。
 
 2. **已经定了方向、还没落到 prompt 和系统里的规则。**（2026-12-02）
    - 冷邮件由子 agent 写完直接发；回复已经回过信的客户，Dora 过目后再发。
    - 同一家公司可以同时有多个子 agent，但它们干的活不能冲突。
    - 哪些事必须老板批准。第一阶段只做了"等你决定"的机制，没有定规则。
+   - 2026-12-15 发成 GitHub issue：[#52](https://github.com/Leonxu6/dealora/issues/52)。
 
 3. **按任务收窄子 agent 的工具。**（2026-12-02）
    现在所有子 agent 拿到的工具都一样。做动态挂载时，按任务只给它需要的工具。
+   - 2026-12-15 发成 GitHub issue：[#50](https://github.com/Leonxu6/dealora/issues/50)。
 
 4. **知识库和记忆层。**（2026-12-02）
    - 第一阶段只保证全部存下来、都查得到。
    - 第二阶段要做成有结构、有索引的知识库：按日期、按客户、按邮件、按调研笔记、按她的每一次思考都能查。
    - 参考：OpenAI Dots 让 agent 自己写笔记；Anthropic 的指南用记忆文件，少量必加载，其余按需读。
    - Dots 被用户抱怨笔记看不到，我们的要让老板能看、能改。
+   - 2026-12-15 发成 GitHub issue：[#53](https://github.com/Leonxu6/dealora/issues/53)。
 
 5. **经验沉淀和反思。**（2026-12-02）
    Hermes 自带的"后台自动改技能和记忆"第一阶段关掉了。经验怎么沉淀、怎么反思，要重新设计。
+   - 2026-12-15 发成 GitHub issue：[#55](https://github.com/Leonxu6/dealora/issues/55)。
 
 6. **新洞见。**（2026-12-02）
    从所有任务和记录里提炼洞见，再写回她的工作方式。和第 5 条一起设计。
+   - 2026-12-15 发成 GitHub issue：[#55](https://github.com/Leonxu6/dealora/issues/55)。
 
 7. **"缺客户时自己去找"和"持续有活干"的完整设计。**（2026-12-02）
    第一阶段只有最小版：prompt 里一句话，加上系统每轮告诉她待联系的公司还剩几家。
+   - 2026-12-15 发成 GitHub issue：[#56](https://github.com/Leonxu6/dealora/issues/56)。
 
 8. **目标驱动。**（2026-11-30 就搁置的）
    一个在 Hermes 之外的目标引擎：衡量离目标还差多少，推算要做什么，盯任务状态。
+   - 2026-12-15 发成 GitHub issue：[#57](https://github.com/Leonxu6/dealora/issues/57)。
 
 ## 二、看了实际效果以后要回看的
 
 9. **收件箱的先后顺序。**（2026-12-02，"先这样吧，后面看实际效果再改进"）
    现在是：老板的话 > 客户回信 > 子 agent 交回的结果 > 到点的日程 > 每日复盘 > 空闲。
    - 2026-12-03 补充：读代码后发现"客户回信"和"子 agent 结果"之间只能按到达先后处理。子 agent 的结果由 Hermes 直接送进主会话，不经过我们的收件箱。要看这在实际中有没有让回信等太久。
+   - 2026-12-15 发成 GitHub issue：[#58](https://github.com/Leonxu6/dealora/issues/58)、[#75](https://github.com/Leonxu6/dealora/issues/75)。
 
 10. **老板插话的体验。**（2026-12-02）
     - 设计：等她这一次工具调用结束，你的话就插进去。不急的话，她先回一句"我正在处理某件事，做完回你"，接着干活，做完再答。你要求现在就回，她就停下手头的事先回答。
     - 要看的：等的时间能不能接受；她答完以后会不会把手上的活丢下；兜底机制是否可靠。
     - 2026-12-03 实测：会丢。她回答完老板，这一轮就结束了，三步的任务只做了一步。第一阶段加了兜底：出现过插话的那一轮结束后，系统立刻提醒她"没做完就接着做"。要看这条兜底在真实使用中够不够。
+    - 2026-12-15 发成 GitHub issue：[#33](https://github.com/Leonxu6/dealora/issues/33)、[#75](https://github.com/Leonxu6/dealora/issues/75)。
 
 11. **空闲唤醒的间隔和每日花费上限。**（2026-12-02）
     现在是空闲 1 小时唤醒一次，验证期每天上限 ¥10。
@@ -57,6 +69,7 @@
     - 2026-12-03 预演实测：全速时主会话 2 小时压缩了 9 次（大约每 10 分钟一次），每次都正常，花费不高（主会话 2 小时共约 ¥1.9）。要在 12 小时验证里看：压缩这么多次以后，她还记不记得早先定下的事。
     - 2026-12-03 对账：Hermes 估算这次预演花了 ¥10.1，DeepSeek 余额实际少了 ¥10.53。差的约 ¥0.4 主要是模拟买家自己调用模型的钱，不经过 Hermes，所以不在估算里。估算可以信。
     - 每日上限和干活速度对不上的问题，单列在第 26 条。
+    - 2026-12-15 发成 GitHub issue：[#64](https://github.com/Leonxu6/dealora/issues/64)、[#75](https://github.com/Leonxu6/dealora/issues/75)。
 
 12. **终端的三条护栏够不够。**（2026-12-02）
     尤其是"没人在场时危险命令直接拒绝"对主会话是否生效，要实测。
@@ -64,39 +77,49 @@
     - 业务库现在连读也拦（shell 里分不清读写）。看会不会挡住正常操作。
     - 2026-12-03 实测补充：Hermes 默认的审批方式是"智能审批"，由另一个模型判断，实测它不到 1 秒就放行了 `rm -rf`。第一阶段改成"人工审批"，30 秒没人批就拒绝。以后可以考虑换回智能审批，再加一段我们自己写的审批规则（Hermes 支持），让她少被卡住。
     - 2026-12-03 联调时发现：在"人工审批"下，"执行代码"（`execute_code`）这个工具每一次调用都要人批准，不看代码内容（Hermes 的理由：脚本里可以直接起子进程，绕过对终端命令的检查）。无人值守时等于用不了，每试一次白等 30 秒再被拒。终端命令不受影响，只有危险命令才要批。预演里子 agent 试过 2 次，各白等 30 秒后被拒，之后改用终端做完了。**待你决定**三选一：① 保持现状，在员工设定里写明"没人在场时别用执行代码，用终端和业务工具"；② 直接停用这个工具，省掉白等和工具说明占的上下文；③ 把它加进"永久放行"名单，无人值守也能跑，我们自己的护栏仍会拦碰数据库、密钥和 Hermes 命令行的代码，但别的危险操作就没人把关了。在你决定之前按 ① 做。
+    - 2026-12-15 发成 GitHub issue：[#50](https://github.com/Leonxu6/dealora/issues/50)、[#75](https://github.com/Leonxu6/dealora/issues/75)。
 
 18. **主会话的一轮跑太久，后面的事都在等。**（2026-12-03 联调时发现）
     - 实测：一条"客户回信"事件重喂后，她确认回信已经回过，然后在同一轮里顺手接着做找公司、查联系人的活，这一轮跑了好几分钟。这期间收件箱里的其他事件（包括新的客户回信）只能排队。
     - 第一阶段的做法：员工设定里写明"一条事件只做这条事件要求的事，别的活派出去或排进日程"；验收报告里加两个数字：最长的一轮跑了多久、客户回信最长等了多久。
     - 以后可以加的系统手段：一轮超过若干分钟、收件箱里又有回信在等时，系统插一句话催她收尾。要先确认 Hermes 有没有给插件用的"插话"接口。
+    - 2026-12-15 发成 GitHub issue：[#58](https://github.com/Leonxu6/dealora/issues/58)。
 
 19. **数据层几个小缺口。**（2026-12-03 写工具时发现，都不影响第一阶段）
     - 没有按编号读单条"等你决定"的函数，现在是列出来再找。
     - 公司资料的字段只能改不能清空。
     - 一轮对话里只能记一条“稍后回答老板的问题”。
     - 公司资料里旧架构留下的“下次行动时间”字段没人再更新，Dora 在预演里自己发现它是过时的。现在下一步只看日程；这个旧字段要么删掉，要么不再给她看。
+    - 2026-12-15 发成 GitHub issue：[#61](https://github.com/Leonxu6/dealora/issues/61)、[#62](https://github.com/Leonxu6/dealora/issues/62)。第一点已做：有按编号读单条请示的 `decision_get`（`plugin/dealora/ops_store.py`），核对过。
 
 20. **主会话的工作目录不是她的桌面。**（2026-12-03 联调时发现）
     Bot Chat 的当前目录是用户主目录，不是员工的工作目录。技能里写的相对路径 `desk/…` 会落到别处；实验里她把笔记写进了代码仓库。第一阶段的做法：工具直接返回每家公司笔记的完整路径，子 agent 的守则和员工设定里写明工作目录的完整路径。以后看能不能把 Bot Chat 的当前目录直接设成工作目录。
+    - 2026-12-15 发成 GitHub issue：[#66](https://github.com/Leonxu6/dealora/issues/66)。
 
 16. **验证前"暂缓"的 24 家待调研公司。**（2026-12-03）
     为了测到"客户不够时她自己去找"，12 小时验证前把待调研池从 28 家减到 4 家。验证结束后要恢复这 24 家。
     - 2026-12-03 已执行。记录在 Dora 业务库旁边的 `parked-for-validation.json`。恢复：`python3 employee/scripts/park_prospects.py --restore`（网关停着的时候跑；恢复的日程从半小时后起每 10 分钟排一条）。
+    - 2026-12-15：这条只关系到你自己那位 Dora 的数据，不发 issue。
 
 21. **她会自己改技能文件，包括代码仓库里的。**（2026-12-03 联调时发现）
     技能目录直接指向代码仓库，她有文件工具，实验里她自己往 `find-companies` 技能里加了一节"派子 agent 找公司必须边找边入库"。内容有道理（已并进第 6 步），但她能改自己的工作说明这件事没人定过。第一阶段：把她加的那节撤掉，保留有用的那一点。第二阶段要定：允许她改哪些、改了谁来审、要不要把技能目录设成只读。
+    - 2026-12-15 发成 GitHub issue：[#54](https://github.com/Leonxu6/dealora/issues/54)。
 
 22. **终身主会话的设定不会自动更新。**（2026-12-03 读 Hermes 代码发现）
     改了 `SOUL.md` 或技能，主会话要等执行 `hermes sessions refresh-prompts` 后的下一轮才看到。`setup.sh` 末尾已加。2026-12-03 预演实测有效：执行后她的下一轮就按新设定来了，会话号和历史不变。技能是每次用到时现读的，改了立刻生效；插件代码的改动要重启网关。工具列表在已有会话里怎么更新还没看。
+    - 2026-12-15 发成 GitHub issue：[#59](https://github.com/Leonxu6/dealora/issues/59)。
 
 23. **改插件的设置不是立刻生效。**（2026-12-03 联调时发现）
     调度线程用的是设置的快照，在启动时和主会话每一轮开始时刷新。改了空闲时间、花费上限这类设置，要等主会话下一轮或重启网关才生效。验证期间够用；以后要让老板在界面上调这些数，就得改成即时生效。
+    - 2026-12-15 发成 GitHub issue：[#59](https://github.com/Leonxu6/dealora/issues/59)。
 
 24. **发信量上限做成系统设置。**（2026-12-03 预演时发现）
     Dora 在旧架构里自己往"写第一封信"的技能里加过一条"一周最多 15 封首信"，理由是"单人质量上限"。新架构有 3 个子 agent 同时干，这条理由不成立，而且和验收标准第 3 条（已调研、有联系人的都要发首封）冲突，预演时已删掉。接真实邮箱以后，发信量确实要有上限（保护发件域名的名声），那应该是一个由系统强制的设置（每天/每周最多几封），不该是技能里的一句话。
+    - （2026-12-15 核对，已做，划掉）首封每天最多 30 封，由系统强制（设置 `daily_first_emails`，`plugin/dealora/tools.py` 发信前查），不写在技能里。跟进和回信不算在内。
 
 25. **改了员工设定以后，没有事件告诉她"设定变了，重新排一下"。**（2026-12-03 预演时发现）
     设定和技能更新后，她要等到下一次空闲事件或者老板开口才会按新规矩重排。预演时就是这样：她按旧写法把活都排到了第二天上班时间，改完设定后要等空闲事件。要不要加一种"设定已更新"的一次性事件，以后再定。
+    - 2026-12-15 发成 GitHub issue：[#59](https://github.com/Leonxu6/dealora/issues/59)。
 
 26. **干活的速度和每日预算对不上。**（2026-12-03 预演时发现，**待你决定**）
     - 实测：放开干的时候每小时约 ¥6–7，¥10 的日上限 1 个半小时就花完，之后她只能处理客户回信。
@@ -106,15 +129,18 @@
     - 我的建议是 ①，同时把第 24 条一起做掉。定了以后再跑 12 小时验证。
     - 2026-12-04 临时状态：为了改前端把网关起起来了，Dora 的日上限临时设成 ¥1（`plugins.entries.dealora.settings.daily_cap_cny`，原来是 10），免得她把余额花掉。模拟买家的定时任务仍然暂停。停放标记改名成 `gateway.parked.off`，要重新停放就改回 `gateway.parked`。跑验证前把上限改回 10（重跑 `employee/setup.sh` 也会改回去）。
     - 顺带要定：到上限以后，现在只喂客户回信和老板的话。预演里“公司缺下一步”的提醒因此没喂，验收第 4 条在停下来的那一刻差了 1 家。这类提醒一次只花两三分钱，也不会派活，可以考虑到上限后照常喂。
+    - 2026-12-15 发成 GitHub issue：[#60](https://github.com/Leonxu6/dealora/issues/60)。
 
 27. **子 agent 交回“没找到联系人”以后，她常常忘了给这家公司留下一步。**（2026-12-03 预演时发现）
     系统的强制规则每次都兜住了，但要等 10–15 分钟：公司是子 agent 改的，不在她这一轮“动过的公司”里，只能等 5 分钟一次的巡检，再加 10 分钟宽限。
     - 2026-12-03 已改：子 agent 的结果回到她手上的那一轮一结束，系统就查那张派工单的公司有没有下一步，没有就马上提醒。下次启动生效，12 小时验证里看效果。
     - 还没做的：从源头上减少。可以在员工设定或 `find-contact` 技能的交回格式里写明“没找到也要建议下一步”。
+    - （2026-12-15 核对，已做，划掉）`find-contact` 技能的交回格式写明了：找不到就把阶段设成"待补联系方式"，写明找过哪些地方，建议的下一步写"再找联系方式"，时间设在几天以后。
 
 28. **她会答应客户自己做不到的事。**（2026-12-03 预演时发现）
     预演里两次：答应“会把会议链接发到你邮箱”（她发不了会议邀请），答应“周四给一个具体月费”（她不能自己定价）。两次她都马上记了“等你决定”来问你，没有瞒着，但话已经说出去了。接真实客户之前要定：给她一个固定的会议链接和一份价格口径，或者在员工设定里写明哪些话在拿到你的答复之前不能说。
     - 2026-12-12 定：这一版不给她会议链接（你说“现在可以先不用会议链接”）。价格怎么说由安装向导问，默认“价格面谈”。你没给的东西她一律不答应，只说“我确认后回复你”，并记一条“等你决定”。
+    - 2026-12-15 发成 GitHub issue：[#67](https://github.com/Leonxu6/dealora/issues/67)。
 
 ## 三、上云或接真实客户之前必须定的
 
@@ -122,13 +148,16 @@
     - 产品以后要跑在云端，作为 SaaS 卖。
     - 你的意见：不可能给每个用户一台独立的隔离电脑。
     - 待定的问题：多个客户的员工跑在同一批服务器上时，怎么保证一个员工的终端碰不到别的客户的数据。
+    - 2026-12-15 发成 GitHub issue：[#74](https://github.com/Leonxu6/dealora/issues/74)。
 
 14. **网关装成后台服务。**（2026-12-02，"先不装"）
     现在验证时网关跑在终端标签里，应用一退出就停。
+    - （2026-12-15 核对，已做，划掉）`dealora service install` 让她在你登录电脑时自己启动：macOS 上是 launchd 代理，Linux 上是 systemd 用户服务，Windows 上放进启动项（`employee/service.py`）。在一台新电脑上重启以后是不是真的自己起来，还没试过，见 [#12](https://github.com/Leonxu6/dealora/issues/12)。
 
 17. **升级 Hermes 时复查内部接口。**（2026-12-03）
     插件用了 3 处 Hermes 没有公开承诺的内部接口（叫醒主会话、看排队情况、读累计花费），都在 `plugin/dealora/hermes_bridge.py`。Hermes 版本固定在 v0.23.5。每次升级前先在实验 profile 里跑一遍探针，再复查这个文件。
     - 2026-12-03 补充：另外用了一条公开的命令 `hermes sessions discard`。网关被强杀后，Hermes 可能把正在跑的那一轮标成"结果不明"并锁住会话，要人确认才放行；调度线程发现后自动确认。两次强杀实测里 Hermes 都自己标成了"被打断"，没走到这一步，这条是保险。
+    - 2026-12-15 发成 GitHub issue：[#65](https://github.com/Leonxu6/dealora/issues/65)。
 
 ## 四、后端之后：前端
 
@@ -224,6 +253,7 @@
       - 这一步定下的两处做法（不算推后，记在这里备查）：
         - ⌘W 和「File › Close」：原装是关掉当前标签；产品里只有一个标签，会把她的对话换成一个空白的新对话。改成了关掉窗口，和一般的 Mac 应用一样。她照常工作，点 Dock 里的图标回到她的对话。⌘R 是重新载入，回到同一条对话。
         - 退出：原装在她正在回话时退出，会弹 “Hermes is still working…”。应用里去掉了这个提示，因为退出不影响她。“她正在回话时退出”这个情形没有真的碰到过（她今天已到上限），只是看代码确认的。
+    - 2026-12-15 发成 GitHub issue：[#35](https://github.com/Leonxu6/dealora/issues/35)、[#36](https://github.com/Leonxu6/dealora/issues/36)、[#37](https://github.com/Leonxu6/dealora/issues/37)、[#38](https://github.com/Leonxu6/dealora/issues/38)、[#39](https://github.com/Leonxu6/dealora/issues/39)、[#41](https://github.com/Leonxu6/dealora/issues/41)、[#42](https://github.com/Leonxu6/dealora/issues/42)、[#43](https://github.com/Leonxu6/dealora/issues/43)、[#44](https://github.com/Leonxu6/dealora/issues/44)、[#45](https://github.com/Leonxu6/dealora/issues/45)、[#47](https://github.com/Leonxu6/dealora/issues/47)、[#49](https://github.com/Leonxu6/dealora/issues/49)、[#69](https://github.com/Leonxu6/dealora/issues/69)、[#75](https://github.com/Leonxu6/dealora/issues/75)。邮件详情的完整信息头、抄送和附件，接真实邮箱时已经补上（`workbench/src/app/product/detail/email-detail.tsx`），核对过。
 
 ## 五、开源第一版之后：第二、三阶段
 
@@ -244,37 +274,47 @@
       - 登录页上应用名旁边会标“未验证”，去掉要做微软的发布者验证，得有公司域名的邮箱。
       - Microsoft 365 的邮箱主人可能要多点一次“代表组织同意”，还要在管理后台给自己的邮箱打开“SMTP 验证”。
       - 有人报告个别 Outlook.com 个人邮箱这样登录后发信仍被拒（535），要实测。
+    - 2026-12-15 发成 GitHub issue：[#19](https://github.com/Leonxu6/dealora/issues/19)、[#20](https://github.com/Leonxu6/dealora/issues/20)、[#21](https://github.com/Leonxu6/dealora/issues/21)。退订和各地的法规照 12-12 的决定先不管，不发 issue。
 
 30. **老板的沟通渠道。**（第二阶段）
     汇报和请示现在只到工作台。以后加 WhatsApp（只走官方接口）、Telegram、Slack 或邮件日报。汇报的条数上限、免打扰时段跟着这个做（第 15 条）。
     - 2026-12-12 查到：运行时（v0.23.5）自带这些渠道的接入，用的是各家的官方接口：Telegram、Slack、WhatsApp Cloud API、QQ 官方机器人、飞书、企业微信、钉钉、邮件、短信（Twilio）等。iMessage 只能经 BlueBubbles：在一台一直开着的 Mac 上跑它的服务，用你自己的 Apple ID 收发，不是苹果的官方接口，要不要和 WhatsApp 一样只认官方接口，由你定。所以要做的不是写接入，而是三件：① 出站：`notifier.py` 已经留好接口，把汇报、请示、每日总结发到老板选的渠道；② 入站：运行时默认每个聊天各开一个会话，老板在聊天软件里说的话要进她那一条主对话（先查运行时能不能直接接上，接不上就当成“老板的话”事件进我们的收件箱）；③ 请示在聊天里直接选。
     - 2026-12-12：先接 Telegram。WhatsApp 你要我找开源的接法，让用户像 OpenClaw、Hermes 那样自己连上自己的号，正在查。免打扰你说不用做。
     - 2026-12-12 第二轮：Telegram 语音不做（你说“不需要做”）。Telegram 里的话，这一版不能插进她正在做的那一轮（运行时没给插件这个口子），要等这一轮做完才进去；插话以后再看。
+    - 2026-12-15 发成 GitHub issue：[#30](https://github.com/Leonxu6/dealora/issues/30)、[#31](https://github.com/Leonxu6/dealora/issues/31)。Telegram 语音照 12-12 的决定不做，不发 issue。
 
 31. **线索数据服务。**（第二阶段）
     找公司、找联系人现在只靠网页搜索。接一个线索数据服务（按地区、行业、规模查公司，查决策人和邮箱），做成可以换供应商的接口，没配的时候退回网页搜索。
+    - 2026-12-15 发成 GitHub issue：[#73](https://github.com/Leonxu6/dealora/issues/73)。
 
 32. **英文的岗位说明和技能。**（第二阶段）
     老板可以选英文界面，她对老板、对客户都用对方的语言；但她自己读的岗位说明和九个技能是中文写的。给英文用户出一套英文的，两套内容要一起维护。
+    - 2026-12-15 发成 GitHub issue：[#70](https://github.com/Leonxu6/dealora/issues/70)。
 
 33. **一个老板带多个员工，上云。**（第三阶段）
     多个员工（销售之外的岗位）、员工之间交接、团队账号和计费；跑在云端时的隔离见第 13 条，后台服务见第 14 条。
+    - 2026-12-15 发成 GitHub issue：[#74](https://github.com/Leonxu6/dealora/issues/74)。
 
 34. **更多地区包。**（2026-12-06 做安装向导时留下）
     现在只有香港一个地区包（`employee/regions/hong-kong/`）：名录、公司注册处、招聘网站这些只在一个地方管用的门路。别的地区装出来的员工照样能干活，只是少了这些捷径。新加坡、马来西亚、台湾、英国这些，等有人用的时候按同样的格式补；每个包要有人实测过名录能不能抓。
+    - 2026-12-15 发成 GitHub issue：[#72](https://github.com/Leonxu6/dealora/issues/72)。
 
 35. **员工的名字固定叫 Dora。**（2026-12-06 做安装向导时留下）
     向导问了公司的一切，没问员工叫什么。岗位说明、插件写给老板的几句话、工作台都写死了 Dora。要改名，得一起改这三处。
+    - 2026-12-15 发成 GitHub issue：[#71](https://github.com/Leonxu6/dealora/issues/71)。
 
 36. **开发者视图里的旧工作台面板只有中文。**（2026-12-06 英文界面检查时发现）
     老板看到的产品外壳三种语言都齐了；切到开发者视图才看得到的旧面板（`plugins/dealora/workbench.tsx` 和状态栏那一行）还是写死的中文。它现在主要是给开发者看的，要么翻译，要么等产品外壳全部顶替以后删掉。
+    - 2026-12-15 发成 GitHub issue：[#46](https://github.com/Leonxu6/dealora/issues/46)。
 
 37. **Mac 应用随版本发布，加 `dealora app connect`。**（2026-12-06 做安装命令时留下）
     你的 Dealora Mac 应用现在只在本机编译。开源第一版不发它：没签名的应用每个用户第一次打开都要绕过系统拦截，下载包也大。之后要做：Release 附上编好的应用，加一条 `dealora app connect` 自动写好连接（端口、登录），README 写清第一次怎么打开。浏览器里的工作台功能一样，第一版只发这个。
+    - 2026-12-15 发成 GitHub issue：[#49](https://github.com/Leonxu6/dealora/issues/49)。
 
 38. **开机自动启动。**（2026-12-06 写部署文档时留下）
     `dealora start` 让她在后台跑，网关退出会自己重启，但电脑重启以后要手动再启动一次（文档里教了用登录项或 systemd 用户服务）。之后给 `dealora` 加一条命令，直接装好 macOS 的 launchd 和 Linux 的 systemd 用户服务（和第 14 条的后台服务一起考虑）。
     - （2026-12-12 v0.2 做安装向导和命令行时已做，划掉）`dealora service install`：macOS 上是 launchd，Linux 上是 systemd 用户服务，向导最后一步也会问。还没有真的在登录时起来过（第 53 条），发版前验一次。
+    - 2026-12-15 发成 GitHub issue：[#12](https://github.com/Leonxu6/dealora/issues/12)。
 
 39. **每一轮后面那张「1 file changed · Review」卡片。**（2026-12-06 全新环境实测时，在英文界面里看到）
     她这一轮写过文件（比如给一家公司建的档案），对话里就会出现运行时原装的这张卡片，上面是文件名，文件名又是照公司名起的。对老板没用，还露出内部文件名。产品外壳里要么不显示，要么换成老板看得懂的一句（「更新了 X 的档案」）。录 README 的动图时，画面里的名字都换成了虚构的。
@@ -284,6 +324,7 @@
     正常宽度没有问题。没有细查从多宽开始叠，手机宽度也还没认真看过。
     - （2026-12-12 v0.2 第 8 步已做，划掉）现在窄的时候，今天的几个数字换到状态那句下面，再窄就再折一行，状态那句不会被挤没；离线时「Dora 目前離線」保持完整，后面的提示先缩短。三种语言、忙碌／到了花费上限／离线三种状态，都在 720 到 300 像素宽的中栏里看过（用新编译出来的样式表把顶栏画出来看的）。
     - 手机版这一版不做：左右两栏是固定宽度（13rem 和 22rem），窗口窄到 800 像素左右，中间那栏就只剩二三百像素了。
+    - 2026-12-15 发成 GitHub issue：[#40](https://github.com/Leonxu6/dealora/issues/40)。
 
 41. **跟着 `main` 装的，工作台不会跟着更新。**（2026-12-06 写安装脚本时留下）
     `workbench/scripts/get.sh` 只认版本号：不是某个正式版本的代码，只要 `workbench/dist` 里已经有一份，就一直用它。所以 `install.sh --version main` 再跑一次，代码更新了，工作台还是旧的。正式版本不受影响（版本号对不上就重新下载）。要改：从源码编译时把 `workbench/` 的内容指纹记下来，对不上就重新编译。
@@ -293,6 +334,7 @@
     链接一分钟内有效、只能用一次。过期或用过以后打开，显示的是运行时原装的那一页，提示跑 `hermes webapp`；Dealora 的用户应该跑 `dealora open`。这页写在运行时的 `hermes_cli/web_routers/webapp.py` 里，和第 15 条说的「Opening Hermes…」一样，是“运行时一行不改”的例外，做正式登录方式时一起解决。`dealora open` 打印链接时已经写明“一分钟内、只能用一次，过期再跑一次 dealora open”。
     - 2026-12-12 定：这一版不改运行时。README 和安装向导的最后一屏写清楚“以后用 `dealora open` 打开工作台”。以后给运行时上游提一个改动，让这一页的文字可以配置。
     - 2026-12-12 v0.2 第 8 步：`dealora open` 打印链接后、安装脚本的最后一屏和 `dealora status`，都写了「以后打开工作台用 `dealora open`」，跟着老板选的语言。README 那一句放在第 9 步。
+    - 2026-12-15 发成 GitHub issue：[#38](https://github.com/Leonxu6/dealora/issues/38)。
 
 43. **模拟市场里的跟进时间，和她的跟进技能对不上。**（2026-12-06 全新环境实测时看到）
     为了让模拟市场里的一轮快点走完，`dealora setup` 把 `follow_up_hours` 设成 3 小时；可她的跟进技能写的是“冷邮件要等几个工作日再跟进”。实测里她把系统排的 3 小时跟进自己挪到了周五（她在备注里写了理由）。结果是模拟市场里看不到跟进那一步，要等几天。要么在模拟市场下让技能也按设置走，要么把设置改成和技能一致，并在 README 写清“一轮要几天”。
@@ -305,6 +347,7 @@
 
 45. **事件类型 `onboarding`（接手盘点）已经没有代码会发出。**（2026-12-06 核对 README 时留下）
     它是 12-02 改成"一条对话"那次给你的 Dora 用的一次性盘点，内容还写着"不再有任务卡"。新装的员工永远不会收到它，但定义、调度器里"盘点没做完先不放过期提醒"的判断、两个测试都还在。README 不写事件种数就是因为它。等确认没有哪个库里还有没做完的盘点事件，就连同测试一起删掉。
+    - 2026-12-15 发成 GitHub issue：[#63](https://github.com/Leonxu6/dealora/issues/63)。
 
 46. **对话里露出运行时的原始通知和英文状态。**（2026-12-07 录演示视频时看到）
     子 agent 一批做完，对话里会多出一条显示成老板发的消息，内容是运行时原装的 `[ASYNC DELEGATION BATCH COMPLETE …]` 或 `A background fan-out unit …`；她压缩长对话时，进度行显示英文的 “Summarizing thread”、“Using”。老板看不懂，还以为是自己发的。录视频时用页面脚本临时藏掉了前两种。要改：产品外壳把这类通知收成一行老板看得懂的话（「3 个助手交回了结果」），状态行换成中文。另外，处理当天 13:14 回信的那一段，标题显示的是“例行检查 12月5日 02:14”，像是把旧事件的标签挂到了新的一轮上，没细查。客户详情的「下一步」说明里，换行显示成字面的 `\n\n`。
@@ -318,6 +361,7 @@
     - 汇率写死：1 美元按 7.2 元人民币、7.8 港币算（`plugin/dealora/llm/pricing.py` 的 `RATES`），不跟着实际汇率走。人民币价目的模型（通义千问、Kimi、智谱国内版）在目录里是按美元记的，所以老板看到的人民币数和账单会差一点。
     - 分时段的价格没有算：DeepSeek 工作日某些时段按两倍收费（UTC 01–04 点、06–10 点），这里一律按平时的价算，高峰时段花得多时，估算会偏低，上限会晚一点到。别家如果有夜间优惠之类的，也没有算。
     - 运行时自己估的价（`session_model_usage.estimated_cost_usd`）只在插件查不到价时才用。
+    - 2026-12-15 发成 GitHub issue：[#64](https://github.com/Leonxu6/dealora/issues/64)。
 
 53. **安装向导之后那几行进度是英文的。**（2026-12-12 做安装向导时留下）
     - 向导本身跟着老板选的语言（繁體、简体、English），问完以后 `employee/setup.sh` 自己打的进度行（「job description, skills and company notes for …」「dealora plugin」「settings」「her workbench」「done: …」）和 `dealora start` 的几行一直是英文。
@@ -325,6 +369,7 @@
     - （2026-12-12 v0.2 第 8 步已做，划掉）向导之后 `employee/setup.sh` 的进度行、`dealora start`／`open`／`stop`／`status`／`pause`／`resume`／`service`、安装脚本的最后一屏，都跟着老板选的语言（文字在 `employee/lines.py`），没用的几行进度删掉了。仍是英文的：`dealora doctor`、`dealora logs`、`dealora uninstall`、参数写错时的提示、找不到运行时或 Python 的报错——这些是排查问题时看的。第一行「正在建立她的檔案」打出来时老板还没选语言，跟着终端的语言。
     - （2026-12-13 重做终端导航时已改）安装脚本先问语言，再把选的语言交给 setup，第一行起就是老板选的语言。
     - 开机自启（launchd、systemd）在这台机器上只核对过写出来的文件和给 `launchctl`、`systemctl` 的命令，没有真的让她在登录时起来过：本机 9120 端口上跑着你自己的 Dora，测试用的那一份起不来。第 10 步验收时在干净的环境里真跑一遍。
+    - 2026-12-15 发成 GitHub issue：[#12](https://github.com/Leonxu6/dealora/issues/12)、[#14](https://github.com/Leonxu6/dealora/issues/14)。
 
 54. **Telegram 接好之后留下的几件事。**（2026-12-12 做 v0.2 第 6 步「接 Telegram」时留下）
     - 还没有用真的机器人跑过。核对过的：插件在真的运行时里加载，按钮处理器和 `pre_gateway_dispatch` 钩子都登记上了；用运行时自己的 `MessageEvent` 送进去，老板的话进了收件箱，陌生人的、群里的被丢掉，`/new` 这类运行时命令被拦下，Discord 的不碰；`dealora telegram` 在真终端里走到填 token 那一步。没有核对过的：配对时按「开始」、按钮点一下、她的回答发回手机、`/status` 等命令的回复、推送和重发、命令菜单、代理。第 10 步拿你的机器人 token（你自己在终端里输）真跑一遍。
@@ -334,6 +379,7 @@
     - 第一次 `dealora setup` 中途停下、再跑一次时，会把运行时建档时自带的 SOUL.md 当成「你原来的」备份起来并提示一句，其实那不是你写的。放到第 8 步一起看。
       （2026-12-12 v0.2 第 8 步已做，划掉）建档时记下运行时自带的那份 SOUL.md 的指纹；第一次没跑完再跑时，内容没变就直接换掉，不备份也不提示。
     - 照片、语音、文件她都读不了，只回一句「暂时只读得懂文字消息」；带说明文字的图片，只把文字交给她。
+    - 2026-12-15 发成 GitHub issue：[#25](https://github.com/Leonxu6/dealora/issues/25)、[#26](https://github.com/Leonxu6/dealora/issues/26)、[#32](https://github.com/Leonxu6/dealora/issues/32)、[#34](https://github.com/Leonxu6/dealora/issues/34)。Telegram 语音照第 30 条 12-12 的决定不做；照片和文件见上面的 issue。
 
 55. **WhatsApp 接好之后留下的几件事。**（2026-12-12 做 v0.2 第 7 步「接 WhatsApp」时留下）
     - 还没有用真的号码扫码跑过。在真的运行时里（一个临时的 profile）核对过的：插件的钩子收到运行时自己的 WhatsApp 消息，老板用手机号、用 LID（靠运行时自己的对照文件）都认得出，陌生人的、群里的被丢掉，`/new` 被拦下，带图片的回复把文字交给她；没有 bridge 时，发送拿到运行时自己的错误（没有 bridge token），第一句问候留着下次再发；`dealora whatsapp` 的提醒、「先不要」、号码写错、Ctrl+C 这几屏，和 `--check`；用它自己的安装步骤，把 bridge 的依赖装进一份复制出来的 bridge（经 npmmirror，7 秒），配对一直走到二维码出来，再 Ctrl+C。
@@ -346,6 +392,7 @@
     - 工作台 `events.ts` 里有一处注释写着「(Telegram)」，其实两种都适用：fork 里的小注释，下次动 fork 时顺手改。
       （2026-12-12 v0.2 第 8 步已改，划掉）
     - WhatsApp 官方接口（Cloud API）还是以后：要 Meta 企业账户和公网地址，而且你 24 小时没说话，她就发不出汇报。
+    - 2026-12-15 发成 GitHub issue：[#5](https://github.com/Leonxu6/dealora/issues/5)、[#22](https://github.com/Leonxu6/dealora/issues/22)、[#23](https://github.com/Leonxu6/dealora/issues/23)、[#24](https://github.com/Leonxu6/dealora/issues/24)、[#30](https://github.com/Leonxu6/dealora/issues/30)。
 
 56. **v0.2 第 8 步「修体验问题」留下的几件事。**（2026-12-12）
     - 浏览器标签页上的数字只在浏览器里有。Mac 应用的窗口标题、Dock 角标都不带数字（运行时把 Mac 应用的窗口标题交给它自己管，这一版没动）。
@@ -353,6 +400,7 @@
     - 读代码时看到运行时上游的一处可疑写法：`unhideOpeningUserRows`（分叉里的 `apps/desktop/src/app/chat/transcript-backfill.ts`）本意是把整个会话开头那条被隐藏的问候显示出来，但它在每一页较早的记录上都会把“这一页的第一条用户消息”取消隐藏。往上翻很长的对话时，可能偶尔冒出一条本该隐藏的系统消息。没有在界面上复现过；碰到了再查，要改的话给上游提。
     - 她自己再读到旧记录（第 46 条说的那些带字面 `\n` 的）时看到的还是原样，不影响她做事，没改。
     - 一次一直没送到她手里的事件，标签上显示的是排进队列的时间。
+    - 2026-12-15 发成 GitHub issue：[#39](https://github.com/Leonxu6/dealora/issues/39)、[#48](https://github.com/Leonxu6/dealora/issues/48)。
 
 57. **README 里的四张图都是 v0.1 录的。**（2026-12-12 v0.2 第 9 步改 README 时留下）
     - `docs/images/workbench.gif`、`workbench-desk.png`、`workbench-panels.png` 是 v0.1 在模拟市场里录的：早上 6 点就在发信（v0.2 只在工作日 9:00–18:00 发），对话里还有第 8 步去掉的「1 file changed · Review」卡片。
@@ -362,6 +410,7 @@
     - 2026-12-13 已做：README 顶上换成 Telegram 里问她、她回答、点请示按钮的动图（中英各一份，`telegram.gif`、`telegram.zh-CN.gif`），是测试员工在 Telegram 网页版里真跑的，等待的部分剪掉了，真实的公司名换成虚构的；工作台换成 v0.2 的两张截图（对话一张、客户/邮件/日志一张，中英各一份）和一张手机上的请示；像素动画从官网改好的 v0.2 一夜重录（夜里写好的信放进桌上的信盘，上班时间一起发出）。`workbench.gif`、`workbench-desk.png` 删掉了。录制和合成的脚本在 `out/readme-media/`、`out/pixel-gif/rec-night.mjs`（不进仓库）。
     - 英文 README 的截图里，她的记录和信大多是中文（测试公司和客户都是中国的），图注写明了；测试时关掉了发信时间限制，邮件列表里有夜里发的信，图注也写明了。以后有英文的测试公司，再换英文的截图。
     - 2026-12-13 又改了一版：README 照 VoiceStudio 的版式重写。最上面换成工作台整体运行的动图（`tour.gif`、`tour.zh-CN.gif`：测试员工一整夜里的七个画面，鼠标一路点过去），往下是「她做什么」的五个时刻（`feature-*.png`）、工作台的六个面板（`panel-*.png`），Telegram 和像素动画挪到后面，加了官网一节（`website*.png`）。英文版的画面是把界面切成英文、把她的中文记录逐条译成英文后截的，图注写明了。公司名、人名、邮箱、地址、电话都换成虚构的；测试时收发用的是同一个邮箱，画面里老板这一方统一写成 `linxiao@example.com`。`banner.svg`、`workbench*.png`、`workbench-panels*.png`、`telegram-decision*.png` 删掉了。录制、翻译和合成的脚本在 `out/readme-media/wb/`（不进仓库）。
+    - 2026-12-15 发成 GitHub issue：[#76](https://github.com/Leonxu6/dealora/issues/76)。
 
 58. **重写架构文档时查出、这一版没改的几处。**（2026-12-13 v0.2 第 9 步重写 `docs/architecture.md` 时查出。当天已修四处：卡片代码发到老板手机上、读信出错时信会丢、岗位说明的事件清单漏了两种、桥接模块的说明漏了一张表）
     - 发信发到一半进程没了（SMTP 交接的那一两秒），这封信就一直停在 `sending`：它算发过（同一家公司不会再发第一封，也算进当天首封的数），跟进提醒没有排上，要靠“每家公司都要有下一步”的检查交回给她。“已发送”里的副本也对不上它（`mail/sync._sent_by_owner` 跳过已经记过的 Message-ID）。要改的话：启动时拿超过几分钟的 `sending` 的 Message-ID 去“已发送”里找，找到就记成已发；找不到也不能当成没发（有的邮箱只有我们自己存的那份副本，是发完才存的），记成“不确定”，告诉她和老板，请老板去“已发送”里看一眼。
@@ -370,6 +419,7 @@
     - 老板自己用邮件程序写的信：如果记下来以后、告诉她之前那一轮出错停了，下一轮会当成“已经记过”跳过，她就不知道这封信。客户回信的这种情况当天已经补上。
     - 没用到的代码：`inbox.onboarding()` 没有地方调用（`promote_agenda` 还在等它）；`store.py` 里旧任务板的写入方法（`link_task` 等）没人用了。
     - 她这一轮派出去的工作，手机上看不到卡片（卡片只有工作台画得出来，手机上去掉了），她自己的话里一般会说；要的话可以在手机上加一行“已派出：<标题>”。
+    - 2026-12-15 发成 GitHub issue：[#17](https://github.com/Leonxu6/dealora/issues/17)、[#18](https://github.com/Leonxu6/dealora/issues/18)、[#28](https://github.com/Leonxu6/dealora/issues/28)、[#29](https://github.com/Leonxu6/dealora/issues/29)、[#63](https://github.com/Leonxu6/dealora/issues/63)、[#65](https://github.com/Leonxu6/dealora/issues/65)。
 
 59. **验收测试员工跑出来、这一版没改的几处。**（2026-12-13 v0.2 第 10 步验收：在单独的测试目录从 v0.2 全新安装一个员工，DeepSeek、真实 Gmail，用 Outlook 邮箱扮客户。当天已修五处：向导里的长行被截成「…」、菜单的问题画两次；邮件往来里客户的信被标成她写的；老板点选的方案引回去时「你」「我」颠倒，她把老板要做的事当成自己的；几个子 agent 同时交回结果时只认第一个，过几分钟给她报假警报、压缩对话后老板这边出现运行时的英文原文；重启打断的工作被她说成「模型响应超时」）
     - 子 agent 会用 `terminal`、`execute_code` 去试网站（比如 curl 一下官网通不通）。她的运行时设的是 `approvals.mode manual`，子 agent 的这类调用当场被拒，工作台上也没有地方批，白费一步。要定：子 agent 的工具里去掉这两样，还是在技能里写明“查网站用浏览器和搜索”。
@@ -377,6 +427,7 @@
     - 每次重启都会打断在跑的子 agent，她醒来自己重派。`dealora restart` 没有提醒“还有 2 项工作在跑，重启会打断”，也不会等它们做完。
     - 她会把教训写进自己的技能（这次改了「找公司」「找联系方式」各一次）。重跑 setup 时她改过的文件原样保留，这是对的；但老板在工作台上看不到她改了技能、改了什么。
     - 工作台：重启以后对话里出现过一条「这条内容已不存在。」，原因没查；右边「任务」一栏的计时和对话里同一项工作的卡片对不上（一个「已进行 10 秒」，一个「21 秒」）；「待你决定」有一次没有跟着刷新，重新载入才出现新请示，之后没再碰到，没查到原因。
+    - 2026-12-15 发成 GitHub issue：[#15](https://github.com/Leonxu6/dealora/issues/15)、[#16](https://github.com/Leonxu6/dealora/issues/16)、[#45](https://github.com/Leonxu6/dealora/issues/45)、[#50](https://github.com/Leonxu6/dealora/issues/50)、[#54](https://github.com/Leonxu6/dealora/issues/54)、[#68](https://github.com/Leonxu6/dealora/issues/68)。
 
 60. **验收第二段（Telegram、WhatsApp）留下的几处。**（2026-12-13 v0.2 第 10 步验收：测试员工连上一个新建的 Telegram 机器人，老板这边用 Telegram 网页版，客户还是 Outlook 邮箱。命令、请示按钮、新请示推到手机、在手机上找她、暂停和继续都正常。当天已修四处：老板连着发的几条被分成几轮处理，她先照第一条给客户发了信，13 秒后又照第二条发了一封意思相反的；老板在信里答应过的报价单，她替老板加上「单价和批量折扣都写上」；规则写进 SOUL 以后她照样替老板答应「走次日达，周六上午能到」，改成在 handle-reply 技能里发信前逐句核对出处；在输入 token 之前点的「开始」向导收不到，老板会干等 5 分钟）
     - 「开始」为什么没到，没有查实：那条 /start 在 Telegram 里显示已读，向导从第一次轮询起就没拿到，之后发的一句话马上就到了。老板的 token 不能拿来试。现在向导等 45 秒还没收到，就提醒老板再发一句话。要查实的话：新建一个测试机器人，先点「开始」，再第一次调用它的 API，看 getUpdates 拿不拿得到那条 /start。
@@ -384,6 +435,7 @@
     - 请示的选项和事实不符：客户说的是「每周 15 公斤」，按钮上写成「15 公斤/月」。是模型写的，没改；同类问题见第 59 条。
     - 加了发信前核对以后复测一次：客户再问产区、烘焙度和 6% 专票，她都写「我确认后回你」并请示老板，样品也只照老板的原话写。但她还会写「明天上午给你答复」这种要老板兑现的时间（技能第 3 节本来就不让写）。只用 deepseek-flash 试过，换模型要再看。
     - WhatsApp 没连上：备用手机扫码后提示「check your connection and try again」。电脑这边拿得到二维码，版本号也取到了，但从没收到手机的配对请求；有一次连接 21 秒就断了（408），可能正是扫码的时候。是手机的网络还是这台电脑到 WhatsApp 的线路，还没分清。下一步：用同一部手机在这台电脑的浏览器里扫 WhatsApp 网页版，连得上就是桥接这边的问题，连不上就是网络。WhatsApp 这一段的验收（通知、用数字回答请示、/pause）还没做。
+    - 2026-12-15 发成 GitHub issue：[#22](https://github.com/Leonxu6/dealora/issues/22)、[#27](https://github.com/Leonxu6/dealora/issues/27)、[#33](https://github.com/Leonxu6/dealora/issues/33)、[#67](https://github.com/Leonxu6/dealora/issues/67)、[#68](https://github.com/Leonxu6/dealora/issues/68)。
 
 61. **重做终端导航（开场动画、一口气装完、主菜单）留下的几处。**（2026-12-13：安装脚本先问语言，列出五步，每一步一行加计时，输出记进 `~/.dealora/install.log`；向导开头列出各步、每步有进度条、最后一张卡片；`dealora` 不带命令打开主菜单，`dealora help` 分组列出命令；修了 Mac 上 `curl | bash` 时向导报「this needs a terminal」退出的问题）
     - 只在这台 Mac 的干净环境里（`env -i`、临时 HOME、伪终端）跑过两遍完整安装，屏幕是用 pyte 渲染出来看的。没有在真的 Terminal.app、iTerm2、Linux 终端里看过动画和颜色；Linux 上安装运行时要 `sudo` 时，转圈那一行会停下让出终端，这个没有真跑过。
@@ -392,6 +444,7 @@
     - 主菜单选完一项就退出，不回到菜单。要不要做成做完回到菜单，再定。
     - 不问问题的路径（`--yes`、没有终端、Docker 的 `docker compose run setup`）没有动画，进度行只是一行行文字；`--yes` 时公司资料那几行还是英文（来自 `onboard.py`）。
     - 安装脚本里有一份 `employee/brand.sh` 的拷贝（它要在下载任何东西之前就能画），靠 `test_brand.py` 保证两边一样；改样子时两边一起改。
+    - 2026-12-15 发成 GitHub issue：[#11](https://github.com/Leonxu6/dealora/issues/11)、[#13](https://github.com/Leonxu6/dealora/issues/13)、[#14](https://github.com/Leonxu6/dealora/issues/14)。
 
 62. **Windows 版留下的几处。**（2026-12-14 做了 Windows 版：PowerShell 里一条 `irm .../install.ps1 | iex` 装好，`dealora` 命令在 PowerShell 和命令提示符里都能用，后台无窗口运行、登录时自己开工、卸载都有；CI 在 windows-latest 上用 Windows PowerShell 5.1 从安装、开工、工作台、doctor、自启、停下、更新一路测到卸载。同一天修了 Mac 新机没有命令行工具时安装失败的问题）
     - 只在 CI 的 Windows Server 上、用 `-Yes` 不问问题的路径跑过。没在真的 Windows 10/11 桌面上走过一遍：选语言、向导里的方向键菜单（prompt_toolkit 在老控制台 conhost 里）、填 key 和邮箱、开工后浏览器自己打开工作台，都没人看过。
@@ -404,7 +457,9 @@
     - `dealora.cmd` 是批处理：在 PowerShell 里按 Ctrl+C 会多问一句「终止批处理操作吗(Y/N)?」。
     - 找最新版本用的是 GitHub 的 API（和 `install.sh` 一样），一小时 60 次的限额用完就退回装 main。
     - 卸载时，Windows 要等 `dealora` 命令结束才能在后台删文件夹（运行时有几万个文件，CI 上要一两分钟），屏幕上没有进度。删到一半就关机的话，会剩下一个 `.dealora-removing-<数字>` 文件夹，要自己删。
+    - 2026-12-15 发成 GitHub issue：[#3](https://github.com/Leonxu6/dealora/issues/3)、[#4](https://github.com/Leonxu6/dealora/issues/4)、[#5](https://github.com/Leonxu6/dealora/issues/5)、[#6](https://github.com/Leonxu6/dealora/issues/6)、[#7](https://github.com/Leonxu6/dealora/issues/7)、[#8](https://github.com/Leonxu6/dealora/issues/8)、[#9](https://github.com/Leonxu6/dealora/issues/9)、[#10](https://github.com/Leonxu6/dealora/issues/10)。
 
 64. **README 和官网上还没有 WhatsApp 的画面。**（2026-12-13 更新 README 时你定的：先只放 Telegram）
     - README 和官网只用文字写了 WhatsApp（备用号码、回数字选选项），没有截图和动图。测试员工的 WhatsApp 还没接好（第 10 步验收里 WhatsApp 这一项还开着），接好以后照 Telegram 的做法录一段，画面里的名字照样换掉。
     - `docs/images/social-preview.png` 换成了 v0.2 的工作台，但 GitHub 仓库现在用的是 GitHub 自动生成的分享图：自己的图只能在仓库的 Settings → General → Social preview 里手动上传，没有接口。要用的话你上传一次。
+    - 2026-12-15 发成 GitHub issue：[#76](https://github.com/Leonxu6/dealora/issues/76)。
