@@ -3,6 +3,9 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/Leonxu6/dealora/main/install.sh | bash
 #
+# (macOS and Linux; on Windows, install.ps1 does the same from PowerShell.) On a Mac without Apple's
+# command line tools (git comes with them), it asks macOS to install them first and waits.
+#
 # Everything goes under ~/.dealora: this repository, and the agent runtime it runs on (Hermes
 # Agent, pinned to the version this release is tested with) with its own data folder. An
 # existing Hermes installation and its `hermes` command are left alone. It asks your language
@@ -61,7 +64,9 @@ has() { command -v "$1" >/dev/null 2>&1; }
 
 case "$(uname -s)" in
   Darwin|Linux) ;;
-  *) die "Dealora installs on macOS and Linux; on Windows use WSL, or Docker (see docs/deployment.md)" ;;
+  MINGW*|MSYS*|CYGWIN*)
+    die "On Windows, install Dealora from PowerShell: irm https://raw.githubusercontent.com/Leonxu6/dealora/main/install.ps1 | iex" ;;
+  *) die "Dealora installs on macOS, Linux and Windows (see the README)" ;;
 esac
 for tool in git curl tar openssl; do has "$tool" || die "$tool is needed"; done
 mkdir -p "$DEALORA_HOME"
@@ -515,6 +520,11 @@ t() {
       link_taken) text='%s 已经存在，而且不是 Dealora 的：请用 %s。' ;;
       setup) text='设置她' ;;
       start) text='开工' ;;
+      clt) text='安装 Apple 的命令行工具' ;;
+      clt_hint) text='这台 Mac 还没有 Apple 的命令行工具（git 在里面）：在弹出的窗口里点“安装”，装好后这里会自己接着来。' ;;
+      clt_wait) text='通常 5 到 15 分钟' ;;
+      clt_failed) text='命令行工具还没装好。装好以后（或者运行 xcode-select --install）再运行一次安装。' ;;
+      clt_broken) text='git 用不了（%s）：运行 sudo xcodebuild -license accept，或者用 xcode-select --install 重装命令行工具，再运行一次安装。' ;;
       esac ;;
     zh-hant) case "$key" in
       plan) text='接下來在這台電腦上裝好 Dora，你的 AI 銷售員工：' ;;
@@ -544,6 +554,11 @@ t() {
       link_taken) text='%s 已經存在，而且不是 Dealora 的：請用 %s。' ;;
       setup) text='設定她' ;;
       start) text='開工' ;;
+      clt) text='安裝 Apple 的命令列工具' ;;
+      clt_hint) text='這台 Mac 還沒有 Apple 的命令列工具（git 在裏面）：在跳出的視窗裏按「安裝」，裝好後這裏會自己接著來。' ;;
+      clt_wait) text='通常 5 到 15 分鐘' ;;
+      clt_failed) text='命令列工具還沒裝好。裝好以後（或者執行 xcode-select --install）再執行一次安裝。' ;;
+      clt_broken) text='git 用不了（%s）：執行 sudo xcodebuild -license accept，或者用 xcode-select --install 重裝命令列工具，再執行一次安裝。' ;;
       esac ;;
   esac
   if [ -z "$text" ]; then
@@ -575,6 +590,11 @@ t() {
       link_taken) text='%s exists and is not Dealora'"'"'s: use %s.' ;;
       setup) text='Setting her up' ;;
       start) text='Starting' ;;
+      clt) text='Install Apple'"'"'s command line tools' ;;
+      clt_hint) text='This Mac does not have Apple'"'"'s command line tools yet (git comes with them): click Install in the window that opened; this carries on by itself once they are in.' ;;
+      clt_wait) text='usually 5 to 15 minutes' ;;
+      clt_failed) text='The command line tools are not in place yet. Once they are (or run xcode-select --install), run the installer again.' ;;
+      clt_broken) text='git does not work (%s): run sudo xcodebuild -license accept, or reinstall the command line tools with xcode-select --install, then run the installer again.' ;;
     esac
   fi
   # shellcheck disable=SC2059  # the text is the format: it holds the %s for the values
@@ -596,6 +616,30 @@ else
 fi
 dl_note "$(t log "$LOG")"
 printf '\n'
+
+# ------------------------------------------------------------------------- git, on a Mac
+# A Mac without Apple's command line tools has only a stand-in for git, which offers to install them
+# and fails. Ask macOS for them here, in her language, and wait while they install (the runtime's own
+# installer needs them too).
+need_git() {
+  local waited=0 said
+  [ "$(uname -s)" = Darwin ] || return 0
+  git --version >/dev/null 2>&1 && return 0
+  if xcode-select -p >/dev/null 2>&1; then          # installed, but git will not run (a license not accepted)
+    said="$(git --version 2>&1 | head -n 1 || true)"
+    die "$(t clt_broken "$said")"
+  fi
+  xcode-select --install >/dev/null 2>&1 || true
+  dl_note "$(t clt_hint)"
+  dl_spin "$(t clt)" "$(t clt_wait)"
+  until xcode-select -p >/dev/null 2>&1 && git --version >/dev/null 2>&1; do
+    sleep 5
+    waited=$((waited + 5))
+    if [ "$waited" -ge 3600 ]; then dl_done 1; die "$(t clt_failed)"; fi
+  done
+  dl_done 0
+}
+need_git
 
 # ------------------------------------------------------------------------- Dealora itself
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
