@@ -57,6 +57,31 @@ def test_a_company_domain_is_known_by_its_mail_servers():
     assert not m365.provider.supported and "微軟" in m365.provider.why_not_in("zh-hant")
 
 
+@pytest.mark.parametrize("tool, output", [
+    ("dig", "10 alt1.mx.bakery.example.\n5 mx.bakery.example.\n"),
+    ("nslookup", "Non-authoritative answer:\nbakery.example\tmail exchanger = 10 alt1.mx.bakery.example.\n"
+                 "bakery.example\tmail exchanger = 5 mx.bakery.example.\n"),
+    ("nslookup", "Non-authoritative answer:\r\n"                          # Windows' own nslookup
+                 "bakery.example  MX preference = 10, mail exchanger = alt1.mx.bakery.example\r\n"
+                 "bakery.example  MX preference = 5, mail exchanger = mx.bakery.example\r\n"),
+])
+def test_mail_servers_are_read_from_dig_or_nslookup(monkeypatch, tool, output):
+    import builtins
+    import subprocess
+    real_import = builtins.__import__
+
+    def no_dnspython(name, *args, **kwargs):
+        if name.startswith("dns"):
+            raise ImportError(name)
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", no_dnspython)
+    monkeypatch.setattr(providers.shutil, "which", lambda name: name if name == tool else None)
+    monkeypatch.setattr(providers.subprocess, "run",
+                        lambda command, **kw: subprocess.CompletedProcess(command, 0, stdout=output, stderr=""))
+    assert providers.mx_hosts("bakery.example") == ("mx.bakery.example", "alt1.mx.bakery.example")
+
+
 def test_an_unknown_host_gets_its_servers_guessed():
     found = providers.identify("boss@tiny.example", lookup_mx=lambda d: ("mx.hosting.example",),
                                guess=lambda d: (f"mail.{d}", f"mail.{d}"))

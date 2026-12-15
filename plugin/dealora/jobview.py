@@ -123,7 +123,7 @@ def _urls(text: Any) -> list[str]:
 
 
 def _file_name(path: Any) -> str | None:
-    name = str(path or "").rstrip("/").rsplit("/", 1)[-1].strip()
+    name = re.split(r"[\\/]", str(path or "").rstrip("/\\"))[-1].strip()      # a Windows path too
     return name or None
 
 

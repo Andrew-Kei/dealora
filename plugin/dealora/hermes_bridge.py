@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import shutil
 import sqlite3
@@ -140,17 +141,23 @@ def lost_turns(home: Path, session_id: str) -> list[dict[str, Any]] | None:
         return None
 
 
+def hermes_command() -> str:
+    """The runtime's command: the one dealora started her with (HERMES, which `dealora start` and the
+    service set; on Windows the runtime's own Python launcher is not on PATH), else `hermes` on PATH."""
+    return (os.environ.get("HERMES") or shutil.which("hermes")
+            or str(Path.home() / ".local" / "bin" / "hermes"))
+
+
 def discard_lost_turns(home: Path, session_id: str, timeout: float = 60) -> dict[str, Any]:
     """Acknowledge the lost turns so the session runs again, with Hermes's own command
     (``hermes -p <profile> sessions discard <session> --yes``). The lost input is not replayed
     by Hermes; what was ours to redo comes back through the inbox."""
     home = Path(home)
-    exe = shutil.which("hermes") or str(Path.home() / ".local" / "bin" / "hermes")
-    command = [exe, *(["-p", home.name] if home.parent.name == "profiles" else []),
+    command = [hermes_command(), *(["-p", home.name] if home.parent.name == "profiles" else []),
                "sessions", "discard", session_id, "--yes"]
     try:
         done = subprocess.run(command, cwd=tempfile.gettempdir(), capture_output=True, text=True, timeout=timeout,
-                              stdin=subprocess.DEVNULL)
+                              stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
     except (OSError, subprocess.SubprocessError) as exc:
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
     output = (done.stdout + done.stderr).strip()[-500:]

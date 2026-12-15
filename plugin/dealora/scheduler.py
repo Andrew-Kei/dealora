@@ -11,9 +11,9 @@ wraps it in the thread, guarded so that only `hermes gateway run` starts it, onc
 
 from __future__ import annotations
 
-import fcntl
 import json
 import logging
+import os
 import threading
 import time
 from datetime import datetime, timedelta
@@ -397,6 +397,19 @@ def heartbeat_age(store: Store) -> float | None:
     return (datetime.now(TZ) - datetime.fromisoformat(stamp)).total_seconds()
 
 
+def _lock_exclusive(handle: Any) -> None:
+    """Hold the scheduler lock for the life of the process, without waiting: OSError when another
+    process has it. flock on macOS and Linux; on Windows, which has no fcntl, a lock on the file's
+    first byte."""
+    if os.name == "nt":
+        import msvcrt
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
 def start(engine: Engine, lock_path: Path) -> str:
     """Start the scheduler thread unless this is not the gateway, or another process already runs it."""
     global _thread, _lock_handle
@@ -405,9 +418,9 @@ def start(engine: Engine, lock_path: Path) -> str:
     if not engine.bridge.is_gateway_process():
         return "not the gateway process"
     if _lock_handle is None:
-        handle = open(lock_path, "w")
+        handle = open(lock_path, "a+", encoding="utf-8")
         try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            _lock_exclusive(handle)
         except OSError:
             handle.close()
             return "another process holds the scheduler lock"

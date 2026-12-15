@@ -263,7 +263,8 @@ def by_mx(hosts: tuple[str, ...] | list[str]) -> Provider | None:
 
 
 def mx_hosts(domain: str, timeout: float = 5.0) -> tuple[str, ...]:
-    """The domain's mail exchangers, best first. Uses dnspython when present, else dig or nslookup;
+    """The domain's mail exchangers, best first. Uses dnspython when present, else dig or nslookup (on
+    Windows, its own nslookup);
     returns () when none of them can answer (no DNS tools in a slim container, no network)."""
     try:
         import dns.resolver  # type: ignore
@@ -278,12 +279,15 @@ def mx_hosts(domain: str, timeout: float = 5.0) -> tuple[str, ...]:
         if not shutil.which(command[0]):
             continue
         try:
-            out = subprocess.run(command, capture_output=True, text=True, timeout=timeout).stdout
+            out = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=timeout).stdout
         except (OSError, subprocess.SubprocessError):
             continue
         ranked = []
         for line in out.splitlines():
-            match = re.search(r"(?:^|mail exchanger = )(\d+)\s+(\S+?)\.?\s*$", line.strip())
+            # dig: "10 mx.example.com."; nslookup on macOS and Linux: "mail exchanger = 10 mx.example.com.";
+            # on Windows: "MX preference = 10, mail exchanger = mx.example.com".
+            match = (re.search(r"(?:^|mail exchanger = )(\d+)\s+(\S+?)\.?\s*$", line.strip())
+                     or re.search(r"MX preference = (\d+), mail exchanger = (\S+?)\.?\s*$", line.strip()))
             if match and match.group(2).strip("."):   # "." is a domain saying it takes no mail
                 ranked.append((int(match.group(1)), match.group(2).lower()))
         if ranked:
