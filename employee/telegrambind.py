@@ -30,7 +30,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import subprocess  # noqa: E402
 
-from bindkit import SETTINGS, Config, Terminal, language, make_terminal, phrase, plugin_part, runtime_has  # noqa: E402
+from bindkit import NEUTRAL, SETTINGS, Config, Terminal, language, make_terminal, phrase, plugin_part, runtime_has  # noqa: E402
 
 telegram = plugin_part("telegram")
 envfile = plugin_part("envfile")
@@ -385,7 +385,7 @@ def ensure_runtime(hermes: str, lang: str, ui: Any, has: Callable[[str, str], bo
         return True
     ui.say("  " + say("installing", lang))
     try:
-        done = run([hermes, "pm", "install", "--extra", "telegram"], cwd="/tmp", capture_output=True, text=True,
+        done = run([hermes, "pm", "install", "--extra", "telegram"], cwd=NEUTRAL, capture_output=True, text=True,
                    timeout=900)
     except (OSError, subprocess.SubprocessError) as exc:
         ui.warn(say("install_failed", lang, detail=str(exc)[:200]))

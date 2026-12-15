@@ -42,7 +42,7 @@ from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from bindkit import SETTINGS, Config, Terminal, language, make_terminal, phrase, plugin_part, runtime_path  # noqa: E402
+from bindkit import NEUTRAL, SETTINGS, Config, Terminal, language, make_terminal, phrase, plugin_part, runtime_path  # noqa: E402
 
 envfile = plugin_part("envfile")
 
@@ -242,7 +242,7 @@ def _seconds(name: str, default: int) -> int:
 def _tools(hermes: str, run: Callable[..., Any]) -> Tuple[str, Optional[str], Optional[str]]:
     """The runtime's tools on a PATH (hermes pm env), and its own node and npm among them."""
     try:
-        tools = json.loads(run([hermes, "pm", "env"], cwd="/tmp", capture_output=True, text=True, timeout=120).stdout or "{}")
+        tools = json.loads(run([hermes, "pm", "env"], cwd=NEUTRAL, capture_output=True, text=True, timeout=120).stdout or "{}")
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         raise RuntimeError(f"hermes pm env: {exc}") from None
     own = str(tools.get("PATH") or "") if isinstance(tools, dict) else ""
@@ -259,7 +259,7 @@ def find_runtime(hermes: str, home: Path, run: Callable[..., Any] = subprocess.r
     if (not node or not npm) and prepare is not None:
         prepare()
         try:
-            run([hermes, "pm", "install", "node", "npm"], cwd="/tmp", capture_output=True, text=True, timeout=900)
+            run([hermes, "pm", "install", "node", "npm"], cwd=NEUTRAL, capture_output=True, text=True, timeout=900)
         except (OSError, subprocess.SubprocessError):
             pass
         path, node, npm = _tools(hermes, run)

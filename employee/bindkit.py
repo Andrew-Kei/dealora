@@ -9,6 +9,7 @@ colour come from the runtime's own prompt_toolkit and rich, when they can be rea
 
 from __future__ import annotations
 
+import ast
 import getpass
 import importlib
 import json
@@ -17,9 +18,16 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import types
 from pathlib import Path
 from typing import Any, List, Sequence
+
+from brand import marks
+
+# Where the runtime's commands run from: never a project folder, whose files its tools would pick up.
+# /tmp on macOS and Linux; the user's temporary folder on Windows, which has no /tmp.
+NEUTRAL = "/tmp" if os.name != "nt" else tempfile.gettempdir()
 
 REPO = Path(__file__).resolve().parent.parent
 PLUGIN_DIR = REPO / "plugin" / "dealora"
@@ -66,7 +74,7 @@ class Config:
         self._read = {}           # section -> what `config get` printed, until the next change
 
     def _run(self, *args: str) -> subprocess.CompletedProcess:
-        return subprocess.run([self.hermes, "-p", self.profile, "config", *args], cwd="/tmp",
+        return subprocess.run([self.hermes, "-p", self.profile, "config", *args], cwd=NEUTRAL,
                               capture_output=True, text=True, timeout=120)
 
     def settings(self) -> dict[str, Any]:
@@ -104,16 +112,20 @@ def runtime_path(hermes: str) -> List[str]:
     """The folders the agent runtime's own Python imports from, its own code first, as that Python
     reports them (--print-runtime-command)."""
     try:
-        command = json.loads(subprocess.run([hermes, "--print-runtime-command", "--module", "site"], cwd="/tmp",
+        command = json.loads(subprocess.run([hermes, "--print-runtime-command", "--module", "site"], cwd=NEUTRAL,
                                             capture_output=True, text=True, timeout=60).stdout)
-        report = subprocess.run(command, cwd="/tmp", capture_output=True, text=True, timeout=60).stdout
+        report = subprocess.run(command, cwd=NEUTRAL, capture_output=True, text=True, timeout=60).stdout
     except (OSError, ValueError, TypeError, subprocess.SubprocessError):
         return []
     folders = []
     for line in report.splitlines():
-        match = re.match(r"^\s+'(.+)',$", line)
+        # Each one as Python writes a string: quoted, a Windows path's backslashes doubled.
+        match = re.match(r"^\s+('.+'|\".+\"),$", line)
         if match:
-            folders.append(match.group(1))
+            try:
+                folders.append(str(ast.literal_eval(match.group(1))))
+            except (ValueError, SyntaxError):
+                continue
     return folders
 
 
@@ -135,11 +147,24 @@ def runtime_packages(hermes: str) -> bool:
         return True
     if not hermes:
         return False
-    version = f"python{sys.version_info[0]}.{sys.version_info[1]}"
     for folder in runtime_site(hermes):
-        if version in folder and folder not in sys.path:
+        if same_python(folder) and folder not in sys.path:
             sys.path.append(folder)
     return _have_ui()
+
+
+def same_python(folder: str) -> bool:
+    """Is a package folder this Python's version? Its path says so on macOS and Linux
+    (lib/python3.14/site-packages); on Windows (Lib\\site-packages) the environment's pyvenv.cfg does."""
+    version = f"{sys.version_info[0]}.{sys.version_info[1]}"
+    if f"python{version}" in folder:
+        return True
+    try:
+        text = (Path(folder).parent.parent / "pyvenv.cfg").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    found = re.search(r"^\s*version(?:_info)?\s*=\s*(\d+\.\d+)\.", text, re.M)
+    return bool(found) and found.group(1) == version
 
 
 def _have_ui() -> bool:
@@ -155,6 +180,8 @@ def watchable_stdin() -> bool:
     """Can the answers on stdin be waited for (as prompt_toolkit does)? macOS's kqueue refuses /dev/tty
     itself, and that is where they come from when the installer is piped from curl: there, stdin is
     opened again from the terminal's own device (/dev/ttys003), named by stdout or stderr."""
+    if os.name == "nt":
+        return True             # prompt_toolkit reads Windows' console itself, not through a selector
     import selectors
     try:
         with selectors.DefaultSelector() as selector:
@@ -198,7 +225,7 @@ class Terminal:
 
     def step(self, number: int, total: int, title: str) -> None:
         """A heading for one step of the wizard (no numbers when *total* is 0)."""
-        print(f"\n\033[1m◆ {title}{f'  {number}/{total}' if total else ''}\033[0m")
+        print(f"\n\033[1m{marks()['head']} {title}{f'  {number}/{total}' if total else ''}\033[0m")
 
     def card(self, title: str, rows: Sequence[tuple]) -> None:
         """A small box: a title, then (label, value) rows; a row with an empty label is a line of its own."""
@@ -208,10 +235,10 @@ class Terminal:
             print(f"    {label}{' ' * (width - _width(label))}  {value}" if label else f"    {value}")
 
     def ok(self, text: str) -> None:
-        print(f"  \033[32m✓\033[0m {text}")
+        print(f"  \033[32m{marks()['ok']}\033[0m {text}")
 
     def bad(self, text: str) -> None:
-        print(f"  \033[31m✗\033[0m {text}")
+        print(f"  \033[31m{marks()['bad']}\033[0m {text}")
 
     def warn(self, text: str) -> None:
         print(f"  \033[33m!\033[0m {text}")
@@ -302,10 +329,10 @@ class RichTerminal(Terminal):
         self._print(Text(body), len(text) - len(body))
 
     def ok(self, text: str) -> None:
-        self._line("✓", "green", text)
+        self._line(marks()["ok"], "green", text)
 
     def bad(self, text: str) -> None:
-        self._line("✗", "red", text)
+        self._line(marks()["bad"], "red", text)
 
     def warn(self, text: str) -> None:
         self._line("!", "yellow", text)
@@ -322,7 +349,7 @@ class RichTerminal(Terminal):
         head = Table.grid(expand=True, padding=0)
         head.add_column(ratio=1)
         head.add_column(justify="right", no_wrap=True)
-        head.add_row(Text(f"◆ {title}", style=f"bold {LAVENDER}"), Text(f"{number} / {total}" if total else "",
+        head.add_row(Text(f"{marks()['head']} {title}", style=f"bold {LAVENDER}"), Text(f"{number} / {total}" if total else "",
                                                                          style="bright_black"))
         self._print(head, 1)
         if total:

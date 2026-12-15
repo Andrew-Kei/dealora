@@ -209,6 +209,11 @@ TEXT: dict = {
         "zh": "她工作时，这台 Mac 不会自己睡眠（合上盖子照样会睡）。",
         "en": "While she works, this Mac does not go to sleep by itself (closing the lid still puts it to sleep).",
     },
+    "autostart_windows": {
+        "zh-hant": "她工作時，這台電腦不會自己進入睡眠（合上筆電的蓋子照樣會睡）。",
+        "zh": "她工作时，这台电脑不会自己睡眠（合上笔记本的盖子照样会睡）。",
+        "en": "While she works, this computer does not go to sleep by itself (closing a laptop's lid still puts it to sleep).",
+    },
     "autostart_done": {
         "zh-hant": "好的：以後開機登入，她會自己開工。不想這樣時執行 dealora service remove。",
         "zh": "好的：以后开机登录，她会自己开工。不想这样时运行 dealora service remove。",
@@ -421,6 +426,8 @@ class Wizard:
             return
         if found.kind == "launchd":
             self.ui.say("  " + say("autostart_mac", self.lang))
+        elif found.kind == "windows":
+            self.ui.say("  " + say("autostart_windows", self.lang))
         picked = self.ui.choose(say("ask_autostart", self.lang),
                                 [say("autostart_yes", self.lang), say("autostart_no", self.lang)], 0)
         if picked != 0:

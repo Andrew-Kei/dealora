@@ -607,11 +607,39 @@ def _suggested(key: str, answers: dict[str, Any]) -> Any:
 def _account_name() -> str:
     """The full name of this computer's user account, when it has one."""
     try:
-        import pwd
-        name = pwd.getpwuid(os.getuid()).pw_gecos.split(",")[0].strip()
+        if os.name == "nt":
+            name = _windows_account_name()
+        else:
+            import pwd
+            name = pwd.getpwuid(os.getuid()).pw_gecos.split(",")[0].strip()
     except Exception:
         return ""
-    return "" if name.lower() in ("", "root", "system administrator") else name
+    return "" if name.lower() in ("", "root", "system administrator", "administrator") else name
+
+
+def _windows_account_name() -> str:
+    """Windows: the account's display name (a Microsoft or work account's), else the full name of a
+    local account; "" when it has none."""
+    import ctypes
+    from ctypes import wintypes
+    size = wintypes.ULONG(256)
+    buffer = ctypes.create_unicode_buffer(size.value)
+    if ctypes.windll.secur32.GetUserNameExW(3, buffer, ctypes.byref(size)):       # 3: NameDisplay
+        if buffer.value.strip():
+            return buffer.value.strip()
+
+    class UserInfo10(ctypes.Structure):
+        _fields_ = [("name", wintypes.LPWSTR), ("comment", wintypes.LPWSTR),
+                    ("usr_comment", wintypes.LPWSTR), ("full_name", wintypes.LPWSTR)]
+
+    info = ctypes.POINTER(UserInfo10)()
+    user = os.environ.get("USERNAME") or ""
+    if not user or ctypes.windll.netapi32.NetUserGetInfo(None, user, 10, ctypes.byref(info)) != 0:
+        return ""
+    try:
+        return (info.contents.full_name or "").strip()
+    finally:
+        ctypes.windll.netapi32.NetApiBufferFree(info)
 
 
 def suggested_signature(answers: dict[str, Any]) -> list[str]:

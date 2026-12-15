@@ -541,6 +541,42 @@ TEXT: dict[str, dict[str, str]] = {
     },
 }
 
+# On Windows (the dealora command is employee/dealora_win.py there), lines that name a place or a
+# command differently.
+WINDOWS: dict[str, dict[str, str]] = {
+    "port_taken": {
+        "zh-hant": "{port} 埠被別的程式佔用了（也許是另一個 Hermes）。"
+                   "執行 dealora setup --port 9130，再執行 dealora start。",
+        "zh": "{port} 端口被别的程序占用了（也许是另一个 Hermes）。"
+              "运行 dealora setup --port 9130，再运行 dealora start。",
+        "en": "Port {port} is taken by another program (another Hermes?): "
+              "run dealora setup --port 9130, then dealora start.",
+    },
+    "installed": {
+        "zh-hant": "\n  Dealora 裝好了。以後打開 PowerShell 或「命令提示字元」：\n"
+                   "    dealora           主選單：打開工作台、看她的進展、連接手機、改設定\n"
+                   "    dealora open      打開工作台（每次一條新的登入連結）\n"
+                   "    dealora status    她今天做了甚麼、花了多少、甚麼在等你\n"
+                   "    dealora help      所有命令\n"
+                   "  找不到 dealora 命令的話，關掉這個視窗，再開一個新的。",
+        "zh": "\n  Dealora 装好了。以后打开 PowerShell 或「命令提示符」：\n"
+              "    dealora           主菜单：打开工作台、看她的进展、连接手机、改设置\n"
+              "    dealora open      打开工作台（每次一条新的登录链接）\n"
+              "    dealora status    她今天做了什么、花了多少、什么在等你\n"
+              "    dealora help      所有命令\n"
+              "  找不到 dealora 命令的话，关掉这个窗口，再开一个新的。",
+        "en": "\n  Dealora is installed. From now on, in PowerShell or the Command Prompt:\n"
+              "    dealora           the menu: her workbench, how she is doing, your phone, settings\n"
+              "    dealora open      the workbench (a new sign-in link each time)\n"
+              "    dealora status    what she did today, what she spent, what waits for you\n"
+              "    dealora help      every command\n"
+              "  If the dealora command is not found, close this window and open a new one.",
+    },
+}
+for _key, _home in (("help", "%USERPROFILE%\\.dealora"),):
+    WINDOWS[_key] = {lang: text.replace("~/.dealora", _home) for lang, text in TEXT[_key].items()}
+
+
 # The stages of a customer, as the workbench names them.
 STAGES: dict[str, dict[str, str]] = {
     "new": {"zh-hant": "待調研", "zh": "待调研", "en": "to research"},
@@ -603,8 +639,12 @@ def menu(home: Path, lang: str) -> list[str]:
 _CJK_SPACE = re.compile(r"(?<=[\u3000-\u9fff\uff00-\uffef]) (?=[\u3000-\u9fff\uff00-\uffef])")
 
 
-def line(key: str, lang: str, **values: Any) -> str:
-    text = phrase(TEXT, key, lang, **values)
+def line(key: str, lang: str, windows: Optional[bool] = None, **values: Any) -> str:
+    """The line KEY in LANG with its {NAME}s filled in: on Windows (or with windows=True), its Windows
+    wording when it has one."""
+    if windows is None:
+        windows = os.name == "nt"
+    text = phrase(WINDOWS if windows and key in WINDOWS else TEXT, key, lang, **values)
     return _CJK_SPACE.sub("", text) if lang.startswith("zh") else text
 
 
