@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.2.1 (2026-12)
+
+One command installs her on Windows too, and on a Mac fresh out of the box.
+
+- **Windows.** In PowerShell: `irm https://raw.githubusercontent.com/Leonxu6/dealora/main/install.ps1 | iex`,
+  with no administrator rights. It installs the agent runtime with its own Windows installer, her workbench
+  and the `dealora` command, asks the same questions in the same three languages, and starts her. She runs in
+  the background without a window, `dealora service install` has her start when you log in, and `dealora
+  uninstall` takes it all away. Every `dealora` command works in PowerShell and in the Command Prompt. Her
+  clock follows the time zone Windows is set to, and the computer's proxy is passed on to her. Not yet tried
+  on Windows: WhatsApp.
+- **A new Mac.** Without Apple's command line tools, git is only a stand-in, and the installer failed at its
+  first download with a network error. It now asks macOS for the tools, says in your language to click
+  Install, and carries on once they are in.
+- **From a .zip** (Windows): `DEALORA_ARCHIVE` installs Dealora from a copy you already have, from a mirror
+  or offline.
+
 ## v0.2.0 (2026-12)
 
 She works for real: she writes from your own mailbox, in your name, and reaches you on your phone. The

@@ -16,7 +16,7 @@
     <a href="https://github.com/Leonxu6/dealora/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Leonxu6/dealora/actions/workflows/ci.yml/badge.svg"></a>
     <a href="https://github.com/Leonxu6/dealora/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Leonxu6/dealora?include_prereleases&labelColor=27272a&color=4f46e5"></a>
     <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-52525b?labelColor=27272a"></a>
-    <img alt="Runs on macOS, Linux and Docker" src="https://img.shields.io/badge/runs%20on-macOS%20·%20Linux%20·%20Docker-52525b?labelColor=27272a">
+    <img alt="Runs on macOS, Linux, Windows and Docker" src="https://img.shields.io/badge/runs%20on-macOS%20·%20Linux%20·%20Windows%20·%20Docker-52525b?labelColor=27272a">
   </p>
   <br>
 </div>
@@ -201,8 +201,8 @@ One conversation with her on the left; on the right, everything she is doing, pa
 - **A daily budget,** in yuan, Hong Kong dollars or US dollars. Every model call is priced, model by model:
   hers, her helpers' and the runtime's own background work. Past the cap no new helpers go out, and only
   buyers, you and her daily review still get through.
-- **One command to install**, on macOS and Linux, with a setup wizard in three languages; Docker for servers
-  and Windows. She can start by herself when you log in.
+- **One command to install**, on macOS, Linux and Windows, with a setup wizard in three languages; Docker for
+  servers. She can start by herself when you log in.
 
 ## Quick start
 
@@ -210,14 +210,24 @@ You need an API key for the model she thinks with (any of the providers above), 
 from, with the password that mailbox gives mail programs: Gmail calls it an app password, QQ Mail an
 authorisation code (授权码). Setup says how to get it.
 
+On macOS or Linux, in Terminal:
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Leonxu6/dealora/main/install.sh | bash
 ```
 
-The installer sets everything up in `~/.dealora`. It asks your language first, lists what it is about to
-do, and shows each stage as one line (the full output goes to `~/.dealora/install.log`). Its wizard then asks
-for her model, your mailbox, your company and you, starts her and opens her workbench. Later, `dealora` on
-its own opens a menu of what you can do, and `dealora help` lists every command. Or directly:
+On Windows 10 or 11, in PowerShell (no administrator rights needed):
+
+```powershell
+irm https://raw.githubusercontent.com/Leonxu6/dealora/main/install.ps1 | iex
+```
+
+The installer sets everything up in `~/.dealora` (on Windows, `%USERPROFILE%\.dealora`). On a Mac or on
+Windows nothing needs installing first (a Mac without Apple's command line tools is asked to install them); on
+Linux, git and curl. It asks your language first, lists what it is about to do, and shows each stage as one
+line (the full output goes to `install.log` there). Its wizard then asks for her model, your mailbox, your
+company and you, starts her and opens her workbench. Later, `dealora` on its own opens a menu of what you can
+do, and `dealora help` lists every command. Or directly:
 
 ```bash
 dealora open      # the workbench (a new one-use sign-in link each time)
@@ -230,7 +240,7 @@ dealora stop      # stop her; dealora start to start her again
 Each part of the setup can be run again on its own: `dealora model`, `dealora mail`, `dealora telegram`,
 `dealora whatsapp`.
 
-Docker (Linux servers, Windows):
+Docker (servers):
 
 ```bash
 git clone https://github.com/Leonxu6/dealora && cd dealora
@@ -452,7 +462,9 @@ Microsoft 365), Google accounts under Advanced Protection, and free Zoho account
 **Can I change how she works?** Yes. Edit her job description or any skill in her profile; re-running setup
 keeps your edits. See [configuration](docs/configuration.md).
 
-**Windows?** Use Docker, or WSL.
+**Windows?** Yes, with the PowerShell command above, on 64-bit Windows 10 or later. She runs in the
+background without a window, `dealora service install` has her start when you log in, and `dealora` works
+the same in PowerShell and the Command Prompt. Not yet tried on Windows: WhatsApp.
 
 **Why is she called Dora?** She is Dealora's own sales employee. Buyers never see the name: her emails are
 yours. A setting for her name is on the list.

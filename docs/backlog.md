@@ -393,16 +393,15 @@
     - 不问问题的路径（`--yes`、没有终端、Docker 的 `docker compose run setup`）没有动画，进度行只是一行行文字；`--yes` 时公司资料那几行还是英文（来自 `onboard.py`）。
     - 安装脚本里有一份 `employee/brand.sh` 的拷贝（它要在下载任何东西之前就能画），靠 `test_brand.py` 保证两边一样；改样子时两边一起改。
 
-62. **Windows 上还不能装。**（2026-12-13 给客户演示做 Windows 包时看到。那个包是从模拟市场版另做的，下面这些在那边改过，v0.2 还没有）
-    - `plugin/dealora/scheduler.py` 开头 `import fcntl`：Windows 没有这个模块，插件根本加载不起来。那边在 Windows 上改用 `msvcrt` 的文件锁。
-    - `jobview.py` 只按 `/` 切文件名，Windows 的 `\` 路径切不出来。
-    - `hermes_bridge.discard_lost_turns` 只找 `hermes` 或 `~/.local/bin/hermes`；运行时的 Windows 安装器把命令放在 `<HERMES_HOME>\bin`，那边用 `DEALORA_HERMES` 指过去，输出按 UTF-8 解。没写 `encoding="utf-8"` 的读写，在 Windows 上会按系统编码读写，要一处处补上。
-    - 安装和 `dealora` 命令都是 bash（`install.sh`、`bin/dealora`），Windows 上没有入口。那边用一个只依赖标准库的 Python 启动器加几个双击的 `.cmd` 文件（启动、停下、连 Telegram、换 key、看日志）。
-    - 代理：运行时只会自己读 macOS 的系统代理。Windows 上要从系统设置读代理（`urllib.request.getproxies()`），给她和 Telegram 用，同时把 localhost 排除在外。
-    - 运行时 Windows 安装器带的 Python 没有 tzdata，`zoneinfo` 找不到时区，`onboard.py` 会报错；要用运行时自己的 venv 里的 Python 跑。
-    - 运行时的安装路径写死在文件里，装好的东西只能放在装它的那个位置；那边固定在 `C:\Dealora`。
-    - 发 zip 的话，别让人用 Windows 自带的 tar 解：zip 里没有目录条目时，它解到 `C:\` 一个文件都建不出来，还会悄悄跳过非 ASCII 的文件名（Windows Server 2022、2025 上的 bsdtar 3.8.9 都这样）。那边附一个用 .NET 的 `ZipFile` 逐项解压的小脚本。
-    - 要不要支持 Windows、什么时候做，再定。
+62. **Windows 版留下的几处。**（2026-12-14 做了 Windows 版：PowerShell 里一条 `irm .../install.ps1 | iex` 装好，`dealora` 命令在 PowerShell 和命令提示符里都能用，后台无窗口运行、登录时自己开工、卸载都有；CI 在 windows-latest 上用 Windows PowerShell 5.1 从安装、开工、工作台、doctor、自启、停下、更新一路测到卸载。同一天修了 Mac 新机没有命令行工具时安装失败的问题）
+    - 只在 CI 的 Windows Server 上、用 `-Yes` 不问问题的路径跑过。没在真的 Windows 10/11 桌面上走过一遍：选语言、向导里的方向键菜单（prompt_toolkit 在老控制台 conhost 里）、填 key 和邮箱、开工后浏览器自己打开工作台，都没人看过。
+    - WhatsApp 没在 Windows 上试过（扫码配对靠 Node 的桥接）；Telegram 在 Windows 上也只在之前的演示包里跑过。
+    - 老控制台（conhost）里用 √ × ■ 代替 ✓ ✗ ◆，中文 Windows 的老控制台里 Logo 换成一行字，只有 Windows Terminal 画像素画。没在真机上看过。
+    - 国内网络：一行命令本身从 raw.githubusercontent.com 下，运行时的 Windows 安装器从 GitHub 和 Python、Node 的官方地址下，都没有国内镜像；安装程序只把系统代理传了下去。`DEALORA_ARCHIVE` 只管 Dealora 自己的 zip。要真正零门槛，可以在官网放一份安装脚本和发布包的镜像（官网部署要你点头）。Mac 的 `curl | bash` 一样。
+    - Windows 上不能从源码构建工作台：克隆下来、不是发布版的代码，要在 Mac 或 Linux 上构建好，用 `DEALORA_WORKBENCH_TARBALL` 传进来。
+    - 更新时如果她正在工作、文件被占着，安装程序会先让她停下再换文件，最后再开工；CI 里更新前她已经停了，这条路没走到。
+    - `dealora.cmd` 是批处理：在 PowerShell 里按 Ctrl+C 会多问一句「终止批处理操作吗(Y/N)?」。
+    - 找最新版本用的是 GitHub 的 API（和 `install.sh` 一样），一小时 60 次的限额用完就退回装 main。
 
 64. **README 和官网上还没有 WhatsApp 的画面。**（2026-12-13 更新 README 时你定的：先只放 Telegram）
     - README 和官网只用文字写了 WhatsApp（备用号码、回数字选选项），没有截图和动图。测试员工的 WhatsApp 还没接好（第 10 步验收里 WhatsApp 这一项还开着），接好以后照 Telegram 的做法录一段，画面里的名字照样换掉。

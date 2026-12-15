@@ -16,7 +16,7 @@
     <a href="https://github.com/Leonxu6/dealora/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Leonxu6/dealora/actions/workflows/ci.yml/badge.svg"></a>
     <a href="https://github.com/Leonxu6/dealora/releases"><img alt="版本" src="https://img.shields.io/github/v/release/Leonxu6/dealora?include_prereleases&labelColor=27272a&color=4f46e5"></a>
     <a href="LICENSE"><img alt="许可证：Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-52525b?labelColor=27272a"></a>
-    <img alt="可以在 macOS、Linux 和 Docker 上运行" src="https://img.shields.io/badge/runs%20on-macOS%20·%20Linux%20·%20Docker-52525b?labelColor=27272a">
+    <img alt="可以在 macOS、Linux、Windows 和 Docker 上运行" src="https://img.shields.io/badge/runs%20on-macOS%20·%20Linux%20·%20Windows%20·%20Docker-52525b?labelColor=27272a">
   </p>
   <br>
 </div>
@@ -182,20 +182,29 @@
   OpenAI 兼容接口（豆包、硅基流动、本地的 Ollama……）。她开工之前，安装向导先拿 key 去模型服务商那里验一次。
 - **每日预算**，按人民币、港币或美元算。每一次模型调用都按模型逐个计价：她自己的、她助手的，还有运行时自己的后台工作。
   过了上限不再派新助手，只有客户回信、你的消息和每日复盘还能进来。
-- **一条命令安装**，支持 macOS 和 Linux，安装向导有三种语言；服务器和 Windows 用 Docker。可以设成你登录电脑时她自己开工。
+- **一条命令安装**，支持 macOS、Linux 和 Windows，安装向导有三种语言；服务器用 Docker。可以设成你登录电脑时她自己开工。
 
 ## 快速开始
 
 你需要：她用来思考的模型的 API key（上面任何一家都行），以及一个她能用来写信的邮箱，和这个邮箱给邮件程序用的密码：
 Gmail 叫"应用专用密码"，QQ 邮箱叫"授权码"。怎么拿，安装向导会告诉你。
 
+macOS 或 Linux，在"终端"里运行：
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Leonxu6/dealora/main/install.sh | bash
 ```
 
-安装程序把所有东西装进 `~/.dealora`。它先问语言，再列出接下来要做的几步，每一步只显示一行（完整输出记在
-`~/.dealora/install.log`）。然后它的向导依次问她的模型、你的邮箱、你的公司和你自己，启动她、打开她的工作台。之后，
-单独运行 `dealora` 会打开一个菜单，列出你能做的事；`dealora help` 列出所有命令。也可以直接：
+Windows 10 或 11，在 PowerShell 里运行（不需要管理员权限）：
+
+```powershell
+irm https://raw.githubusercontent.com/Leonxu6/dealora/main/install.ps1 | iex
+```
+
+安装程序把所有东西装进 `~/.dealora`（Windows 上是 `%USERPROFILE%\.dealora`）。Mac 和 Windows 上不用事先装任何东西
+（Mac 上如果还没有 Apple 的命令行工具，它会请系统先装上）；Linux 上要有 git 和 curl。它先问语言，再列出接下来要做的几步，每一步只显示一行（完整输出记在那里的
+`install.log`）。然后它的向导依次问她的模型、你的邮箱、你的公司和你自己，启动她、打开她的工作台。之后，单独运行
+`dealora` 会打开一个菜单，列出你能做的事；`dealora help` 列出所有命令。也可以直接：
 
 ```bash
 dealora open      # 打开工作台（每次一个新的一次性登录链接）
@@ -207,7 +216,7 @@ dealora stop      # 让她停下；dealora start 再启动
 
 向导的每一部分都可以单独重跑：`dealora model`、`dealora mail`、`dealora telegram`、`dealora whatsapp`。
 
-Docker（Linux 服务器、Windows）：
+Docker（服务器）：
 
 ```bash
 git clone https://github.com/Leonxu6/dealora && cd dealora
@@ -385,7 +394,9 @@ Hotmail、Live、Microsoft 365）、开了"高级保护"的 Google 账号、没�
 
 **能改她的工作方式吗？** 能。直接改她 profile 里的岗位说明或任何一个技能；重新运行 setup 会保留你的修改。见[配置](docs/configuration.md)。
 
-**Windows 能用吗？** 用 Docker 或 WSL。
+**Windows 能用吗？** 能。用上面那条 PowerShell 命令，64 位 Windows 10 或更新的版本都行。她在后台运行，不开窗口；
+`dealora service install` 让她在你登录电脑时自己开工；`dealora` 在 PowerShell 和命令提示符里用法一样。还没在 Windows
+上试过的：WhatsApp。
 
 **为什么叫 Dora？** 她是 Dealora 自己的销售员工。客户看不到这个名字：她的信是你的信。改名的设置已经在计划里。
 

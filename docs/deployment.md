@@ -1,6 +1,7 @@
 # Deployment
 
-Three ways to run Dealora. All of them run the same employee; they differ in where she lives.
+Dealora runs on your computer (macOS, Linux or Windows) or in Docker. Each runs the same employee; they
+differ in where she lives.
 
 ## On your computer (macOS or Linux)
 
@@ -63,7 +64,56 @@ set, `kanban.dispatch_profiles` limited to the host profile so the shared task b
 for her. (Setup for v0.1 also added a webhook route for the simulated buyers' replies; setup for v0.2
 removes it, and turns the host's webhook listener off if nothing else uses it.)
 
-## Docker (Linux servers, Windows)
+## On Windows
+
+In PowerShell, on 64-bit Windows 10 or later, with no administrator rights:
+
+```powershell
+irm https://raw.githubusercontent.com/Leonxu6/dealora/main/install.ps1 | iex
+```
+
+(From the Command Prompt: `powershell -ExecutionPolicy Bypass -c "irm
+https://raw.githubusercontent.com/Leonxu6/dealora/main/install.ps1 | iex"`.) It installs everything under
+`%USERPROFILE%\.dealora`:
+
+| Path | What |
+|---|---|
+| `.dealora\dealora` | this repository, at the latest release |
+| `.dealora\hermes` | the agent runtime (Hermes Agent, by its own Windows installer, with its own Python, Git and Node.js) and its data |
+| `.dealora\hermes\profiles\dora` | your employee |
+| `.dealora\bin\dealora.cmd` | the `dealora` command, on your user PATH |
+
+The runtime's installer puts its own folder on your PATH; the Dealora installer puts the PATH back as it
+was, so an existing `hermes` command stays the one that answers (this runtime's is `dealora hermes`). Next to
+an existing Hermes installation (`%LOCALAPPDATA%\hermes` or `~\.hermes`), Dealora takes port 9130.
+
+The rest is as on a Mac: the language first, one line per stage (details in `.dealora\install.log`), the
+setup wizard, then she starts and her workbench opens in your browser. She runs in the background without a
+window (`employee/scripts/run_gateway.py` on the runtime's `pythonw.exe`), the gateway restarts if it exits,
+and the computer is kept awake while she runs. The computer's proxy (Settings > Network & internet > Proxy)
+is passed on to her and to the installer's downloads. `dealora` works the same in PowerShell and in the
+Command Prompt.
+
+`dealora service install` adds her to your startup apps (a value under
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`): she starts when you log in. `dealora service
+remove` undoes it.
+
+Install options: `-Version v0.2.1`, `-NoStart`, and the setup options (`-Yes -Set company.name=…`,
+`-NoModel`, `-NoMail`, `-NoPhone`). Pass them to the one-liner like this:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Leonxu6/dealora/main/install.ps1))) -NoStart
+``` `DEALORA_ARCHIVE` installs from a Dealora .zip you already have (from a mirror, or offline)
+instead of downloading it.
+
+From a clone, run `.\install.ps1` in it: the clone is used where it is. Windows does not build the workbench
+from source: a clone between releases needs a bundle built on macOS or Linux (`workbench/scripts/build.sh`),
+passed in `DEALORA_WORKBENCH_TARBALL`.
+
+Tested on Windows in CI: the installer in Windows PowerShell 5.1 from start to uninstall, an update over it,
+and the tests. Not yet tried on Windows: WhatsApp.
+
+## Docker (servers)
 
 ```bash
 git clone https://github.com/Leonxu6/dealora && cd dealora
@@ -102,6 +152,9 @@ Run the installer again (from a clone: `git pull && ./install.sh`):
 curl -fsSL https://raw.githubusercontent.com/Leonxu6/dealora/main/install.sh | bash
 ```
 
+On Windows, the PowerShell command again (`irm https://raw.githubusercontent.com/Leonxu6/dealora/main/install.ps1
+| iex`); if she is at work, she stops for the update and starts again after it.
+
 It moves to the latest release (`--version` for another), and the agent runtime and the workbench with
 it, then restarts her. Her company profile, your settings and any file you or she edited are kept; a
 new version of an edited file waits in `employee/pending/`.
@@ -120,5 +173,6 @@ each Dealora release moves the pin.
 dealora uninstall
 ```
 
-It stops her and deletes `~/.dealora`: her records and notes go with it. Back up
-`~/.dealora/hermes/profiles/dora` first if you want to keep them.
+It stops her and deletes `~/.dealora` (on Windows `%USERPROFILE%\.dealora`, and the `dealora` command
+leaves your PATH): her records and notes go with it. Back up `~/.dealora/hermes/profiles/dora` first if you
+want to keep them.
