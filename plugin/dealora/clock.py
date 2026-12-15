@@ -82,7 +82,8 @@ def valid(name: str | None) -> bool:
 
 
 # Windows names its zones itself ("China Standard Time"): the IANA zone each stands for, as the
-# Unicode CLDR maps them (windowsZones.xml, territory 001), for the places her customers most likely are.
+# Unicode CLDR maps them (windowsZones.xml, territory 001), for the places her customers most likely are,
+# by the zone's current name (newer Linux systems drop the old aliases, such as Asia/Calcutta).
 WINDOWS_ZONES = {
     "China Standard Time": "Asia/Shanghai",
     "Taipei Standard Time": "Asia/Taipei",
@@ -90,7 +91,7 @@ WINDOWS_ZONES = {
     "Tokyo Standard Time": "Asia/Tokyo",
     "Korea Standard Time": "Asia/Seoul",
     "SE Asia Standard Time": "Asia/Bangkok",
-    "India Standard Time": "Asia/Calcutta",
+    "India Standard Time": "Asia/Kolkata",
     "Arabian Standard Time": "Asia/Dubai",
     "West Asia Standard Time": "Asia/Tashkent",
     "W. Australia Standard Time": "Australia/Perth",
@@ -98,13 +99,12 @@ WINDOWS_ZONES = {
     "E. Australia Standard Time": "Australia/Brisbane",
     "New Zealand Standard Time": "Pacific/Auckland",
     "GMT Standard Time": "Europe/London",
-    "Greenwich Standard Time": "Atlantic/Reykjavik",
     "W. Europe Standard Time": "Europe/Berlin",
     "Romance Standard Time": "Europe/Paris",
     "Central Europe Standard Time": "Europe/Budapest",
     "Central European Standard Time": "Europe/Warsaw",
     "E. Europe Standard Time": "Europe/Chisinau",
-    "FLE Standard Time": "Europe/Kiev",
+    "FLE Standard Time": "Europe/Kyiv",
     "GTB Standard Time": "Europe/Bucharest",
     "Russian Standard Time": "Europe/Moscow",
     "Turkey Standard Time": "Europe/Istanbul",
@@ -120,7 +120,7 @@ WINDOWS_ZONES = {
     "Central Standard Time (Mexico)": "America/Mexico_City",
     "E. South America Standard Time": "America/Sao_Paulo",
     "SA Pacific Standard Time": "America/Bogota",
-    "Argentina Standard Time": "America/Buenos_Aires",
+    "Argentina Standard Time": "America/Argentina/Buenos_Aires",
     "UTC": "UTC",
 }
 

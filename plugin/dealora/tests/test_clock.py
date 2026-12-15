@@ -119,4 +119,4 @@ def test_on_windows_the_computers_zone_comes_from_its_own_setting(monkeypatch, w
 
 
 def test_every_windows_zone_named_is_a_real_zone():
-    assert all(clock.valid(name) for name in clock.WINDOWS_ZONES.values())
+    assert [name for name in clock.WINDOWS_ZONES.values() if not clock.valid(name)] == []

@@ -2,6 +2,7 @@
 mail sync does with what arrives (replies, automatic replies, bounces, the owner's own emails)."""
 
 import json
+import os
 from datetime import datetime
 from email.message import EmailMessage
 
@@ -109,7 +110,8 @@ def test_the_allowlist_and_the_env_file(tmp_path):
     for password in ("plainAppPassword16", 'we"ird \\ pass #1', "it's ok", "ab-cd-ef"):
         write_env_value(env, "EMAIL_PASSWORD", password)
         assert read_env_file(env)["EMAIL_PASSWORD"] == password and read_env_file(env)["DEEPSEEK_API_KEY"] == "sk-x"
-    assert env.read_text().count("EMAIL_PASSWORD") == 1 and env.stat().st_mode & 0o777 == 0o600
+    assert env.read_text().count("EMAIL_PASSWORD") == 1
+    assert os.name == "nt" or env.stat().st_mode & 0o777 == 0o600    # Windows: the profile folder's own access rules
     assert signature_text(["A", "B"]) == "A\nB" and signature_text("A\\nB") == "A\nB"
 
 
