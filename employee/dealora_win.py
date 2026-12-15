@@ -605,7 +605,8 @@ class Dealora:
             if winsys.is_link(link):
                 winsys.unlink(link)
         remove_later(self.dealora_home)
-        self.say(f"removed {self.dealora_home}")
+        self.say(f"removed {self.dealora_home}" if not winsys.WINDOWS else
+                 f"removing {self.dealora_home}: Windows deletes its files in the background, in a minute or two")
 
     def cmd_help(self) -> None:
         self.echo(self.told("help"))
@@ -718,13 +719,19 @@ def inside(folder: str, parent: Path) -> bool:
 
 
 def remove_later(folder: Path) -> None:
-    """Remove FOLDER once this command has ended: on Windows, the Python running it lives inside."""
+    """Remove FOLDER once this command has ended: on Windows, the Python running it lives inside, and
+    deleting the runtime's tens of thousands of files takes a minute or two. The folder is renamed
+    first, so an installation made again meanwhile is not removed with it (where the rename fails, the
+    folder is removed where it is). Each pass of `rd` takes what a virus scanner held open in the last."""
     if not winsys.WINDOWS:
         shutil.rmtree(folder, ignore_errors=True)
         return
-    command = f'cmd.exe /d /s /c "ping -n 4 127.0.0.1 >nul & rd /s /q "{folder}""'
-    subprocess.Popen(command, cwd=tempfile.gettempdir(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, creationflags=winsys.DETACHED_PROCESS | winsys.CREATE_NO_WINDOW)
+    gone = folder.with_name(f"{folder.name}-removing-{os.getpid()}")
+    pause = "ping -n 3 127.0.0.1 >nul"                       # about two seconds
+    command = (f'cmd.exe /d /s /c "{pause} & (move "{folder}" "{gone}" >nul 2>&1 || '
+               f'for /l %i in (1,1,15) do @if exist "{folder}" (rd /s /q "{folder}" & {pause})) & '
+               f'for /l %j in (1,1,15) do @if exist "{gone}" (rd /s /q "{gone}" & {pause})"')
+    winsys.spawn_detached(command, tempfile.gettempdir(), dict(os.environ))
 
 
 def follow(files: List[Path]) -> None:

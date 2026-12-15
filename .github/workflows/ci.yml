@@ -242,8 +242,17 @@ jobs:
           $ErrorActionPreference = 'Continue'
           & "$env:USERPROFILE\.dealora\bin\dealora.cmd" uninstall --yes
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Start-Sleep -Seconds 15
-          if (Test-Path "$env:USERPROFILE\.dealora") { Get-ChildItem "$env:USERPROFILE\.dealora" -Recurse | Select-Object -First 20 -ExpandProperty FullName; exit 1 }
+          # Windows deletes the files in the background, once the command has ended.
+          $waited = 0
+          while ((Get-ChildItem $env:USERPROFILE -Force -Directory -Filter '.dealora*') -and $waited -lt 300) { Start-Sleep -Seconds 5; $waited += 5 }
+          "gone after about $waited seconds"
+          $left = @(Get-ChildItem $env:USERPROFILE -Force -Directory -Filter '.dealora*')
+          if ($left) {
+            $left.FullName
+            Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$env:USERPROFILE\.dealora*" } | Format-Table ProcessId, ExecutablePath -AutoSize | Out-String -Width 300
+            Get-ChildItem $left[0].FullName -Recurse -Force | Select-Object -First 20 -ExpandProperty FullName
+            exit 1
+          }
           if ([Environment]::GetEnvironmentVariable('Path', 'User') -like '*\.dealora\*') { 'still on the PATH'; exit 1 }
           if (-not (Test-Path plugin\dealora\__init__.py)) { 'the checkout lost files'; exit 1 }
           exit 0

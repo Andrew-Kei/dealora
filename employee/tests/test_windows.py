@@ -444,3 +444,18 @@ def test_the_runtime_is_told_where_the_workbench_is(tmp_path, monkeypatch):
         monkeypatch.setenv(name, os.environ.get(name, ""))       # put back after the test
     dealora_win.Dealora(None, None).environment()
     assert os.environ["HERMES_WEBAPP_DIST"] == str(tmp_path / "dist")
+
+
+def test_on_windows_the_folder_is_renamed_then_removed_once_the_command_has_ended(tmp_path, monkeypatch):
+    started = []
+    monkeypatch.setattr(dealora_win.winsys, "WINDOWS", True)
+    monkeypatch.setattr(dealora_win.winsys, "spawn_detached", lambda command, cwd, env: started.append((command, cwd)))
+    home = tmp_path / ".dealora"
+    home.mkdir()
+    dealora_win.remove_later(home)
+    [(command, cwd)] = started
+    gone = f"{home}-removing-{os.getpid()}"
+    assert command.startswith('cmd.exe /d /s /c "ping') and command.endswith('"')
+    assert command.index(f'move "{home}" "{gone}"') < command.index(f'rd /s /q "{gone}"')
+    assert f'|| for /l %i in (1,1,15) do @if exist "{home}" (rd /s /q "{home}"' in command   # the rename failed
+    assert home.is_dir() and not Path(cwd).is_relative_to(home)

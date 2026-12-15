@@ -173,6 +173,6 @@ each Dealora release moves the pin.
 dealora uninstall
 ```
 
-It stops her and deletes `~/.dealora` (on Windows `%USERPROFILE%\.dealora`, and the `dealora` command
-leaves your PATH): her records and notes go with it. Back up `~/.dealora/hermes/profiles/dora` first if you
-want to keep them.
+It stops her and deletes `~/.dealora` (on Windows `%USERPROFILE%\.dealora`, in the background over a minute
+or two once the command has ended, and the `dealora` command leaves your PATH): her records and notes go with
+it. Back up `~/.dealora/hermes/profiles/dora` first if you want to keep them.

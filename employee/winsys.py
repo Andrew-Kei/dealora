@@ -12,7 +12,7 @@ import subprocess
 import sys
 import urllib.request
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Union
 
 WINDOWS = os.name == "nt"
 
@@ -30,7 +30,7 @@ def hidden() -> int:
     return CREATE_NO_WINDOW if WINDOWS else 0
 
 
-def spawn_detached(command: List[str], cwd: str, env: Dict[str, str]) -> int:
+def spawn_detached(command: Union[List[str], str], cwd: str, env: Dict[str, str]) -> int:
     """Start COMMAND in the background, on its own: no window, not stopped with this console or this
     process. On Windows it also leaves the job object a terminal may put its children in (when the
     job allows it). Returns its process id."""
