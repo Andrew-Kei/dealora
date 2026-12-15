@@ -1,0 +1,73 @@
+name: One-line install
+
+# What a stranger runs: the README's one-line commands, against GitHub as it is (the latest release, its
+# workbench bundle, install.ps1 and install.sh on main). Runs when a release is published, and by hand.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows, irm | iex
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: powershell       # Windows PowerShell 5.1, the one every Windows has
+    steps:
+      - name: Install (the one-liner, with options passed to it)
+        run: |
+          $ErrorActionPreference = 'Continue'
+          & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Leonxu6/dealora/main/install.ps1))) -NoStart -Yes -NoModel -Set 'company.name=Kopi Lane Roasters', 'company.sells=Specialty coffee beans for cafes and bakeries', 'company.customers=Independent cafes and bakeries', 'company.region=Singapore', 'boss_language=en'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-Content "$env:USERPROFILE\.dealora\dealora\.dealora-version"
+      - name: She starts, and the workbench answers
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $env:Path = "$env:USERPROFILE\.dealora\bin;$env:Path"
+          dealora start --print
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $said = (dealora open --print) -join "`n"
+          if ($said -notmatch '(https?://\S+/webapp/launch#ticket=\S+)') { "no sign-in link: $said"; exit 1 }
+          $base = ($Matches[1] -split '/webapp/')[0]
+          if ((Invoke-WebRequest -UseBasicParsing -Uri "$base/").Content -notmatch '<title>Dealora') { "no workbench at $base"; exit 1 }
+          dealora stop
+          exit 0
+      - name: Logs
+        if: failure()
+        run: |
+          Get-Content "$env:USERPROFILE\.dealora\install.log" -Tail 150 -ErrorAction SilentlyContinue
+          exit 0
+
+  unix:
+    name: ${{ matrix.os }}, curl | bash
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - name: Install (the one-liner, with options passed to it)
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/Leonxu6/dealora/main/install.sh | bash -s -- --no-start --yes --no-model \
+            --set "company.name=Kopi Lane Roasters" \
+            --set "company.sells=Specialty coffee beans for cafes and bakeries" \
+            --set "company.customers=Independent cafes and bakeries" \
+            --set company.region=Singapore --set boss_language=en
+      - name: She starts, and the workbench answers
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          dealora start --print
+          link="$(dealora open --print | grep -Eo 'https?://[^[:space:]]+' | head -n 1)"
+          case "$link" in *'/webapp/launch#ticket='*) ;; *) echo "no sign-in link: $link"; exit 1 ;; esac
+          curl -fsSL --noproxy '*' "${link%%/webapp/*}/" | grep -q '<title>Dealora'
+          dealora stop
+      - name: Logs
+        if: failure()
+        run: tail -n 150 ~/.dealora/install.log || true

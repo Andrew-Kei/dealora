@@ -15,7 +15,8 @@
 # Run it again to update: it moves to the latest release, keeps her company profile, her settings and
 # every file you edited, and restarts her.
 #
-# Options, when it runs as a file (powershell -ExecutionPolicy Bypass -File install.ps1 ...):
+# Options (as a file: powershell -ExecutionPolicy Bypass -File install.ps1 ...; from the web:
+# & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Leonxu6/dealora/main/install.ps1))) ...):
 #   -Version TAG     the Dealora release to install (default: the latest release; or DEALORA_VERSION)
 #   -NoStart         install and set up, but do not start her
 #   -Yes, -Set KEY=VALUE[,KEY=VALUE...], -Answers FILE, -Preset NAME, -NoModel, -NoMail, -NoPhone
