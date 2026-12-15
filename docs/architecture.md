@@ -460,8 +460,9 @@ requeues whatever the crash left in flight. A failed discard is retried each min
 | the boss's message from a phone and her answer | an event like any other: retried, and her answer goes back at the end of the retried turn |
 
 `on_session_end` restarts the scheduler thread if it died. `dealora start` runs the gateway in a loop that restarts it
-5 s after any exit ([`run_gateway.sh`](../employee/scripts/run_gateway.sh)), and the service `dealora service install`
-sets up runs the same loop; Docker uses `restart: unless-stopped`. The workbench calls the employee alive while the
+5 s after any exit ([`run_gateway.sh`](../employee/scripts/run_gateway.sh); on Windows
+[`run_gateway.py`](../employee/scripts/run_gateway.py)), and the service `dealora service install` sets up runs the same
+loop; Docker uses `restart: unless-stopped`. The workbench calls the employee alive while the
 heartbeat is under 60 s old.
 
 ## 10. Data model
@@ -543,8 +544,8 @@ mailbox and phone steps run the same binders as `dealora model`, `dealora mail`,
 `dealora model` lists the providers, checks the key, makes one short call to the chosen model and shows the price the
 cap will count with; a different price can be typed in, and a model with no known price gets a cap on tokens instead.
 
-**The terminal's look** ([`brand.sh`](../employee/brand.sh)) is shared by `install.sh`, `bin/dealora` and
-`setup.sh`: the logo (Dora and the name, played once as an animation by the installer and by `dealora setup`),
+**The terminal's look** ([`brand.sh`](../employee/brand.sh); [`brand.py`](../employee/brand.py) on Windows, tested to
+draw the same) is shared by `install.sh`, `bin/dealora` and `setup.sh`: the logo (Dora and the name, played once as an animation by the installer and by `dealora setup`),
 headings, stages shown as one line with a spinner and a timer (their output goes to a log, whose last lines are
 shown if the stage fails), and the arrow-key menu. `install.sh` carries a copy of it, since it runs before anything
 is downloaded; a test keeps the two the same. Without a terminal it prints plain lines and asks nothing. The wizard
@@ -703,14 +704,26 @@ Details: [deployment](deployment.md), [configuration](configuration.md).
 | `logs [-f]` | the last 40 lines of the gateway's output and of the runner's start and exit log; `-f` follows them |
 | `doctor` | checks the installation step by step, with one short call to her model, a sign-in to the mailbox and a check of each connected phone |
 | `stop`, `restart` | stop the runner or the service; stop and start |
-| `service install\|remove\|status` | a launchd agent (macOS) or a systemd user service (Linux) that runs the same loop at login; on Linux also at boot when lingering is allowed |
+| `service install\|remove\|status` | a launchd agent (macOS), a systemd user service (Linux) or a startup entry (Windows) that runs the same loop at login; on Linux also at boot when lingering is allowed |
 | `hermes ARGS` | the runtime's own command line for this installation |
-| `uninstall [--yes]` | stops her, removes the service and the commands it put in `~/.local/bin`, and deletes `~/.dealora` |
+| `uninstall [--yes]` | stops her, removes the service and the commands it put in `~/.local/bin` (on Windows, its folder on the PATH), and deletes `~/.dealora` |
 
 `--hermes-home` and `--profile` (default `dora`) point the command at another installation or profile. **Ports:** the
 workbench on 9120; next to an existing `~/.hermes` the installer starts from 9130. Either way it takes the first free
 port upward, and later runs keep what was set. A WhatsApp bridge listens on 127.0.0.1, on the first free port from
 3001.
+
+**Windows** ([`install.ps1`](../install.ps1), [`dealora_win.py`](../employee/dealora_win.py)). The same commands,
+saying the same lines, in Python: `%USERPROFILE%\.dealora\bin\dealora.cmd`, the one folder put on the user's PATH,
+runs `employee/dealora_win.py` on the Python the runtime's own Windows installer brought, with the runtime's packages
+within reach. Setup is [`setup_profile.py`](../employee/setup_profile.py), which makes `setup.sh`'s settings in the
+same order (a test compares the two) and links the plugin with a junction, which needs no administrator rights. The
+gateway loop runs on `pythonw.exe`, detached and without a window, and keeps the computer awake; `dealora service
+install` puts a value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` that starts it at login. The
+computer's proxy is passed on as `HTTPS_PROXY`, with local addresses kept off it, and her clock reads the zone Windows
+is set to. `install.ps1` is ASCII, its Chinese written as `\u` escapes, because Windows PowerShell 5.1 reads a script
+file in the computer's own code page; a test keeps its lines those of `install.sh`. The runtime's installer puts its
+folder first on the user's PATH; `install.ps1` puts the PATH back as it was.
 
 **Docker.** The runtime's official image at the pinned version, with this repository in `/opt/dealora` and her data in
 the `dealora-data` volume at `/opt/data`. The web app listens on all interfaces inside the container, is published on
@@ -721,7 +734,12 @@ shellcheck; gitleaks over every commit; the workbench built from source with `--
 macOS without a model (start, status, the sign-in link, the page title, the job description naming the company,
 `doctor` finding exactly two problems, no model and no mailbox, a second install in place); the Docker image built,
 set up without questions, its sign-in page answering 401 to a wrong password and 200 to the right one, then the
-workbench and `doctor`. A version tag builds the workbench bundle and attaches it to the tag's release, created as a
+workbench and `doctor`; on Windows, the plugin and employee tests (those that need bash or POSIX skip) and `install.ps1`
+in Windows PowerShell 5.1 without a model (start, status, the sign-in link, the page title, the job description,
+`doctor` finding exactly the same two problems, the startup entry added and removed, no process of hers left after
+`stop`, a release `.zip` installed over the checkout, and `dealora uninstall` leaving nothing behind). After each
+release, [`oneliner.yml`](../.github/workflows/oneliner.yml) runs the README's one-line installs against GitHub on
+Windows, macOS and Ubuntu. A version tag builds the workbench bundle and attaches it to the tag's release, created as a
 draft when there is none, after checking that `deploy/Dockerfile` names that release
 ([`release.yml`](../.github/workflows/release.yml)).
 

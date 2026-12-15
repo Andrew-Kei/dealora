@@ -431,3 +431,14 @@ def test_without_a_release_or_a_bundle_it_says_how_to_get_one(tmp_path, monkeypa
     monkeypatch.setenv("DEALORA_VERSION", "main")
     assert workbench_get.main() == 1
     assert "DEALORA_WORKBENCH_TARBALL" in capsys.readouterr().err
+
+
+def test_the_runtime_is_told_where_the_workbench_is(tmp_path, monkeypatch):
+    monkeypatch.setenv("DEALORA_HOME", str(tmp_path))
+    monkeypatch.delenv("HERMES_WEBAPP_DIST", raising=False)
+    monkeypatch.setattr(dealora_win.run_gateway, "webapp_dist", lambda: str(tmp_path / "dist"))
+    monkeypatch.setattr(dealora_win.winsys, "WINDOWS", False)
+    for name in ("HERMES_HOME", "HERMES", "PATH", "PYTHONUTF8", "PYTHONIOENCODING"):
+        monkeypatch.setenv(name, os.environ.get(name, ""))       # put back after the test
+    dealora_win.Dealora(None, None).environment()
+    assert os.environ["HERMES_WEBAPP_DIST"] == str(tmp_path / "dist")

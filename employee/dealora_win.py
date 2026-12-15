@@ -132,6 +132,9 @@ class Dealora:
         os.environ["PYTHONUTF8"] = "1"
         os.environ["PYTHONIOENCODING"] = "utf-8"
         os.environ.pop("PYTHONHOME", None)
+        dist = run_gateway.webapp_dist()                 # the workbench bundle, for `hermes webapp` and the gateway
+        if dist and not os.environ.get("HERMES_WEBAPP_DIST"):
+            os.environ["HERMES_WEBAPP_DIST"] = dist
         if winsys.WINDOWS:
             os.environ.update(winsys.with_proxy(dict(os.environ)))
 
@@ -387,6 +390,9 @@ class Dealora:
         links = [link.rstrip(".,;)") for link in re.findall(r"https?://\S+", f"{done.stdout}\n{done.stderr}")]
         link = ([link for link in links if "ticket=" in link] or links or [""])[-1]
         if not link:
+            said = [line for line in f"{done.stdout}\n{done.stderr}".splitlines() if line.strip()]
+            for line in said[-8:]:                       # what the runtime said instead
+                sys.stderr.write(f"    {line}\n")
             self.tell("die", "no_link")
         self.tell("echo", "workbench_link", link=link)
         self.tell("echo", "link_once")
