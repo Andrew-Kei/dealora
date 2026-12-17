@@ -263,6 +263,82 @@ def test_mail_goes_out_on_working_days_only_by_default(store, company, mailbox, 
     assert "不在工作时间" in out["error"] and not mailbox.sent
 
 
+SATURDAY = datetime(2026, 12, 5, 23, 40, tzinfo=TZ)
+MONDAY = datetime(2026, 12, 7, 9, 5, tzinfo=TZ)
+LETTER = "陳先生您好：\n\n我是拾帧 AI 的創辦人，想跟您聊聊。"
+
+
+def test_a_letter_written_out_of_hours_goes_out_as_it_was_written(store, company, mailbox, monkeypatch):
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    held = call("email_send", company="acme-ltd", subject="合作", body=LETTER, kind="first")
+    assert held["sent"] is False and "不在工作时间" in held["error"] and not mailbox.sent
+    draft = held["draft"]
+    assert (draft["subject"], draft["body"], draft["to"]) == ("合作", LETTER, "buyer@acme.example")
+    assert f"draft={draft['id']}" in held["error"]
+    assert call("company_get", company="acme-ltd")["drafts"] == [draft]
+
+    monkeypatch.setattr(core, "now", lambda: MONDAY)
+    # Written again from the notes in the morning, the product's name came out wrong: refused, and shown the stored one.
+    rewrite = call("email_send", company="acme-ltd", subject="合作", body=LETTER.replace("拾帧", "帧悦"), kind="first")
+    assert "error" in rewrite and LETTER in rewrite["error"] and not mailbox.sent
+
+    out = call("email_send", company="acme-ltd", draft=draft["id"])
+    [(msg, recipients)] = mailbox.sent
+    assert out["sent"] and recipients == ["buyer@acme.example"] and msg["Subject"] == "合作"
+    assert msg.get_content().startswith(LETTER)
+    assert store.draft_get(draft["id"])["status"] == "sent" and store.draft_get(draft["id"])["email_id"] == out["email_id"]
+    assert call("company_get", company="acme-ltd")["drafts"] == []
+    assert "已经发出" in call("email_send", company="acme-ltd", draft=draft["id"])["error"] and len(mailbox.sent) == 1
+
+
+def test_the_same_letter_given_again_goes_out_and_a_named_draft_can_be_changed(store, company, mailbox, monkeypatch):
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    first = call("email_send", company="acme-ltd", subject="合作", body=LETTER, kind="first")["draft"]
+    again = call("email_send", company="acme-ltd", subject="合作", body=LETTER, kind="first")["draft"]
+    assert again["id"] == first["id"]                                  # still one letter waiting, not two
+
+    monkeypatch.setattr(core, "now", lambda: MONDAY)
+    beta = store.add_company("Beta Co", stage="researched", contact_email="hi@beta.example")
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    beta_draft = call("email_send", company=beta["slug"], subject="合作", body="您好", kind="first")["draft"]
+    monkeypatch.setattr(core, "now", lambda: MONDAY)
+    assert "没有草稿" in call("email_send", company="acme-ltd", draft=beta_draft["id"])["error"]
+
+    # The same text with other line breaks is the same letter: it goes out, and the draft is done.
+    assert call("email_send", company="acme-ltd", subject="合作", body=LETTER.replace("\n\n", "\n"), kind="first")["sent"]
+    assert mailbox.sent[-1][0].get_content().startswith(LETTER)
+    assert store.draft_get(first["id"])["status"] == "sent"
+
+    # Naming the draft is how she changes it on purpose.
+    out = call("email_send", company=beta["slug"], draft=beta_draft["id"], subject="合作", body="您好，改過的版本")
+    assert out["sent"] and mailbox.sent[-1][0].get_content().startswith("您好，改過的版本")
+    assert store.draft_get(beta_draft["id"])["note"] == "发出前改过"
+
+
+def test_a_held_reply_that_new_mail_overtook_is_not_sent_as_it_was(store, company, mailbox, monkeypatch):
+    first = call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
+    store.receive_email(company["id"], "mary@acme.example", "owner@shop.example", "Re: 合作", "請報價",
+                        in_reply_to=first["email_id"])
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    draft = call("email_send", company="acme-ltd", subject="Re: 合作", body="報價如下", kind="reply")["draft"]
+    store.receive_email(company["id"], "mary@acme.example", "owner@shop.example", "Re: 合作", "其實我們要兩千件")
+    monkeypatch.setattr(core, "now", lambda: MONDAY)
+    assert "接不上" in call("email_send", company="acme-ltd", draft=draft["id"])["error"] and len(mailbox.sent) == 1
+    out = call("email_send", company="acme-ltd", draft=draft["id"], subject="Re: 合作", body="兩千件的報價如下")
+    assert out["sent"] and mailbox.sent[-1][0].get_content().startswith("兩千件的報價如下")
+
+
+def test_the_days_cap_holds_the_letter_and_closing_the_company_drops_it(store, company, mailbox):
+    core._settings["daily_first_emails"] = 1
+    other = store.add_company("Beta Co", stage="researched", contact_email="hi@beta.example")
+    assert call("email_send", company=other["slug"], subject="合作", body="您好", kind="first")["sent"]
+    held = call("email_send", company="acme-ltd", subject="合作", body=LETTER, kind="first")
+    assert "上限" in held["error"] and held["draft"]["body"] == LETTER
+    call("company_update", company="acme-ltd", stage="closed", close_reason="不合適")
+    assert store.draft_get(held["draft"]["id"])["status"] == "dropped"
+    assert call("company_get", company="acme-ltd")["drafts"] == []
+
+
 def test_no_mailbox_yet(store, company, mailbox, monkeypatch):
     monkeypatch.setattr(mailer, "account", lambda: None)
     assert "dealora mail" in call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")["error"]

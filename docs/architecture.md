@@ -417,13 +417,20 @@ Governor), the call goes through and the error is logged, so a bug there cannot 
 Setup sets the runtime's command approvals to `manual` with a 30 s timeout, after which the runtime refuses. The
 workbench's product shell answers every approval request with "deny" as it arrives
 ([`decline-approvals.ts`](../workbench/src/app/product/decline-approvals.ts)), so in the product a flagged command is
-refused at once. The tools enforce the rest. `email_send` refuses, in this order: while she is paused; outside the
-send window (`business_hours` is Monday to Friday, 9:00 to 18:00 on her clock, and holds for replies too); a
-`do_not_contact` company; a reply with nothing to answer, or a follow-up with nothing to follow; a recipient that is
-not one valid address (a reply goes to the buyer's `Reply-To`, else the sender; any other email to the company's
-contact); an address that bounced before; an address not on `mail_allowlist`, when that test setting lists any; an
-empty subject or body; a first email past `daily_first_emails` (30; 0 turns the limit off) since local midnight.
-The mailer refuses when no mailbox is bound or its password was refused. Reminders cannot be set in the past (5
+refused at once. The tools enforce the rest. `email_send` refuses, in this order: while she is paused; a
+`do_not_contact` company; a reply with nothing to answer, or a follow-up with nothing to follow; a letter that differs
+from the company's waiting draft of that kind (below); a recipient that is not one valid address (a reply goes to the
+buyer's `Reply-To`, else the sender; any other email to the company's contact); an address that bounced before; an
+address not on `mail_allowlist`, when that test setting lists any; an empty subject or body. Outside the send window
+(`business_hours` is Monday to Friday, 9:00 to 18:00 on her clock, and holds for replies too), or for a first email
+past `daily_first_emails` (30; 0 turns the limit off) since local midnight, the letter is not sent but held word for
+word in `email_drafts`, one per company and kind, and she is given its number. Later she sends it by that number
+alone, and the stored subject, body and recipient go out as they are. While a draft waits, a letter of the same kind
+whose subject, body or recipient differs (spaces and line breaks aside) is refused, and the refusal shows the stored
+one: a letter written at night is not written again in the morning. Naming the draft with new text is how she changes
+it on purpose; a held reply or follow-up that newer mail has overtaken must be changed before it goes. Closing a
+company, or marking it not to be contacted, drops its drafts. The mailer refuses when no mailbox is bound or its
+password was refused. Reminders cannot be set in the past (5
 minutes of grace), and the daily review reminder cannot be cancelled.
 
 ## 9. Recovery and self-check
@@ -486,6 +493,7 @@ zone first.
 | `reports` | a report: kind, conclusion, body, company, job, channels it went out on |
 | `boss_questions` | a question she put off: source (`tool` or `detected`), its follow-up event |
 | `turns` | a main-session turn: origin (`event`, `boss`, `worker_result`, `other`), outcome, interjected, companies touched |
+| `email_drafts` | a letter held until it may go out: kind, recipient, subject and body as she wrote them, the email it continues, status (`waiting`, `sent` with the email it went out as, `dropped`) |
 | `spend_days` | a local day: baseline and latest cost in USD and in tokens, the fingerprint of the prices used, when the cap was hit |
 | `company_tasks`, `scheduled_cards`, `card_sessions` | an earlier design's task-board links; no longer written |
 

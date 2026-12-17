@@ -6,6 +6,7 @@
 - decisions:      things waiting for the boss, which never block the employee
 - boss_questions: questions the boss asked that she promised to answer later
 - turns:          one row per turn of the main session
+- email_drafts:   letters that could not go out yet, kept word for word until they do
 - spend_days:     per-day spend baseline for the daily cap
 
 Mixed into Store. Standard library only, like store.py.
@@ -150,6 +151,24 @@ CREATE TABLE IF NOT EXISTS turns (
     companies    TEXT                   -- JSON list of company ids touched
 );
 CREATE INDEX IF NOT EXISTS idx_turns_started ON turns(started_at);
+
+-- Letters she wrote that could not go out yet (outside working hours, or the day's first emails used
+-- up), kept word for word: the letter that goes out later is the one she wrote, not a new version of it.
+CREATE TABLE IF NOT EXISTS email_drafts (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id   INTEGER NOT NULL REFERENCES companies(id),
+    kind         TEXT NOT NULL,         -- first / follow_up / reply
+    to_addr      TEXT NOT NULL,
+    subject      TEXT NOT NULL,
+    body         TEXT NOT NULL,
+    answering_id INTEGER,               -- the email it continues (reply, follow_up) when it was written
+    status       TEXT NOT NULL DEFAULT 'waiting',   -- waiting / sent / dropped
+    email_id     INTEGER,               -- the email it went out as
+    note         TEXT,                  -- why it was dropped, or that it was changed before it went out
+    created_at   TEXT NOT NULL,
+    updated_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_email_drafts_company ON email_drafts(company_id, kind, status);
 
 CREATE TABLE IF NOT EXISTS spend_days (
     day             TEXT PRIMARY KEY,   -- the employee's local date
@@ -521,6 +540,57 @@ class OpsMixin:
                 "open_total": one("SELECT COUNT(*) FROM agenda WHERE status IN ('open', 'due')"),
                 "next": dict(nxt) if nxt else None,
             }
+
+    # ---------- held letters ----------
+
+    def draft_hold(self, company_id: int, kind: str, to_addr: str, subject: str, body: str,
+                   answering_id: int | None = None) -> dict[str, Any]:
+        """Keep a letter that cannot go out yet. A company has at most one waiting letter of each kind:
+        holding another one replaces its text (the tool allows that only when she means to change it)."""
+        ts = _now()
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                row = db.execute("SELECT id FROM email_drafts WHERE company_id = ? AND kind = ? AND status = 'waiting'"
+                                 " ORDER BY id DESC LIMIT 1", (company_id, kind)).fetchone()
+                if row:
+                    draft_id = row["id"]
+                    db.execute("UPDATE email_drafts SET to_addr = ?, subject = ?, body = ?, answering_id = ?,"
+                               " updated_at = ? WHERE id = ?", (to_addr, subject, body, answering_id, ts, draft_id))
+                else:
+                    draft_id = db.execute(
+                        "INSERT INTO email_drafts (company_id, kind, to_addr, subject, body, answering_id, created_at,"
+                        " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (company_id, kind, to_addr, subject, body, answering_id, ts, ts)).lastrowid
+                found = db.execute("SELECT * FROM email_drafts WHERE id = ?", (draft_id,)).fetchone()
+                db.execute("COMMIT")
+                return dict(found)
+            except Exception:
+                db.execute("ROLLBACK")
+                raise
+
+    def draft_get(self, draft_id: int) -> dict[str, Any] | None:
+        with self.connect() as db:
+            return _row(db.execute("SELECT * FROM email_drafts WHERE id = ?", (draft_id,)).fetchone())
+
+    def drafts_waiting(self, company_id: int, kind: str | None = None) -> list[dict[str, Any]]:
+        sql, args = "SELECT * FROM email_drafts WHERE company_id = ? AND status = 'waiting'", [company_id]
+        if kind:
+            sql += " AND kind = ?"
+            args.append(kind)
+        with self.connect() as db:
+            return [dict(r) for r in db.execute(sql + " ORDER BY id DESC", args).fetchall()]
+
+    def draft_close(self, draft_id: int, status: str, *, email_id: int | None = None, note: str | None = None) -> None:
+        """A waiting letter went out (sent, as *email_id*) or will not (dropped, with *note*)."""
+        with self.connect() as db:
+            db.execute("UPDATE email_drafts SET status = ?, email_id = COALESCE(?, email_id), note = COALESCE(?, note),"
+                       " updated_at = ? WHERE id = ? AND status = 'waiting'", (status, email_id, note, _now(), draft_id))
+
+    def drafts_drop_company(self, company_id: int, note: str) -> int:
+        with self.connect() as db:
+            return db.execute("UPDATE email_drafts SET status = 'dropped', note = ?, updated_at = ?"
+                              " WHERE company_id = ? AND status = 'waiting'", (note, _now(), company_id)).rowcount
 
     # ---------- work orders ----------
 
