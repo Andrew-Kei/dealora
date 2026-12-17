@@ -14,12 +14,15 @@ DEALORA_WORKBENCH_TARBALL. Standard library only.
 
 from __future__ import annotations
 
+import http.client
 import os
 import shutil
 import subprocess
 import sys
 import tarfile
 import tempfile
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -52,14 +55,38 @@ def this_release() -> str:
     return "" if release == "main" else release
 
 
+# HTTP answers worth trying again: GitHub now and then turns a download away (429: too many requests from
+# a shared address), or a server in between is briefly unwell.
+AGAIN = {408, 429, 500, 502, 503, 504}
+
+
+def download(url: str, to: Path, tries: int = 5) -> None:
+    """URL into the file TO. A refused or dropped download is tried again, 5, 10, 20 and 40 seconds apart;
+    an answer that will not change (404, say) is not."""
+    delay = 5
+    for attempt in range(1, tries + 1):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as response, open(to, "wb") as out:
+                shutil.copyfileobj(response, out)
+            return
+        except urllib.error.HTTPError as exc:
+            if exc.code not in AGAIN or attempt == tries:
+                raise
+        except (OSError, http.client.HTTPException):    # no connection, a timeout, a transfer cut short
+            if attempt == tries:
+                raise
+        say(f"the download did not go through: trying again in {delay} seconds")
+        time.sleep(delay)
+        delay *= 2
+
+
 def unpack(source: str, into: Path) -> None:
     """A .tar.gz bundle, from a path or a URL, into INTO (nothing outside it)."""
     with tempfile.TemporaryDirectory() as scratch:
         archive = Path(source)
         if not archive.is_file():
             archive = Path(scratch) / "bundle.tar.gz"
-            with urllib.request.urlopen(source, timeout=120) as response, open(archive, "wb") as out:
-                shutil.copyfileobj(response, out)
+            download(source, archive)
         with tarfile.open(archive, "r:gz") as bundle:
             if hasattr(tarfile, "data_filter"):
                 bundle.extractall(into, filter="data")
