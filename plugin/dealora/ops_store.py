@@ -21,6 +21,7 @@ from datetime import datetime, timedelta
 from typing import Any, Iterable
 
 from .clock import TZ
+from .text import same_letter
 
 OPS_SCHEMA = """
 CREATE TABLE IF NOT EXISTS inbox (
@@ -162,7 +163,9 @@ CREATE TABLE IF NOT EXISTS email_drafts (
     subject      TEXT NOT NULL,
     body         TEXT NOT NULL,
     answering_id INTEGER,               -- the email it continues (reply, follow_up) when it was written
-    status       TEXT NOT NULL DEFAULT 'waiting',   -- waiting / sent / dropped
+    seen_id      INTEGER,               -- the newest email of the company's thread when it was written
+    version      INTEGER NOT NULL DEFAULT 1,        -- goes up each time its text is changed or it is claimed
+    status       TEXT NOT NULL DEFAULT 'waiting',   -- waiting / sending (claimed by one sender) / sent / dropped
     email_id     INTEGER,               -- the email it went out as
     note         TEXT,                  -- why it was dropped, or that it was changed before it went out
     created_at   TEXT NOT NULL,
@@ -212,6 +215,29 @@ def ensure_columns(db: sqlite3.Connection) -> None:
         for name, kind in columns.items():
             if name not in have:
                 db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
+
+
+class DraftConflict(Exception):
+    """Another letter of the same kind is already held for the company (or the one named has changed)."""
+
+    def __init__(self, draft: dict[str, Any] | None):
+        super().__init__("draft conflict")
+        self.draft = draft
+
+
+def _same_draft(row: Any, to_addr: str, subject: str, body: str, answering_id: int | None) -> bool:
+    return (row["to_addr"] == to_addr and row["answering_id"] == answering_id
+            and same_letter(row["subject"], subject) and same_letter(row["body"], body))
+
+
+def drop_drafts(db: sqlite3.Connection, company_id: int, note: str, kind: str | None = None) -> int:
+    """Letters held for a company that must not go out any more. One being sent right now is left to finish."""
+    sql, args = "UPDATE email_drafts SET status = 'dropped', note = ?, updated_at = ? WHERE company_id = ? AND status = 'waiting'", \
+        [note, _now(), company_id]
+    if kind:
+        sql += " AND kind = ?"
+        args.append(kind)
+    return db.execute(sql, args).rowcount
 
 
 # A company in one of these stages is being worked and must always have a next step.
@@ -544,37 +570,73 @@ class OpsMixin:
     # ---------- held letters ----------
 
     def draft_hold(self, company_id: int, kind: str, to_addr: str, subject: str, body: str,
-                   answering_id: int | None = None) -> dict[str, Any]:
-        """Keep a letter that cannot go out yet. A company has at most one waiting letter of each kind:
-        holding another one replaces its text (the tool allows that only when she means to change it)."""
+                   answering_id: int | None, seen_id: int | None, *,
+                   replace: tuple[int, int] | None = None) -> dict[str, Any]:
+        """Keep a letter that cannot go out yet. A company has at most one held letter of each kind.
+        Without *replace*, the same letter again returns the one held, and a different one raises
+        DraftConflict. With *replace* (draft id, version read before), the held letter's text is changed,
+        only if it is still that draft at that version. Checked inside the write: two senders at once
+        cannot both think they saved their own letter."""
         ts = _now()
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             try:
-                row = db.execute("SELECT id FROM email_drafts WHERE company_id = ? AND kind = ? AND status = 'waiting'"
-                                 " ORDER BY id DESC LIMIT 1", (company_id, kind)).fetchone()
-                if row:
-                    draft_id = row["id"]
-                    db.execute("UPDATE email_drafts SET to_addr = ?, subject = ?, body = ?, answering_id = ?,"
-                               " updated_at = ? WHERE id = ?", (to_addr, subject, body, answering_id, ts, draft_id))
-                else:
+                row = db.execute("SELECT * FROM email_drafts WHERE company_id = ? AND kind = ?"
+                                 " AND status IN ('waiting', 'sending') ORDER BY id DESC LIMIT 1",
+                                 (company_id, kind)).fetchone()
+                same = row is not None and row["status"] == "waiting" and _same_draft(
+                    row, to_addr, subject, body, answering_id)
+                if replace is None and row is None:
                     draft_id = db.execute(
-                        "INSERT INTO email_drafts (company_id, kind, to_addr, subject, body, answering_id, created_at,"
-                        " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                        (company_id, kind, to_addr, subject, body, answering_id, ts, ts)).lastrowid
+                        "INSERT INTO email_drafts (company_id, kind, to_addr, subject, body, answering_id, seen_id,"
+                        " created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (company_id, kind, to_addr, subject, body, answering_id, seen_id, ts, ts)).lastrowid
+                elif same:
+                    draft_id = row["id"]
+                elif (replace is not None and row is not None and row["status"] == "waiting"
+                      and (row["id"], row["version"]) == tuple(replace)):
+                    draft_id = row["id"]
+                    db.execute("UPDATE email_drafts SET to_addr = ?, subject = ?, body = ?, answering_id = ?, seen_id = ?,"
+                               " version = version + 1, updated_at = ? WHERE id = ?",
+                               (to_addr, subject, body, answering_id, seen_id, ts, draft_id))
+                else:
+                    db.execute("COMMIT")
+                    raise DraftConflict(dict(row) if row else None)
                 found = db.execute("SELECT * FROM email_drafts WHERE id = ?", (draft_id,)).fetchone()
                 db.execute("COMMIT")
                 return dict(found)
+            except DraftConflict:
+                raise
             except Exception:
                 db.execute("ROLLBACK")
                 raise
+
+    def draft_claim(self, draft_id: int, version: int, to_addr: str, subject: str, body: str,
+                    answering_id: int | None, seen_id: int | None) -> dict[str, Any] | None:
+        """Take a waiting letter to send it, with the text about to go out (a change made now is kept,
+        so a retry after a failed send sends the changed letter). Only one sender gets it: the one whose
+        update found it still waiting at *version*. None for everyone else."""
+        with self.connect() as db:
+            claimed = db.execute(
+                "UPDATE email_drafts SET status = 'sending', to_addr = ?, subject = ?, body = ?, answering_id = ?,"
+                " seen_id = ?, version = version + 1, updated_at = ? WHERE id = ? AND status = 'waiting' AND version = ?",
+                (to_addr, subject, body, answering_id, seen_id, _now(), draft_id, version)).rowcount
+            return _row(db.execute("SELECT * FROM email_drafts WHERE id = ?", (draft_id,)).fetchone()) if claimed else None
+
+    def draft_release(self, draft_id: int) -> None:
+        """The send of a claimed letter failed and nothing went out: it waits again, as it was claimed."""
+        with self.connect() as db:
+            db.execute("UPDATE email_drafts SET status = 'waiting', updated_at = ? WHERE id = ? AND status = 'sending'",
+                       (_now(), draft_id))
 
     def draft_get(self, draft_id: int) -> dict[str, Any] | None:
         with self.connect() as db:
             return _row(db.execute("SELECT * FROM email_drafts WHERE id = ?", (draft_id,)).fetchone())
 
-    def drafts_waiting(self, company_id: int, kind: str | None = None) -> list[dict[str, Any]]:
-        sql, args = "SELECT * FROM email_drafts WHERE company_id = ? AND status = 'waiting'", [company_id]
+    def drafts_waiting(self, company_id: int, kind: str | None = None,
+                       statuses: tuple[str, ...] = ("waiting",)) -> list[dict[str, Any]]:
+        marks = ", ".join("?" for _ in statuses)
+        sql, args = f"SELECT * FROM email_drafts WHERE company_id = ? AND status IN ({marks})", [company_id, *statuses]
         if kind:
             sql += " AND kind = ?"
             args.append(kind)
@@ -582,15 +644,15 @@ class OpsMixin:
             return [dict(r) for r in db.execute(sql + " ORDER BY id DESC", args).fetchall()]
 
     def draft_close(self, draft_id: int, status: str, *, email_id: int | None = None, note: str | None = None) -> None:
-        """A waiting letter went out (sent, as *email_id*) or will not (dropped, with *note*)."""
+        """A held letter went out (sent, as *email_id*) or will not (dropped, with *note*)."""
         with self.connect() as db:
             db.execute("UPDATE email_drafts SET status = ?, email_id = COALESCE(?, email_id), note = COALESCE(?, note),"
-                       " updated_at = ? WHERE id = ? AND status = 'waiting'", (status, email_id, note, _now(), draft_id))
+                       " updated_at = ? WHERE id = ? AND status IN ('waiting', 'sending')",
+                       (status, email_id, note, _now(), draft_id))
 
-    def drafts_drop_company(self, company_id: int, note: str) -> int:
+    def drafts_drop_company(self, company_id: int, note: str, kind: str | None = None) -> int:
         with self.connect() as db:
-            return db.execute("UPDATE email_drafts SET status = 'dropped', note = ?, updated_at = ?"
-                              " WHERE company_id = ? AND status = 'waiting'", (note, _now(), company_id)).rowcount
+            return drop_drafts(db, company_id, note, kind)
 
     # ---------- work orders ----------
 

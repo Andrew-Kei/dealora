@@ -339,6 +339,156 @@ def test_the_days_cap_holds_the_letter_and_closing_the_company_drops_it(store, c
     assert call("company_get", company="acme-ltd")["drafts"] == []
 
 
+def at_the_same_time(store, monkeypatch, method, *calls):
+    """Run the tool calls in two workers that both finish reading before either reaches *method*."""
+    import threading
+    barrier, original = threading.Barrier(len(calls)), getattr(store, method)
+
+    def waiting(*args, **kwargs):
+        barrier.wait(timeout=5)
+        return original(*args, **kwargs)
+    monkeypatch.setattr(store, method, waiting)
+    results = [None] * len(calls)
+
+    def run(i, kwargs):
+        results[i] = call("email_send", **kwargs)
+    workers = [threading.Thread(target=run, args=(i, kwargs)) for i, kwargs in enumerate(calls)]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join(timeout=10)
+    monkeypatch.setattr(store, method, original)
+    return results
+
+
+def test_a_changed_reply_goes_to_whoever_wrote_last(store, company, mailbox, monkeypatch):
+    first = call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
+    store.receive_email(company["id"], "mary@acme.example", "owner@shop.example", "Re: 合作", "請報價",
+                        in_reply_to=first["email_id"], message_id="<a1@acme.example>")
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    draft = call("email_send", company="acme-ltd", subject="Re: 合作", body="報價如下", kind="reply")["draft"]
+    assert draft["to"] == "mary@acme.example"
+    store.receive_email(company["id"], "bob@acme.example", "owner@shop.example", "Re: 合作", "報價請寄採購部",
+                        in_reply_to=first["email_id"], message_id="<b1@acme.example>",
+                        reply_to="purchasing@acme.example")
+    monkeypatch.setattr(core, "now", lambda: MONDAY)
+    assert "接不上" in call("email_send", company="acme-ltd", draft=draft["id"])["error"]
+    out = call("email_send", company="acme-ltd", draft=draft["id"], subject="Re: 合作", body="採購部您好，報價如下")
+    msg, recipients = mailbox.sent[-1]
+    assert out["sent"] and out["to"] == "purchasing@acme.example" and recipients == ["purchasing@acme.example"]
+    assert msg["In-Reply-To"] == "<b1@acme.example>"
+
+
+def test_a_held_follow_up_is_not_sent_once_they_answered(store, company, mailbox, monkeypatch):
+    first = call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    dropped = call("email_send", company="acme-ltd", subject="Re: 合作", body="想跟進一下", kind="follow_up")["draft"]
+    reply = store.receive_email(company["id"], "mary@acme.example", "owner@shop.example", "Re: 合作", "有興趣",
+                                in_reply_to=first["email_id"])
+    inbox.reply_arrived(store, reply["id"])
+    assert store.draft_get(dropped["id"])["status"] == "dropped"
+    assert call("company_get", company="acme-ltd")["drafts"] == []
+    monkeypatch.setattr(core, "now", lambda: MONDAY)
+    assert "作废" in call("email_send", company="acme-ltd", draft=dropped["id"])["error"] and len(mailbox.sent) == 1
+
+
+def test_a_held_follow_up_is_checked_against_newer_mail_and_out_of_office_is_no_answer(store, company, mailbox,
+                                                                                         monkeypatch):
+    first = call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    draft = call("email_send", company="acme-ltd", subject="Re: 合作", body="想跟進一下", kind="follow_up")["draft"]
+    away = store.receive_email(company["id"], "mary@acme.example", "owner@shop.example", "Out of Office: 合作",
+                               "I am away until Monday.", in_reply_to=first["email_id"],
+                               headers="Auto-Submitted: auto-replied\nSubject: Out of Office: 合作\n")
+    inbox.reply_arrived(store, away["id"], auto=True)
+    assert store.draft_get(draft["id"])["status"] == "waiting"
+    # A real answer the reply event never reached (a pass cut short): the send itself notices it.
+    store.receive_email(company["id"], "mary@acme.example", "owner@shop.example", "Re: 合作", "有興趣",
+                        in_reply_to=first["email_id"])
+    monkeypatch.setattr(core, "now", lambda: MONDAY)
+    assert "接不上" in call("email_send", company="acme-ltd", draft=draft["id"])["error"] and len(mailbox.sent) == 1
+
+
+def test_out_of_office_leaves_a_held_follow_up_sendable(store, company, mailbox, monkeypatch):
+    first = call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    draft = call("email_send", company="acme-ltd", subject="Re: 合作", body="想跟進一下", kind="follow_up")["draft"]
+    away = store.receive_email(company["id"], "mary@acme.example", "owner@shop.example", "Automatic reply: 合作",
+                               "I am away.", in_reply_to=first["email_id"], headers="X-Autoreply: yes\n")
+    inbox.reply_arrived(store, away["id"], auto=True)
+    monkeypatch.setattr(core, "now", lambda: MONDAY)
+    assert call("email_send", company="acme-ltd", draft=draft["id"])["sent"]
+
+
+def test_two_workers_sending_one_draft_send_it_once(store, company, mailbox, monkeypatch):
+    call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    draft = call("email_send", company="acme-ltd", subject="Re: 合作", body="想跟進一下", kind="follow_up")["draft"]
+    monkeypatch.setattr(core, "now", lambda: MONDAY)
+    results = at_the_same_time(store, monkeypatch, "draft_claim",
+                               {"company": "acme-ltd", "draft": draft["id"]}, {"company": "acme-ltd", "draft": draft["id"]})
+    assert sorted(bool(r.get("sent")) for r in results) == [False, True]
+    assert "另一项工作" in next(r["error"] for r in results if not r.get("sent"))
+    assert len(mailbox.sent) == 2                                      # the first email and one follow-up
+    assert store.draft_get(draft["id"])["status"] == "sent"
+
+
+def test_a_correction_whose_send_failed_is_what_a_retry_sends(store, company, mailbox, monkeypatch):
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    wrong = LETTER.replace("拾帧", "帧悦")
+    draft = call("email_send", company="acme-ltd", subject="合作", body=wrong, kind="first")["draft"]
+    monkeypatch.setattr(core, "now", lambda: MONDAY)
+    mailbox.fail = MailError("rejected", "451 4.7.1 Try again later", "smtp")
+    assert "拒收" in call("email_send", company="acme-ltd", draft=draft["id"], subject="合作", body=LETTER)["error"]
+    kept = store.draft_get(draft["id"])
+    assert (kept["status"], kept["body"]) == ("waiting", LETTER)
+    out = call("email_send", company="acme-ltd", draft=draft["id"])
+    assert out["sent"] and mailbox.sent[-1][0].get_content().startswith(LETTER)
+
+
+def test_two_letters_held_at_once_do_not_overwrite_each_other(store, company, mailbox, monkeypatch):
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    results = at_the_same_time(store, monkeypatch, "draft_hold",
+                               {"company": "acme-ltd", "subject": "合作", "body": "版本一", "kind": "first"},
+                               {"company": "acme-ltd", "subject": "合作", "body": "版本二", "kind": "first"})
+    [saved] = [r for r in results if "draft" in r]
+    [refused] = [r for r in results if "draft" not in r]
+    assert "没有存" in refused["error"] and saved["draft"]["body"] in refused["error"]
+    assert store.draft_get(saved["draft"]["id"])["body"] == saved["draft"]["body"]
+
+    # The same letter twice is one letter; two changes to one draft at once: only the first counts.
+    beta = store.add_company("Beta Co", stage="researched", contact_email="hi@beta.example")
+    same = at_the_same_time(store, monkeypatch, "draft_hold",
+                            *[{"company": beta["slug"], "subject": "合作", "body": "您好", "kind": "first"}] * 2)
+    assert same[0]["draft"]["id"] == same[1]["draft"]["id"]
+    changes = at_the_same_time(store, monkeypatch, "draft_hold",
+                               {"company": beta["slug"], "draft": same[0]["draft"]["id"], "subject": "合作", "body": "改一"},
+                               {"company": beta["slug"], "draft": same[0]["draft"]["id"], "subject": "合作", "body": "改二"})
+    [kept] = [r["draft"]["body"] for r in changes if "draft" in r]
+    assert store.draft_get(same[0]["draft"]["id"])["body"] == kept
+
+
+def test_a_bare_call_sends_nothing(store, company, mailbox, monkeypatch):
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    draft = call("email_send", company="acme-ltd", subject="合作", body=LETTER, kind="first")["draft"]
+    monkeypatch.setattr(core, "now", lambda: MONDAY)
+    assert "kind、subject、body" in call("email_send", company="acme-ltd")["error"]
+    assert "kind、subject、body" in call("email_send", company="acme-ltd", kind="first")["error"]
+    assert "kind、subject、body" in call("email_send", company="acme-ltd", subject="合作", body=LETTER)["error"]
+    assert not mailbox.sent and store.draft_get(draft["id"])["status"] == "waiting"
+
+
+def test_unsubscribing_drops_held_letters(store, company, mailbox, monkeypatch):
+    first = call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    draft = call("email_send", company="acme-ltd", subject="Re: 合作", body="想跟進一下", kind="follow_up")["draft"]
+    stop = store.receive_email(company["id"], "mary@acme.example", "owner@shop.example", "Re: 合作", "請別再發了",
+                               in_reply_to=first["email_id"])
+    call("email_mark_handled", email_id=stop["id"], intent="unsubscribe")
+    assert store.draft_get(draft["id"])["status"] == "dropped"
+    assert call("company_get", company="acme-ltd")["drafts"] == []
+
+
 def test_no_mailbox_yet(store, company, mailbox, monkeypatch):
     monkeypatch.setattr(mailer, "account", lambda: None)
     assert "dealora mail" in call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")["error"]
