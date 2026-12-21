@@ -113,9 +113,12 @@ def company_update(args: dict, **kwargs: Any) -> str:
     fields = {k: v if k == "notes_path" else real_line_breaks(v)          # a path is not prose
               for k, v in args.items() if k != "company"}
     if "do_not_contact" in fields:
-        fields["do_not_contact"] = 1 if fields["do_not_contact"] else 0
+        # A missing or malformed flag must never turn an opt-out into permission to write.
+        if not isinstance(fields["do_not_contact"], bool):
+            raise ValueError("do_not_contact 只能填 true 或 false；不改请省略这个字段")
+        fields["do_not_contact"] = int(fields["do_not_contact"])
     closing = fields.get("stage") == "closed"
-    if closing and not (fields.get("close_reason") or company.get("close_reason")):
+    if fields.get("stage", company["stage"]) == "closed" and not fields.get("close_reason", company["close_reason"]):
         raise ValueError("结案必须写 close_reason：为什么不再跟这家公司")
     s = store()
     record = s.update_company(company["id"], **fields)
@@ -380,7 +383,7 @@ def email_send(args: dict, **kwargs: Any) -> str:
         company_id=company["id"], kind="follow_up", skill="follow-up", created_by="system",
     )
     updates: dict[str, Any] = {"next_action": f"等回复；{note}", "next_action_at": reminder["due_at"]}
-    if kind == "first" and company["stage"] in ("new", "researched", "needs_contact"):
+    if kind == "first" and company["stage"] in (None, "new", "researched", "needs_contact"):
         updates["stage"] = "emailed"
     s.update_company(company["id"], **updates)
     return json_out(sent=True, email_id=email["id"], to=to,
@@ -433,7 +436,7 @@ def email_mark_handled(args: dict, **kwargs: Any) -> str:
         updates["stage"] = "demo_booked"
     elif intent == "auto_reply":
         pass                    # nobody answered yet: the company stays where it was, the follow-up stands
-    elif company["stage"] in ("emailed", "new", "researched", "needs_contact"):
+    elif company["stage"] in (None, "emailed", "new", "researched", "needs_contact"):
         updates["stage"] = "replied"
     record = s.update_company(company["id"], **updates)
     cancelled = 0
@@ -699,17 +702,11 @@ def answer_later(args: dict, **kwargs: Any) -> str:
         raise ValueError("question 必填：老板问了什么")
     s = store()
     turn = s.turn_running()
-    row = s.boss_question_add(
-        question,
-        context=_text(args, "doing") or None,
-        source="tool",
-        turn_id=turn["turn_id"] if turn else None
-    )
-    out: dict[str, Any] = {
-        "question_id": row["id"],
-        "next": NEXT_ANSWER_LATER
-    }
-    return json_out(**out)
+    row = s.boss_question_add(question, context=_text(args, "doing") or None, source="tool",
+                              turn_id=turn["turn_id"] if turn else None)
+    return json_out(question_id=row["id"], next=NEXT_ANSWER_LATER)
+
+
 # ---------------------------------------------------------------- work orders (jobs handed to sub-agents)
 
 def _short(text: str | None, limit: int = 80) -> str:

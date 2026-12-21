@@ -51,7 +51,7 @@ COMPANY_ADD = {
 COMPANY_UPDATE = {
     "name": "company_update",
     "description": (
-        "更新客户库里一家公司的资料：阶段、是否合适、需求、依据、联系人、笔记路径、结案原因。只改你传的字段，文本字段传空字符串可以清空已有内容。"
+        "更新客户库里一家公司的资料。省略的字段保持不变。阶段、是否合适和文本字段传 null 可以清空，文本字段也可以传空字符串。"
         "返回更新后的记录。把阶段改成 closed 必须写 close_reason，系统会同时取消这家公司还没做完的日程。"
     ),
     "parameters": {
@@ -60,18 +60,18 @@ COMPANY_UPDATE = {
             "company": _COMPANY_REF,
             "stage": {"type": ["string", "null"], "enum": [*_STAGES, None], "description": "阶段：" + _STAGE_HELP},
             "fit": {"type": ["string", "null"], "enum": ["yes", "no", "unsure", None], "description": "是不是合适的客户。"},
-            "need": {"type": "string", "description": "一句话：它为什么可能缺客户。"},
-            "evidence": {"type": "string", "description": "依据，带来源网址。"},
-            "industry": {"type": "string"},
-            "location": {"type": "string"},
+            "need": {"type": ["string", "null"], "description": "一句话：它为什么可能缺客户。"},
+            "evidence": {"type": ["string", "null"], "description": "依据，带来源网址。"},
+            "industry": {"type": ["string", "null"]},
+            "location": {"type": ["string", "null"]},
             "website": {"type": ["string", "null"]},
-            "contact_name": {"type": "string"},
-            "contact_role": {"type": "string"},
-            "contact_email": {"type": "string"},
-            "contact_source": {"type": "string", "description": "公开登出这个联系方式的网址。"},
+            "contact_name": {"type": ["string", "null"]},
+            "contact_role": {"type": ["string", "null"]},
+            "contact_email": {"type": ["string", "null"]},
+            "contact_source": {"type": ["string", "null"], "description": "公开登出这个联系方式的网址。"},
             "contact_attempts": {"type": "integer", "description": "已经找过几次联系方式。"},
-            "notes_path": {"type": "string", "description": "这家公司调研笔记文件的路径。笔记就写在 company_add / company_get 返回的 notes_file 那个路径，写完把同一个路径填到这里。"},
-            "close_reason": {"type": "string", "description": "结案原因。"},
+            "notes_path": {"type": ["string", "null"], "description": "这家公司调研笔记文件的路径。笔记就写在 company_add / company_get 返回的 notes_file 那个路径，写完把同一个路径填到这里。"},
+            "close_reason": {"type": ["string", "null"], "description": "结案原因。已结案时必须保留。"},
             "do_not_contact": {"type": "boolean", "description": "对方要求不再联系时设为 true。"},
         },
         "required": ["company"],

@@ -366,7 +366,7 @@ Of her and her helpers, only she talks to the boss ([`tools.py`](../plugin/dealo
 - **Pause.** `/pause` on the phone, or `dealora pause`, records when. While she is paused, `email_send` refuses, no new
   helper starts (`continue` included), and only the boss's own messages and follow-ups are fed to her, so she still
   answers the boss. `/resume` or `dealora resume` lets her carry on.
-- **Deferred questions.** `answer_later` records the boss's question (one per turn). If she answered an interjection
+- **Deferred questions.** Each `answer_later` call records a separate question, even in the same turn. If she answered an interjection
   with a deferral ("稍等", "做完回你" and similar Chinese phrases) without calling it, the turn-end hook records it for
   her. At turn end every open question without an event gets a `boss_followup`.
 - **Interjections.** Setup sets the runtime's `display.busy_input_mode` to `steer`: what the boss types while she

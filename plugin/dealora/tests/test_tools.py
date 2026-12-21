@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 import pytest
 
 import dealora
-from dealora import core, schemas, tools
+from dealora import core, hooks, inbox, schemas, tools
 from dealora.clock import TZ
 
 NOW = datetime(2026, 12, 3, 10, 0, tzinfo=TZ)          # a Thursday morning in Hong Kong
@@ -319,16 +319,45 @@ def test_meeting_agreed_books_the_demo_and_other_intents_mark_replied(store, com
 # ---------- companies ----------
 
 def test_company_update_can_clear_nullable_text_field(store, company):
-    call("company_update", company="acme-ltd", website=None)
+    call("company_update", company="acme-ltd", website=None, contact_email=None)
 
     saved = store.get_company(company["id"])
-    assert saved["website"] is None
+    assert saved["website"] is None and saved["contact_email"] is None
+    assert saved["stage"] == "researched"
+
 
 def test_company_update_can_clear_fit(store, company):
+    assert call("company_update", company="acme-ltd", fit="yes")["company"]["fit"] == "yes"
     call("company_update", company="acme-ltd", fit=None)
 
     saved = store.get_company(company["id"])
     assert saved["fit"] is None
+
+
+@pytest.mark.parametrize("bad_flag", [None, "", 0, "false"])
+def test_invalid_contact_flag_cannot_undo_an_unsubscribe(store, company, mailbox, bad_flag):
+    stop = store.receive_email(company["id"], "buyer@acme.example", "owner@shop.example", "Stop", "Unsubscribe")
+    call("email_mark_handled", email_id=stop["id"], intent="unsubscribe")
+    update = call("company_update", company="acme-ltd", website=None, do_not_contact=bad_flag)
+    assert "error" in update
+    saved = store.get_company(company["id"])
+    assert saved["do_not_contact"] == 1 and saved["website"] == company["website"]
+    assert "error" in first_email() and not mailbox.sent
+
+
+def test_a_cleared_stage_tracks_the_next_email_and_reply(store, company):
+    assert call("company_update", company="acme-ltd", stage=None)["company"]["stage"] is None
+    assert "null" not in call("company_list")["counts"]
+    assert first_email()["sent"]
+    assert store.get_company(company["id"])["stage"] == "emailed"
+    reply = store.receive_email(company["id"], "buyer@acme.example", "owner@shop.example", "Re: Hi", "Prices?")
+    call("company_update", company="acme-ltd", stage=None)
+    inbox.reply_arrived(store, reply["id"])
+    assert store.get_company(company["id"])["stage"] == "replied"
+    call("company_update", company="acme-ltd", stage=None)
+    call("email_mark_handled", email_id=reply["id"], intent="price")
+    assert store.stage_counts()["replied"] == 1
+
 
 def test_closing_a_company_cancels_its_reminders(store, company):
     call("agenda_add", title="给 Acme 找联系人", in_hours=3, company="acme-ltd")
@@ -342,6 +371,7 @@ def test_closing_a_company_cancels_its_reminders(store, company):
 
     out = call("company_update", company="acme-ltd", stage="closed", close_reason="不是目标客户")
     assert out["company"]["stage"] == "closed" and out["agenda_cancelled"] == 1
+    assert "error" in call("company_update", company="acme-ltd", close_reason=None)
     assert store.agenda_list(company_id=company["id"]) == []
     cancelled = store.agenda_list(status="cancelled", company_id=company["id"])
     assert len(cancelled) == 2 and "公司已结案" in cancelled[0]["note"]
@@ -415,11 +445,17 @@ def test_answer_later_records_the_question_against_the_running_turn(store):
     assert (question["question"], question["context"], question["source"], question["turn_id"]) == \
         ("这周发了多少封首信？", "在处理 Acme 的回信", "tool", "turn-7")
 
-    second = call("answer_later", question="另外，Acme 回了吗？")          # the store keeps one per turn
-    assert second["question_id"] == question["id"] and "这周发了多少封首信？" in second["note"]
-    assert len(store.boss_questions_open()) == 1
+    second = call("answer_later", question="另外，Acme 回了吗？")
+    assert second["question_id"] != question["id"] and "note" not in second
+    hooks.on_session_end(session_id="s", turn_id="turn-7", completed=True)
+    first, other = store.boss_questions_open()
+    assert first["turn_id"] == other["turn_id"] == "turn-7"
+    assert other["id"] == second["question_id"] and other["question"] == "另外，Acme 回了吗？"
+    assert first["inbox_id"] != other["inbox_id"]
+    assert inbox.settle(store, first["inbox_id"])
+    assert store.boss_questions_open() == [other]
+    assert inbox.settle(store, other["inbox_id"]) and not store.boss_questions_open()
 
-    store.turn_end("turn-7", outcome="completed")
     third = call("answer_later", question="没有在跑的一轮也能记")
     assert third["question_id"] != question["id"] and "note" not in third
     assert store.boss_questions_open()[-1]["turn_id"] is None

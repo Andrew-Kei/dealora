@@ -141,7 +141,7 @@ def reply_arrived(store: Store, email_id: int, auto: bool = False) -> dict[str, 
     if not auto:
         cancelled = store.agenda_cancel_company(company["id"], kind="follow_up", reason="对方已回信")
         store.drafts_drop_company(company["id"], "对方已回信，这封跟进不用再发", kind="follow_up")
-        if company["stage"] in ("emailed", "researched", "needs_contact", "new"):
+        if company["stage"] in (None, "emailed", "researched", "needs_contact", "new"):
             store.update_company(company["id"], stage="replied")
     sender = f"{email['from_name']} <{email['from_addr']}>" if email.get("from_name") else email["from_addr"]
     extra = []
@@ -176,7 +176,7 @@ def bounced(store: Store, company: dict[str, Any], email: dict[str, Any], addres
     updates: dict[str, Any] = {"contact_attempts": int(fresh.get("contact_attempts") or 0) + 1}
     if (fresh.get("contact_email") or "").strip().lower() == address:
         updates["contact_email"] = ""
-    if fresh["stage"] in ("new", "researched", "emailed"):
+    if fresh["stage"] in (None, "new", "researched", "emailed"):
         updates["stage"] = "needs_contact"
     updates.update(next_action="找新的联系方式（上一个地址退信了）", next_action_at="")
     store.update_company(company["id"], **updates)

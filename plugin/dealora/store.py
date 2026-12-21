@@ -371,6 +371,9 @@ class Store(OpsMixin):
 
     def update_company(self, ref: int | str, **fields: Any) -> dict[str, Any]:
         cols = {k: v for k, v in fields.items() if k in _COMPANY_FIELDS}
+        for key in ("slug", "name", "contact_attempts", "do_not_contact"):
+            if key in cols and cols[key] is None:
+                raise ValueError(f"{key} cannot be cleared")
         if "stage" in cols:
             _check_stage(cols["stage"])
         with self.connect() as db:
@@ -418,7 +421,7 @@ class Store(OpsMixin):
 
     def stage_counts(self) -> dict[str, int]:
         with self.connect() as db:
-            rows = db.execute("SELECT stage, COUNT(*) AS n FROM companies GROUP BY stage").fetchall()
+            rows = db.execute("SELECT stage, COUNT(*) AS n FROM companies WHERE stage IS NOT NULL GROUP BY stage").fetchall()
         counts = {s: 0 for s in STAGES}
         counts.update({r["stage"]: r["n"] for r in rows})
         return counts
