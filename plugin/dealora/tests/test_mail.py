@@ -3,6 +3,7 @@ mail sync does with what arrives (replies, automatic replies, bounces, the owner
 
 import json
 import os
+import smtplib
 from datetime import datetime
 from email.message import EmailMessage
 
@@ -11,6 +12,7 @@ import pytest
 from dealora import core, inbox, mailer, tools
 from dealora.clock import TZ
 from dealora.mail import MailError, allowed, client, message, providers, read_env_file, signature_text, write_env_value
+from dealora.mail.client import send as smtp_send
 from dealora.mail.sync import MailSync
 
 NOW = datetime(2026, 12, 3, 10, 0, tzinfo=TZ)          # a Thursday morning in Hong Kong
@@ -315,6 +317,68 @@ def test_the_same_letter_given_again_goes_out_and_a_named_draft_can_be_changed(s
     assert store.draft_get(beta_draft["id"])["note"] == "发出前改过"
 
 
+@pytest.mark.parametrize("contact", ["purchasing@acme.example", None])
+def test_a_draft_requires_a_confirmed_address_when_the_contact_changes(store, company, mailbox, monkeypatch, contact):
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    letter = dict(company="acme-ltd", subject="合作", body=LETTER, kind="first")
+    draft = call("email_send", **letter)["draft"]
+    call("company_update", company="acme-ltd", contact_email=contact)
+    monkeypatch.setattr(core, "now", lambda: MONDAY)
+    assert "收件地址" in call("email_send", **letter)["error"]
+    assert "收件地址" in call("email_send", company="acme-ltd", draft=draft["id"])["error"]
+    assert not mailbox.sent and store.draft_get(draft["id"])["status"] == "waiting"
+    address = contact or "new@acme.example"
+    assert call("email_send", company="acme-ltd", draft=draft["id"], to=address)["sent"]
+    [(msg, recipients)] = mailbox.sent
+    assert recipients == [address] and msg.get_content().startswith(LETTER)
+
+
+def test_an_explicit_draft_recipient_does_not_become_the_default_for_new_mail(company, mailbox, monkeypatch):
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    letter = dict(company="acme-ltd", subject="合作", body=LETTER, kind="first")
+    draft = call("email_send", **letter, to="mary@acme.example")["draft"]
+    monkeypatch.setattr(core, "now", lambda: MONDAY)
+    assert "error" in call("email_send", **letter) and not mailbox.sent
+    assert call("email_send", company="acme-ltd", draft=draft["id"])["to"] == "mary@acme.example"
+
+
+def test_a_multiline_subject_cannot_lock_a_draft(store, company, mailbox, monkeypatch):
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    letter = dict(company="acme-ltd", body=LETTER, kind="first")
+    assert "一行" in call("email_send", **letter, subject="合作\n提案")["error"]
+    assert not store.drafts_waiting(company["id"])
+    draft = call("email_send", **letter, subject="合作")["draft"]
+    monkeypatch.setattr(core, "now", lambda: MONDAY)
+    assert "一行" in call("email_send", **letter, draft=draft["id"], subject="新\r\n标题")["error"]
+    assert not mailbox.sent and store.draft_get(draft["id"])["status"] == "waiting"
+    assert call("email_send", **letter, draft=draft["id"], subject="新标题")["sent"]
+    assert mailbox.sent[0][0]["Subject"] == "新标题"
+
+
+def test_a_legacy_multiline_subject_can_be_corrected_outside_hours(store, company, mailbox, monkeypatch):
+    draft = store.draft_hold(company["id"], "first", company["contact_email"], "A\nB", LETTER, None, None)
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    fixed = call("email_send", company="acme-ltd", draft=draft["id"], subject="A B", body=LETTER)
+    assert fixed["draft"]["subject"] == "A B"
+    monkeypatch.setattr(core, "now", lambda: MONDAY)
+    assert call("email_send", company="acme-ltd", draft=draft["id"])["sent"]
+    assert mailbox.sent[0][0]["Subject"] == "A B"
+
+
+def test_an_automatic_notice_cannot_redirect_a_held_reply(store, company, mailbox, monkeypatch):
+    customer = store.receive_email(company["id"], "buyer@acme.example", "owner@shop.example", "Prices?", "Quote",
+                                   message_id="<buyer@acme.example>", reply_to="purchasing@acme.example")
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    draft = call("email_send", company="acme-ltd", subject="Re: Prices?", body="Offer", kind="reply")["draft"]
+    away = store.receive_email(company["id"], "no-reply@acme.example", "owner@shop.example", "Re: Prices?", "Away",
+                               message_id="<auto@acme.example>", headers="Auto-Submitted: auto-replied\n")
+    inbox.reply_arrived(store, away["id"], auto=True)
+    monkeypatch.setattr(core, "now", lambda: MONDAY)
+    assert call("email_send", company="acme-ltd", draft=draft["id"])["sent"]
+    [(msg, recipients)] = mailbox.sent
+    assert recipients == [customer["reply_to"]] and msg["In-Reply-To"] == customer["message_id"]
+
+
 def test_a_held_reply_that_new_mail_overtook_is_not_sent_as_it_was(store, company, mailbox, monkeypatch):
     first = call("email_send", company="acme-ltd", subject="合作", body="您好", kind="first")
     store.receive_email(company["id"], "mary@acme.example", "owner@shop.example", "Re: 合作", "請報價",
@@ -530,6 +594,63 @@ def server(monkeypatch):
 
 def sync(store, mailbox):
     return MailSync(store, lambda: mailbox.account, core.setting, inbox, lambda: "2026-12-03T10:00:00+08:00")
+
+
+@pytest.mark.parametrize("error", [TimeoutError("lost reply"), smtplib.SMTPServerDisconnected("lost connection")])
+def test_lost_smtp_confirmation_waits_for_the_sent_copy(store, company, mailbox, server, monkeypatch, error):
+    class LostConfirmation:
+        def send_message(self, msg, from_addr, to_addrs):
+            mailbox.sent.append((msg, to_addrs))
+            raise error
+
+        def quit(self):
+            pass
+
+    sync(store, mailbox).run_once()
+    monkeypatch.setattr(client, "_smtp", lambda account: LostConfirmation())
+    monkeypatch.setattr(client, "send", smtp_send)
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    letter = dict(company="acme-ltd", subject="合作", body=LETTER, kind="first")
+    draft = call("email_send", **letter)["draft"]
+    monkeypatch.setattr(core, "now", lambda: MONDAY)
+    result = call("email_send", company="acme-ltd", draft=draft["id"])
+    assert "不要重发" in result["error"] and result["status"] == "sending"
+    assert store.agenda_list(company_id=company["id"]) == []
+    assert store.draft_get(draft["id"])["email_id"] == result["email_id"]
+    assert "error" in call("email_send", company="acme-ltd", draft=draft["id"])
+    assert "error" in call("email_send", **letter)
+    assert "error" in call("email_send", company="acme-ltd", subject="Re", body=LETTER, kind="follow_up")
+    [(msg, recipients)] = mailbox.sent
+    server.put("Sent Messages", raw(mailbox.account.address, "other@acme.example", "Other", "Hi",
+                                    message_id=msg["Message-ID"]))
+    sync(store, mailbox).run_once()
+    assert store.get_email(result["email_id"])["status"] == "sending"
+    server.put("Sent Messages", msg.as_bytes())
+    assert sync(store, mailbox).run_once()["owner"] == 0
+    [sent] = store.thread(company["id"])
+    assert sent["status"] == "sent" and sent["error"] is None
+    assert store.draft_get(draft["id"])["status"] == "sent"
+    assert store.get_company(company["id"])["stage"] == "emailed"
+    assert [item["kind"] for item in store.agenda_list(company_id=company["id"])] == ["follow_up"]
+    assert "已经发出" in call("email_send", company="acme-ltd", draft=draft["id"])["error"]
+    assert len(mailbox.sent) == 1
+
+
+def test_timeout_before_smtp_login_allows_a_retry(store, company, mailbox, monkeypatch):
+    def offline(account):
+        raise TimeoutError("not connected")
+
+    monkeypatch.setattr(core, "now", lambda: SATURDAY)
+    draft = call("email_send", company="acme-ltd", kind="first", subject="合作", body=LETTER)["draft"]
+    monkeypatch.setattr(core, "now", lambda: MONDAY)
+    with monkeypatch.context() as smtp:
+        smtp.setattr(client, "_smtp", offline)
+        smtp.setattr(client, "send", smtp_send)
+        assert "error" in call("email_send", company="acme-ltd", draft=draft["id"])
+    assert not mailbox.sent and store.draft_get(draft["id"])["status"] == "waiting"
+    assert store.draft_get(draft["id"])["email_id"] is None
+    assert call("email_send", company="acme-ltd", draft=draft["id"])["sent"]
+    assert len(mailbox.sent) == 1
 
 
 def test_the_first_look_starts_from_now_and_replies_after_that_are_read(store, company, mailbox, server):

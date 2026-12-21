@@ -191,6 +191,22 @@ def bounced(store: Store, company: dict[str, Any], email: dict[str, Any], addres
                company_id=company["id"], payload={"email_id": email["id"], "address": address})
 
 
+def sent_confirmed(store: Store, email: dict[str, Any]) -> None:
+    """A late confirmation must not restart a chase that a reply or a newer send superseded."""
+    from .mail.message import stored_is_automatic
+    from .tools import schedule_follow_up
+    company = store.get_company(email["company_id"])
+    earlier = []
+    for item in store.thread(company["id"]):
+        if item["kind"] == "bounce" or item["status"] == "failed":
+            continue
+        if item["id"] > email["id"] and (item["direction"] == "out" or not stored_is_automatic(item)):
+            return
+        if item["direction"] == "out" and item["id"] < email["id"]:
+            earlier.append(item)
+    schedule_follow_up(store, company, email, earlier)
+
+
 def owner_mail(store: Store, company: dict[str, Any], email: dict[str, Any]) -> dict[str, Any]:
     """The owner wrote to a prospect from their own mail program. She did not send it, so she must
     know: not answer the same thing again, and keep the company's record and next step right."""

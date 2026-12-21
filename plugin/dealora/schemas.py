@@ -106,10 +106,11 @@ EMAIL_SEND = {
     "name": "email_send",
     "description": (
         "给一家公司的联系人发邮件：从老板的邮箱、以老板的名义发出，系统在信末加上老板的签名。kind：first 是第一次联系，"
-        "每家公司只能发一封；follow_up 是对方没回、再跟进（接在你上一封信的线程里）；reply 是回复对方最新的来信，每封来信只能回一次"
+        "每家公司只能发一封；follow_up 是对方没回、再跟进（接在你上一封信的线程里）；reply 是回复对方最新的非自动来信，每封来信只能回一次"
         "（回过以后还要补发，用 follow_up）。只在工作日 9:00–18:00（你的时区）发，第一封每天有上限，跟进和回信不算。"
         "发出后系统会自动排一条“到期没回就跟进”的日程，对方回信时自动取消，不用自己再排。公司要求过不再联系、地址退过信、"
-        "重复发送时会被拒绝；邮件服务器拒收或连不上时也会说明原因，那封不算发过。返回邮件编号（email_id）和自动排的跟进日程（follow_up）。"
+        "重复发送时会被拒绝。服务器明确拒收或没连上时可在解决问题后重试。发送结果未确认时不要重发，先核对已发送记录。"
+        "发出后返回邮件编号（email_id）和自动排的跟进日程（follow_up）。"
         "现在不能发（不在工作时间、首封到了上限）的信，系统会原样存成草稿并返回草稿编号；到时用 draft 原样发出，不要重写。"
         "要么填 draft 发存好的草稿，要么把 kind、subject、body 都填上发一封新信。"
     ),
@@ -117,13 +118,13 @@ EMAIL_SEND = {
         "type": "object",
         "properties": {
             "company": _COMPANY_REF,
-            "subject": {"type": "string", "description": "邮件主题。发存好的草稿时不填。"},
+            "subject": {"type": "string", "description": "邮件主题，只写一行。发存好的草稿时不填。"},
             "body": {"type": "string", "description": "纯文本正文，用老板的口吻写；不写落款和签名，系统会加上老板的签名。发存好的草稿时不填。"},
             "kind": {"type": "string", "enum": ["first", "follow_up", "reply"], "description": "不发草稿时必填。"},
             "to": {"type": "string", "description": "收件地址，只填一个；不写的话，回信回给对方指定的回复地址或发件人，其他用这家公司的 contact_email。"},
             "draft": {"type": "integer", "description": (
                 "发出一封存好的草稿（编号见 company_get 的 drafts）：只填 company 和 draft，存好的主题、正文、收件人原样发出。"
-                "确实要改时才同时填改好的 subject、body。")},
+                "联系邮箱变过时，先核实地址，再填 to 确认收件人。确实要改信时才同时填改好的 subject、body。")},
         },
         "required": ["company"],
     },

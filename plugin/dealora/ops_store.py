@@ -21,7 +21,7 @@ from datetime import datetime, timedelta
 from typing import Any, Iterable
 
 from .clock import TZ
-from .text import same_letter
+from .text import same_letter, same_subject
 
 OPS_SCHEMA = """
 CREATE TABLE IF NOT EXISTS inbox (
@@ -160,6 +160,7 @@ CREATE TABLE IF NOT EXISTS email_drafts (
     company_id   INTEGER NOT NULL REFERENCES companies(id),
     kind         TEXT NOT NULL,         -- first / follow_up / reply
     to_addr      TEXT NOT NULL,
+    uses_contact INTEGER NOT NULL DEFAULT 1,   -- recheck a first email or follow-up against the company's contact
     subject      TEXT NOT NULL,
     body         TEXT NOT NULL,
     answering_id INTEGER,               -- the email it continues (reply, follow_up) when it was written
@@ -188,6 +189,7 @@ CREATE TABLE IF NOT EXISTS spend_days (
 # Columns added after a table first shipped: created on a fresh database by the schema above,
 # added to an existing one by ensure_columns().
 ADDED_COLUMNS: dict[str, dict[str, str]] = {
+    "email_drafts": {"uses_contact": "INTEGER NOT NULL DEFAULT 1"},
     "work_orders": {"title": "TEXT", "reason": "TEXT"},
     "decisions": {"recommendation": "TEXT", "deadline": "TEXT", "default_action": "TEXT",
                   "expired_event": "INTEGER"},
@@ -227,7 +229,7 @@ class DraftConflict(Exception):
 
 def _same_draft(row: Any, to_addr: str, subject: str, body: str, answering_id: int | None) -> bool:
     return (row["to_addr"] == to_addr and row["answering_id"] == answering_id
-            and same_letter(row["subject"], subject) and same_letter(row["body"], body))
+            and same_subject(row["subject"], subject) and same_letter(row["body"], body))
 
 
 def drop_drafts(db: sqlite3.Connection, company_id: int, note: str, kind: str | None = None) -> int:
@@ -571,7 +573,7 @@ class OpsMixin:
 
     def draft_hold(self, company_id: int, kind: str, to_addr: str, subject: str, body: str,
                    answering_id: int | None, seen_id: int | None, *,
-                   replace: tuple[int, int] | None = None) -> dict[str, Any]:
+                   replace: tuple[int, int] | None = None, uses_contact: bool = True) -> dict[str, Any]:
         """Keep a letter that cannot go out yet. A company has at most one held letter of each kind.
         Without *replace*, the same letter again returns the one held, and a different one raises
         DraftConflict. With *replace* (draft id, version read before), the held letter's text is changed,
@@ -589,16 +591,16 @@ class OpsMixin:
                 if replace is None and row is None:
                     draft_id = db.execute(
                         "INSERT INTO email_drafts (company_id, kind, to_addr, subject, body, answering_id, seen_id,"
-                        " created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        (company_id, kind, to_addr, subject, body, answering_id, seen_id, ts, ts)).lastrowid
+                        " uses_contact, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (company_id, kind, to_addr, subject, body, answering_id, seen_id, uses_contact, ts, ts)).lastrowid
                 elif same:
                     draft_id = row["id"]
                 elif (replace is not None and row is not None and row["status"] == "waiting"
                       and (row["id"], row["version"]) == tuple(replace)):
                     draft_id = row["id"]
                     db.execute("UPDATE email_drafts SET to_addr = ?, subject = ?, body = ?, answering_id = ?, seen_id = ?,"
-                               " version = version + 1, updated_at = ? WHERE id = ?",
-                               (to_addr, subject, body, answering_id, seen_id, ts, draft_id))
+                               " uses_contact = ?, version = version + 1, updated_at = ? WHERE id = ?",
+                               (to_addr, subject, body, answering_id, seen_id, uses_contact, ts, draft_id))
                 else:
                     db.execute("COMMIT")
                     raise DraftConflict(dict(row) if row else None)
@@ -612,21 +614,23 @@ class OpsMixin:
                 raise
 
     def draft_claim(self, draft_id: int, version: int, to_addr: str, subject: str, body: str,
-                    answering_id: int | None, seen_id: int | None) -> dict[str, Any] | None:
+                    answering_id: int | None, seen_id: int | None, *, uses_contact: bool = True) -> dict[str, Any] | None:
         """Take a waiting letter to send it, with the text about to go out (a change made now is kept,
         so a retry after a failed send sends the changed letter). Only one sender gets it: the one whose
         update found it still waiting at *version*. None for everyone else."""
         with self.connect() as db:
             claimed = db.execute(
                 "UPDATE email_drafts SET status = 'sending', to_addr = ?, subject = ?, body = ?, answering_id = ?,"
-                " seen_id = ?, version = version + 1, updated_at = ? WHERE id = ? AND status = 'waiting' AND version = ?",
-                (to_addr, subject, body, answering_id, seen_id, _now(), draft_id, version)).rowcount
+                " seen_id = ?, uses_contact = ?, version = version + 1, updated_at = ?"
+                " WHERE id = ? AND status = 'waiting' AND version = ?",
+                (to_addr, subject, body, answering_id, seen_id, uses_contact, _now(), draft_id, version)).rowcount
             return _row(db.execute("SELECT * FROM email_drafts WHERE id = ?", (draft_id,)).fetchone()) if claimed else None
 
     def draft_release(self, draft_id: int) -> None:
         """The send of a claimed letter failed and nothing went out: it waits again, as it was claimed."""
         with self.connect() as db:
-            db.execute("UPDATE email_drafts SET status = 'waiting', updated_at = ? WHERE id = ? AND status = 'sending'",
+            db.execute("UPDATE email_drafts SET status = 'waiting', email_id = NULL, updated_at = ?"
+                       " WHERE id = ? AND status = 'sending'",
                        (_now(), draft_id))
 
     def draft_get(self, draft_id: int) -> dict[str, Any] | None:

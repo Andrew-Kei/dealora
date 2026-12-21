@@ -22,3 +22,8 @@ def real_line_breaks(value: Any) -> Any:
 def same_letter(a: str | None, b: str | None) -> bool:
     """The same text of a letter, give or take spaces and line breaks."""
     return " ".join((a or "").split()) == " ".join((b or "").split())
+
+
+def same_subject(saved: str, proposed: str) -> bool:
+    """A one-line correction must replace a legacy multiline header even if its words match."""
+    return "\r" not in saved and "\n" not in saved and same_letter(saved, proposed)

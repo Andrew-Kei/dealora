@@ -255,9 +255,13 @@ saying so when the owner sent it. An email that failed to go out does not count,
 so a company can get one at a new address. `do_not_contact` is checked in the same transaction. Follow-ups are not
 deduplicated, and the owner's own emails, recorded from the sent folder, are not checked.
 
-The row is written as `sending` before the message goes to the SMTP server, then becomes `sent`, or `failed` with the
-error. A `sending` row counts as sent, so a crash in the middle of a send never leads to a second one; nothing later
-settles such a row.
+The row starts as `sending` before SMTP submission. A successful submission changes it to `sent`. A connection failure
+before submission or an explicit refusal changes it to `failed` and releases the draft for a retry. Losing the
+connection during submission can also mean the server accepted the message and its confirmation was lost. In that
+case the email and its draft stay `sending` and count against the duplicate guard. The employee is told to check
+Sent before doing anything else. The plugin only appends a Sent copy after SMTP success. If the mailbox itself
+supplies a copy with the same Message-ID, sender and recipient, mail sync marks both the email and the draft
+`sent`. Without that evidence, a timeout alone never releases the draft.
 
 ## 5. Work orders and the Job Governor
 
@@ -428,13 +432,15 @@ to 18:00 on her clock, and holds for replies too), or for a first email past `da
 limit off) since local midnight, the letter is not sent but held word for word in `email_drafts`, and she is given its
 number. A company holds at most one letter of each kind: the same letter again is the same draft, and a different one
 is refused, with the held one shown, also when two are saved at once (the check is made inside the write). Later she
-sends the draft by its number alone, and the stored subject, body and recipient go out as they are. Naming the draft
+sends the draft by its number alone, and the stored subject, body and recipient go out as they are. A change to
+the contact address used for a draft requires an explicit, verified `to` with the draft number. A new submission
+without a draft number resolves its own recipient before comparison. Subjects must fit on one line. Naming the draft
 with new text is how she changes it on purpose; a change is made only to the version she read. A held letter is
 overtaken when the email it continues is no longer the latest one (a newer reply, her own or the owner's newer email),
 or when someone wrote in since, not automatically (an out-of-office reply leaves it as it was); it goes only once she
-gives its whole text again, and then a reply goes to whoever wrote last unless she names the address. Before anything
+gives its whole text again, and then a reply goes to the last human sender unless she names the address. Before anything
 is sent, the draft is claimed (`waiting` to `sending`, at the version read): of two senders at once only one sends,
-and the claimed text, a change included, is what waits again if the send fails. A reply that is not automatic drops the
+and the claimed text, a change included, waits again if the server refuses the send. A reply that is not automatic drops the
 company's held follow-ups; closing a company or marking it not to be contacted, by any path, drops all its held
 letters. The mailer refuses when no mailbox is bound or its password was refused. Reminders cannot be set in the past (5
 minutes of grace), and the daily review reminder cannot be cancelled.

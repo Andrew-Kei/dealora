@@ -449,7 +449,7 @@ class Store(OpsMixin):
                    from_addr: str, kind: str = "first", in_reply_to: int | None = None, *,
                    status: str = "sent", message_id: str | None = None, refs: list[str] | None = None,
                    from_name: str | None = None, to_name: str | None = None, sent_by: str = "dora",
-                   check_duplicates: bool = True) -> dict[str, Any]:
+                   check_duplicates: bool = True, draft_id: int | None = None) -> dict[str, Any]:
         """Record an outbound email. The duplicate checks and the insert share one write
         transaction, so two senders racing (two sub-agents, a re-fed event) produce one email:
         a company gets one first email, and an inbound email gets one reply. An email that
@@ -484,6 +484,15 @@ class Store(OpsMixin):
                      message_id, json.dumps(refs) if refs else None, from_name, to_name, sent_by),
                 )
                 email_id = cur.lastrowid
+                if draft_id is not None:
+                    # Link the claim before SMTP so even an early Sent copy can settle it.
+                    linked = db.execute(
+                        "UPDATE email_drafts SET email_id = ? WHERE id = ? AND company_id = ? AND kind = ?"
+                        " AND status = 'sending' AND email_id IS NULL"
+                        " AND (uses_contact = 0 OR to_addr = ?)",
+                        (email_id, draft_id, company["id"], kind, (company["contact_email"] or "").strip()))
+                    if not linked.rowcount:
+                        raise PermissionError("草稿或联系人已改变，请核对收件地址后再发。")
                 self._event(db, company["id"], "email_out", {"email_id": email_id, "kind": kind, "subject": subject,
                                                              **({"by": "owner"} if sent_by == "owner" else {})})
                 row = dict(db.execute("SELECT * FROM emails WHERE id = ?", (email_id,)).fetchone())
@@ -517,9 +526,29 @@ class Store(OpsMixin):
                         {"email_id": email_id, "subject": subject})
             return dict(db.execute("SELECT * FROM emails WHERE id = ?", (email_id,)).fetchone())
 
-    def email_set_status(self, email_id: int, status: str, error: str | None = None) -> None:
+    def email_set_status(self, email_id: int, status: str, error: str | None = None) -> bool:
         with self.connect() as db:
-            db.execute("UPDATE emails SET status = ?, error = ? WHERE id = ?", (status, error, email_id))
+            # A Sent copy or bounce can arrive while SMTP is still waiting for its final reply.
+            pending = " AND status = 'sending'" if status in ("sending", "sent", "failed") else ""
+            changed = db.execute("UPDATE emails SET status = ?, error = ? WHERE id = ?" + pending,
+                                 (status, error, email_id)).rowcount
+            if status == "bounced":
+                # A bounce also proves the message left the mailbox.
+                db.execute("UPDATE email_drafts SET status = 'sent', updated_at = ?"
+                           " WHERE email_id = ? AND status = 'sending'", (now_iso(), email_id))
+            return bool(changed)
+
+    def confirm_sent_copy(self, email_id: int) -> bool:
+        """True if SMTP had already given up and mail sync must now schedule the follow-up."""
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT error FROM emails WHERE id = ? AND status = 'sending'", (email_id,)).fetchone()
+            db.execute("UPDATE emails SET status = 'sent', error = NULL WHERE id = ? AND status = 'sending'",
+                       (email_id,))
+            db.execute("UPDATE email_drafts SET status = 'sent', updated_at = ?"
+                       " WHERE email_id = ? AND status = 'sending'", (now_iso(), email_id))
+            db.execute("COMMIT")
+            return bool(row and row["error"])
 
     def email_by_message_id(self, message_id: str) -> dict[str, Any] | None:
         if not message_id:

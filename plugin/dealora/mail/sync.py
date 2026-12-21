@@ -169,7 +169,15 @@ class MailSync:
 
     def _sent_by_owner(self, account: Account, raw: bytes, counts: dict[str, int]) -> None:
         incoming = message.parse(raw)
-        if not incoming.message_id or self.store.email_by_message_id(incoming.message_id):
+        if not incoming.message_id:
+            return
+        known = self.store.email_by_message_id(incoming.message_id)
+        if known:
+            if (known["direction"] == "out" and known["status"] == "sending"
+                    and known["from_addr"].lower() == incoming.from_addr == account.address.lower()
+                    and known["to_addr"].lower() in incoming.to):
+                if self.store.confirm_sent_copy(known["id"]):
+                    self.events.sent_confirmed(self.store, known)
             return                          # hers (recorded when she sent it), or already noted
         recipients = [a for a in incoming.to + incoming.cc if a and a != account.address.lower()]
         if not recipients:

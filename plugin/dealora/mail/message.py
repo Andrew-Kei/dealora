@@ -114,6 +114,8 @@ def _automatic(msg: Message, subject: str) -> bool:
 def stored_is_automatic(email_row: dict[str, Any]) -> bool:
     """Whether a stored inbound email is an automatic reply (out of office), judged again from the
     headers and subject kept with it: the store does not keep the verdict the mail reader reached."""
+    if email_row.get("intent") == "auto_reply":
+        return True
     headers = email.parser.HeaderParser(policy=email.policy.default).parsestr(email_row.get("headers") or "")
     return _automatic(headers, str(email_row.get("subject") or ""))
 

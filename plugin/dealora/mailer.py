@@ -87,7 +87,7 @@ def clear_problem() -> None:
 # ---------------------------------------------------------------- sending
 
 def send(company: dict[str, Any], *, kind: str, to: str, subject: str, body: str,
-         answering: dict[str, Any] | None) -> dict[str, Any]:
+         answering: dict[str, Any] | None, draft_id: int | None = None) -> dict[str, Any]:
     """Send one email of hers and record it. *answering* is the stored email this one continues
     (the reply she answers, or her own earlier email a follow-up chases): its Message-ID and
     References thread the new message under it. Raises PermissionError in words she can act on."""
@@ -107,23 +107,34 @@ def send(company: dict[str, Any], *, kind: str, to: str, subject: str, body: str
         except ValueError:
             references = []
     signature = core.signature()
-    msg = message.compose(from_addr=acct.address, from_name=core.owner_name(), to=to, subject=subject, body=body,
-                          signature=signature, in_reply_to=parent_id, references=references)
+    try:
+        msg = message.compose(from_addr=acct.address, from_name=core.owner_name(), to=to, subject=subject, body=body,
+                              signature=signature, in_reply_to=parent_id, references=references)
+    except ValueError as exc:
+        # No SMTP attempt was made. A corrected draft can be tried immediately.
+        raise PermissionError(f"邮件格式有误，未发出，请检查主题和地址（{exc}）。") from None
     chain = [ref for ref in references if ref != parent_id] + ([parent_id] if parent_id else [])
     email = s.send_email(company["id"], to, subject, message.with_signature(body, signature).rstrip("\n"),
                          from_addr=acct.address, kind=kind,
                          in_reply_to=answering["id"] if answering and answering["direction"] == "in" else None,
-                         status="sending", message_id=str(msg["Message-ID"]), refs=chain or None,
+                         status="sending", message_id=str(msg["Message-ID"]), refs=chain or None, draft_id=draft_id,
                          from_name=core.owner_name() or None,
                          to_name=(answering or {}).get("from_name") if kind == "reply" else company.get("contact_name"))
     try:
         client.send(acct, msg, [to])
     except MailError as exc:
+        if exc.delivery_uncertain:
+            # Keep the duplicate guard and draft claim until a matching Sent copy confirms it.
+            # Never manufacture a Sent copy for an unconfirmed submission.
+            if s.email_set_status(email["id"], "sending", error=f"{exc.kind}: {exc.detail}"[:500]):
+                return email
+            return s.get_email(email["id"])  # the reader already saw a Sent copy or bounce
         s.email_set_status(email["id"], "failed", error=f"{exc.kind}: {exc.detail}"[:500])
         if exc.kind in ("auth", "connect", "timeout", "tls"):
             record_problem(exc, acct)
         raise PermissionError(_send_failure(exc, to)) from None
-    s.email_set_status(email["id"], "sent")
+    if not s.email_set_status(email["id"], "sent"):
+        return s.get_email(email["id"])
     if (problem() or {}).get("where") == "smtp":
         clear_problem()
     folder = str(core.setting("mail_sent_folder") or "") or None

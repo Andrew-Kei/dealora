@@ -46,6 +46,7 @@ class MailError(Exception):
     def __init__(self, kind: str, detail: str, where: str = ""):
         super().__init__(f"{where}: {kind}: {detail}" if where else f"{kind}: {detail}")
         self.kind, self.detail, self.where = kind, detail, where
+        self.delivery_uncertain = False
 
 
 def _context() -> ssl.SSLContext:
@@ -125,7 +126,11 @@ def send(account: Account, msg: EmailMessage, recipients: list[str]) -> None:
     try:
         conn.send_message(msg, from_addr=account.address, to_addrs=recipients)
     except Exception as exc:
-        raise _wrap("smtp", exc) from None
+        # A lost connection here can mean the server accepted DATA but its final reply was
+        # lost. Connecting or logging in above, and an explicit SMTP refusal, are safe to retry.
+        error = _wrap("smtp", exc)
+        error.delivery_uncertain = error.kind in ("connect", "timeout", "tls")
+        raise error from None
     finally:
         try:
             conn.quit()
