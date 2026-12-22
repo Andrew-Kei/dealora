@@ -178,6 +178,13 @@ class MailSync:
                     and known["to_addr"].lower() in incoming.to):
                 if self.store.confirm_sent_copy(known["id"]):
                     self.events.sent_confirmed(self.store, known)
+            elif (known["direction"] == "out" and known.get("sent_by") == "owner"
+                    and not self.store.inbox_by_dedupe_key(f"owner_mail:{known['id']}")):
+                company = self.store.get_company(known["company_id"])
+                if company:
+                    # Recorded by a pass that stopped before telling her: tell her now.
+                    self.events.owner_mail(self.store, company, known)
+                    counts["owner"] += 1
             return                          # hers (recorded when she sent it), or already noted
         recipients = [a for a in incoming.to + incoming.cc if a and a != account.address.lower()]
         if not recipients:
