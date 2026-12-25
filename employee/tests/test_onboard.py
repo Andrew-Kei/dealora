@@ -87,6 +87,9 @@ def test_every_region_pack_fills_every_slot():
     ("Hong Kong", "hong-kong"), ("UK", "united-kingdom"), ("Leeds, U.K.", "united-kingdom"),
     ("London and Manchester", "united-kingdom"), ("Scotland", "united-kingdom"), ("英国", "united-kingdom"),
     ("Edinburgh", "united-kingdom"), ("澳大利亚新南威尔士", None),
+    ("New England, United States", None), ("London, Ontario, Canada", None), ("New Britain, Connecticut", None),
+    ("新英格兰", None), ("the UK and New England", "united-kingdom"), ("London, Ontario and London, UK", "united-kingdom"),
+    ("East London", "united-kingdom"),
     ("Ukraine", None), ("Sydney, New South Wales", None), ("Singapore", None), ("", None),
 ])
 def test_region_pack_for_region(region, pack):

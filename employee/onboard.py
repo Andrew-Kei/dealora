@@ -192,10 +192,13 @@ def region_pack(region: str) -> tuple[str | None, dict[str, Any], dict[str, str]
         if not meta_file.is_file():
             continue
         meta = json.loads(meta_file.read_text(encoding="utf-8"))
+        named = text
+        for elsewhere in meta.get("not", []):         # New England is not England; "UK and New England" is still the UK
+            named = named.replace(elsewhere.lower(), " ")
         for token in meta.get("match", []):
             token = token.lower()
-            hit = (re.search(rf"(?<![a-z]){re.escape(token)}(?![a-z])", text) if token.isascii()
-                   else token in text)
+            hit = (re.search(rf"(?<![a-z]){re.escape(token)}(?![a-z])", named) if token.isascii()
+                   else token in named)
             if hit:
                 slots = {p.stem: p.read_text(encoding="utf-8").rstrip("\n") for p in sorted(pack.glob("*.md"))}
                 return pack.name, meta.get("defaults", {}), slots
