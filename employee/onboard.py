@@ -46,7 +46,7 @@ import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import lines
 
@@ -183,23 +183,39 @@ def check(answers: dict[str, Any]) -> None:
 # Region packs
 
 
-def region_pack(region: str) -> tuple[str | None, dict[str, Any], dict[str, str]]:
-    """The pack whose ``match`` names this region: (name, defaults, region.* slots)."""
-    text = region.strip().lower()
+def _region_packs() -> Iterator[tuple[Path, dict[str, Any]]]:
     folder = HERE / "regions"
     for pack in sorted(folder.iterdir()) if folder.is_dir() else []:
         meta_file = pack / "region.json"
-        if not meta_file.is_file():
-            continue
-        meta = json.loads(meta_file.read_text(encoding="utf-8"))
-        named = text
-        for elsewhere in meta.get("not", []):         # New England is not England; "UK and New England" is still the UK
-            named = named.replace(elsewhere.lower(), " ")
+        if meta_file.is_file():
+            yield pack, json.loads(meta_file.read_text(encoding="utf-8"))
+
+
+def _place_text(text: str) -> str:
+    # London, ON / London (ON) / London ON; Chinese addresses also omit the separator.
+    text = re.sub(r"[\s,，()（）]+", " ", text.lower()).strip()
+    return re.sub(r"(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])", "", text)
+
+
+def _place_pattern(name: str) -> str:
+    name = _place_text(name)
+    return rf"(?<![a-z]){re.escape(name)}(?![a-z])" if name.isascii() else re.escape(name)
+
+
+def _without_lookalikes(text: str, meta: dict[str, Any]) -> str:
+    # Mask only the named place. "London, ON and London, UK" still includes a UK city.
+    for elsewhere in meta.get("not", []):
+        text = re.sub(_place_pattern(elsewhere), " ", text)
+    return text
+
+
+def region_pack(region: str) -> tuple[str | None, dict[str, Any], dict[str, str]]:
+    """The pack whose ``match`` names this region: (name, defaults, region.* slots)."""
+    text = _place_text(region)
+    for pack, meta in _region_packs():
+        named = _without_lookalikes(text, meta)
         for token in meta.get("match", []):
-            token = token.lower()
-            hit = (re.search(rf"(?<![a-z]){re.escape(token)}(?![a-z])", named) if token.isascii()
-                   else token in named)
-            if hit:
+            if re.search(_place_pattern(token), named):
                 slots = {p.stem: p.read_text(encoding="utf-8").rstrip("\n") for p in sorted(pack.glob("*.md"))}
                 return pack.name, meta.get("defaults", {}), slots
     return None, {}, {}
@@ -227,7 +243,11 @@ def zone_for(region: str) -> str | None:
     """The time zone a region names, if it names one: a city in its zone name (Singapore, New
     York, Kuala Lumpur), the Chinese name the clock labels it with (新加坡), or a country with one
     zone (Japan, 德国). Countries with several zones (the US, Australia) are left to the boss."""
-    text = region.strip().lower()
+    text = _place_text(region)
+    # The fallback must not infer London from a place the UK pack just ruled out.
+    for _, meta in _region_packs():
+        text = _without_lookalikes(text, meta)
+    text = text.strip()
     if not text:
         return None
     for name, zone in COUNTRY_ZONES.items():

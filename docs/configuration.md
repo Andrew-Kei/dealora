@@ -68,9 +68,11 @@ one in `employee/pending/` (`dealora setup --force` replaces it after a backup i
 ### Region packs
 
 What only works in one market (its trade directories, company registry, job boards) is in a region pack,
-`employee/regions/<name>/`: `region.json` says which region names it matches (`match`), which lookalike names it must not (`not`, optional), and
-its defaults (time zone, email language); each `.md` file fills the slot of the same name in the skills. There is one for Hong
-Kong and one for the United Kingdom. A region without a pack works the same, without those shortcuts.
+`employee/regions/<name>/`. Its `region.json` lists names to match (`match`) and defaults for the time zone and
+email language. An optional `not` list excludes lookalikes from matching and time zone suggestions. For example,
+`London, ON` and `London (ON)` both refer to Ontario. A separate mention of the UK still counts.
+Each `.md` file fills the slot of the same name in the skills. There are packs for Hong Kong and the United
+Kingdom. A region without a pack works the same, without those shortcuts.
 
 ### Presets
 
