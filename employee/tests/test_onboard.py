@@ -90,10 +90,39 @@ def test_every_region_pack_fills_every_slot():
     ("New England, United States", None), ("London, Ontario, Canada", None), ("New Britain, Connecticut", None),
     ("新英格兰", None), ("the UK and New England", "united-kingdom"), ("London, Ontario and London, UK", "united-kingdom"),
     ("East London", "united-kingdom"),
+    ("Wales", "united-kingdom"), ("South Wales", "united-kingdom"), ("威尔士", "united-kingdom"),
+    ("威爾士", "united-kingdom"), ("威爾斯", "united-kingdom"), ("Sydney, New South Wales and Wales", "united-kingdom"),
+    ("新南威爾斯", None), ("新南威爾士", None), ("London, ON and London, UK", "united-kingdom"),
+    ("London, ON and Hong Kong", "hong-kong"), ("London, Ontario and Cardiff", "united-kingdom"),
     ("Ukraine", None), ("Sydney, New South Wales", None), ("Singapore", None), ("", None),
 ])
 def test_region_pack_for_region(region, pack):
     assert onboard.region_pack(region)[0] == pack
+
+
+@pytest.mark.parametrize("region", [
+    "London, ON", "London ON", "London (Ontario)", "LONDON,ON, Canada", "London,  Ontario",
+    "伦敦，加拿大", "加拿大倫敦", "加拿大安大略省伦敦", "倫敦（安大略省）",
+    "London, Kentucky, USA", "Glasgow, Montana", "New England", "New London, Connecticut",
+    "East London, South Africa",
+])
+def test_uk_lookalikes_do_not_set_the_pack_or_suggest_london_time(region, monkeypatch):
+    monkeypatch.setattr(onboard.clock, "system_zone", lambda: "Asia/Tokyo")
+    answers = {"company": {"region": region}}
+    assert onboard.region_pack(region)[0] is None
+    assert onboard._suggested("timezone", answers) != "Europe/London"
+    ctx = onboard.context(answers)
+    assert ctx["tz"]["name"] != "Europe/London"
+    assert not ctx["region"]["research_company"]
+    assert ctx["emails"]["language"] == onboard.DEFAULTS["emails"]["language"]
+
+
+def test_wales_uses_uk_defaults_and_keeps_an_explicit_time_zone():
+    answers = {"company": {"region": "Wales"}}
+    assert onboard._suggested("timezone", answers) == "Europe/London"
+    ctx = onboard.context({**answers, "timezone": "America/Toronto"})
+    assert ctx["tz"]["name"] == "America/Toronto"
+    assert "company-information.service.gov.uk" in ctx["region"]["research_company"]
 
 
 def test_in_the_uk_she_checks_who_may_be_emailed_before_a_first_email():
@@ -117,6 +146,7 @@ def test_the_dealora_preset_brings_every_part_of_the_employee():
 @pytest.mark.parametrize("region, zone", [
     ("Singapore", "Asia/Singapore"), ("新加坡", "Asia/Singapore"), ("Kuala Lumpur, Malaysia", "Asia/Kuala_Lumpur"),
     ("Japan", "Asia/Tokyo"), ("深圳", "Asia/Shanghai"), ("London and Manchester", "Europe/London"),
+    ("Sydney, New South Wales", "Australia/Sydney"), ("London, Ontario and London, UK", "Europe/London"),
     ("Ukraine", None), ("United States", None), ("", None),
 ])
 def test_zone_for_region(region, zone):
