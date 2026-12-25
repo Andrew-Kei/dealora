@@ -804,3 +804,23 @@ def test_a_reply_recorded_by_a_pass_that_stopped_still_reaches_her(store, compan
     [event] = store.inbox_list()
     assert event["kind"] == "reply" and "多少錢？" in event["body"]
     assert sync(store, mailbox).run_once()["replies"] == 0                 # once only
+
+
+def test_an_owner_email_recorded_by_a_pass_that_stopped_still_reaches_her(store, company, mailbox, server,
+                                                                          monkeypatch):
+    ours = store.get_email(call("email_send", company="acme-ltd", subject="合作", body="您好",
+                                kind="first")["email_id"])["message_id"]
+    sync(store, mailbox).run_once()
+    server.put("Sent Messages", raw("owner@shop.example", "buyer@acme.example", "Re: 合作", "我打給你",
+                                    In_Reply_To=ours, message_id="<own-lost@shop.example>"))
+    server.put("Sent Messages", raw("owner@shop.example", "buyer@acme.example", "合作", "她發的",
+                                    message_id=ours))
+    owner_mail = inbox.owner_mail
+    monkeypatch.setattr(inbox, "owner_mail", lambda *a, **k: 1 / 0)
+    assert sync(store, mailbox).run_once()["owner"] == 0                   # recorded, but she was not told
+    assert store.inbox_list() == []
+    monkeypatch.setattr(inbox, "owner_mail", owner_mail)
+    assert sync(store, mailbox).run_once()["owner"] == 1
+    [event] = store.inbox_list()
+    assert event["kind"] == "owner_mail" and "我打給你" in event["body"]
+    assert sync(store, mailbox).run_once()["owner"] == 0                   # once only
