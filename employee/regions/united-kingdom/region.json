@@ -1,0 +1,8 @@
+{
+  "match": ["united kingdom", "uk", "u.k.", "britain", "england", "scotland", "northern ireland", "london", "cardiff", "leeds", "edinburgh", "glasgow", "belfast", "英国", "英國", "英格兰", "英格蘭", "苏格兰", "蘇格蘭", "北爱尔兰", "北愛爾蘭", "伦敦", "倫敦"],
+  "not": ["new england", "new britain", "new london", "london, ontario", "london ontario", "london, on,", "london, canada", "east london, south africa", "新英格兰", "新英格蘭", "新伦敦", "新倫敦"],
+  "defaults": {
+    "timezone": "Europe/London",
+    "emails": {"language": "用英式英语写（例如 organise、colour、enquiry，日期写 16 December）。"}
+  }
+}

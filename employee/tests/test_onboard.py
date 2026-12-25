@@ -50,7 +50,7 @@ def test_multiline_value_alone_on_a_line_keeps_indentation():
 
 
 def test_every_template_renders_for_a_company_with_and_without_a_region_pack():
-    for region in ("Singapore", "香港", "Hong Kong SAR", "somewhere new"):
+    for region in ("Singapore", "香港", "Hong Kong SAR", "the UK", "somewhere new"):
         answers = json.loads(json.dumps(ACME))
         answers["company"]["region"] = region
         files = onboard.employee_files(answers)
@@ -64,6 +64,8 @@ def test_every_template_renders_for_a_company_with_and_without_a_region_pack():
                 assert text.startswith("---\nname: "), path
         hong_kong = "jobhistoryhk.com" in files["skills/find-companies/SKILL.md"].decode()
         assert hong_kong == (region in ("香港", "Hong Kong SAR"))
+        kingdom = "api.ratings.food.gov.uk" in files["skills/find-companies/SKILL.md"].decode()
+        assert kingdom == (region == "the UK")
 
 
 def test_templates_never_mention_dealora_or_hong_kong_by_themselves():
@@ -79,6 +81,28 @@ def test_every_region_pack_fills_every_slot():
         meta = json.loads((pack / "region.json").read_text(encoding="utf-8"))
         assert meta["match"] and onboard.clock.valid(meta["defaults"]["timezone"])
         assert {p.stem for p in pack.glob("*.md")} == set(onboard.REGION_SLOTS), pack.name
+
+
+@pytest.mark.parametrize("region, pack", [
+    ("Hong Kong", "hong-kong"), ("UK", "united-kingdom"), ("Leeds, U.K.", "united-kingdom"),
+    ("London and Manchester", "united-kingdom"), ("Scotland", "united-kingdom"), ("英国", "united-kingdom"),
+    ("Edinburgh", "united-kingdom"), ("澳大利亚新南威尔士", None),
+    ("New England, United States", None), ("London, Ontario, Canada", None), ("New Britain, Connecticut", None),
+    ("新英格兰", None), ("the UK and New England", "united-kingdom"), ("London, Ontario and London, UK", "united-kingdom"),
+    ("East London", "united-kingdom"),
+    ("Ukraine", None), ("Sydney, New South Wales", None), ("Singapore", None), ("", None),
+])
+def test_region_pack_for_region(region, pack):
+    assert onboard.region_pack(region)[0] == pack
+
+
+def test_in_the_uk_she_checks_who_may_be_emailed_before_a_first_email():
+    """UK rules treat a sole trader as an individual: no first email without consent."""
+    files = onboard.employee_files({**ACME, "company": {**ACME["company"], "region": "United Kingdom"}})
+    research = files["skills/research-company/SKILL.md"].decode()
+    assert "sole trader" in research and "PECR" in research
+    assert "不发信，不把邮箱写进联系邮箱，阶段设为\"暂缓\"" in research   # nothing downstream may write to them
+    assert "英式英语" in files["skills/write-first-email/SKILL.md"].decode()
 
 
 def test_the_dealora_preset_brings_every_part_of_the_employee():

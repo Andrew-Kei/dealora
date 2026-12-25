@@ -1,0 +1,7 @@
+- **英国公司先查公司注册处**：`https://find-and-update.company-information.service.gov.uk/search/companies?q=<公司名>`，再看 `/company/<公司编号>`：成立日期、状态、行业代码、账目是否逾期；`/filing-history` 看增资、换董事、改名，`/charges` 看抵押借款。状态不是 Active，或者写着 Active proposal to strike off 的，不值得联系。品牌名和注册名经常不同，注册名和公司编号多半印在官网页脚或 Terms / Privacy 页。
+- **大公司付款快不快**：`https://check-payment-practices.service.gov.uk/company/<公司编号>/reports`，每半年申报一次平均付款天数。只写进笔记给老板参考，不要在信里提。
+- **发信前必须分清对方是不是公司**（英国的电子营销规定 PECR，见信息专员办公室 ICO 的 business-to-business marketing 说明）：
+  - 注册公司（Ltd、PLC）、LLP、苏格兰的合伙企业：可以发开发信，但要写明是谁发的，并给对方一个说"不要再发"的办法。有独立法人地位的公共机构（例如地方议会、NHS 信托）也可以，它们多半没有公司编号。
+  - **个体户（sole trader）和英格兰、威尔士、北爱尔兰的普通合伙**：法律上当个人看待，没有事先同意不能发开发信。小店、小工作室、自由职业者常常是这一类。
+  - 公司注册处查不到、官网也没写公司编号，又不是公共机构的，分不清时按个体户处理：不发信，不把邮箱写进联系邮箱，阶段设为"暂缓"，写明"可能是个体户，不能发开发信"，建议的下一步写"请老板决定要不要换别的方式联系"。
+  - 可以发信的，交回时写明公司编号，并提醒写信的人在信末加一句 "If you'd rather not hear from me again, just reply and say so."
